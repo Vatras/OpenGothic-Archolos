@@ -141,3 +141,21 @@ jobs:
           ccache --zero-stats
           bash scripts/ci-build.sh
           ccache --show-stats
+
+  gate:
+    name: CI gate
+    if: always() && github.event_name == 'pull_request'
+    needs: [source, analysis, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require all PR checks to pass
+        env:
+          SOURCE: ${{ needs.source.result }}
+          ANALYSIS: ${{ needs.analysis.result }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          echo "Source and secrets: $SOURCE, Cppcheck: $ANALYSIS, builds: $BUILD"
+          test "$SOURCE" = success
+          test "$ANALYSIS" = success
+          test "$BUILD" = success
