@@ -23,7 +23,7 @@ cmake -S . -B build/dev -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build/dev --config RelWithDebInfo --target Gothic2Notr Spacer --parallel
 ```
 
-See the [README build instructions](README.md#build-instructions) for platform prerequisites. Pull requests to `archolos` run independent checks for source files, secrets, C++ errors and native builds on Apple Silicon, Linux and Windows. Each build tests LeGo string decoding and compiles both targets. Run `python3 scripts/check-source.py` after staging changes. On macOS you can repeat the build with `bash scripts/ci-build.sh` after preparing ZenKit. Linux and MinGW builds also need Ninja.
+See the [README build instructions](README.md#build-instructions) for platform prerequisites. Pull requests to `archolos` run independent checks for source files, secrets, C++ errors and native builds on Apple Silicon, Linux and Windows. Cppcheck reports inherited findings and fails on new errors relative to upstream commit `baa84ec`. Each build tests LeGo string decoding and compiles both targets. Run `python3 scripts/check-source.py` after staging changes. On macOS you can repeat the build with `bash scripts/ci-build.sh` after preparing ZenKit. Linux and MinGW builds also need Ninja.
 
 CI uses synthetic strings and builds from source without launching the game. Keep all proprietary game data and raw test reports outside the checkout.
 
