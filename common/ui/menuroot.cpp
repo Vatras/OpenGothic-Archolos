@@ -50,6 +50,11 @@ void MenuRoot::setMainMenu() {
   }
 
 void MenuRoot::setMenu(std::string_view menuEv, KeyCodec::Action key) {
+  // Archolos 2.0 keeps save and resume in a separate pause menu.
+  if(key==KeyCodec::Escape && menuEv=="MENU_MAIN" && Gothic::inst().isInGame() &&
+     vm->find_symbol_by_name("MENU_GAME") && vm->find_symbol_by_name("MENUITEM_MAIN_INGAME_SAVEGAME_SAVE"))
+    menuEv = "MENU_GAME";
+
   if(vm->find_symbol_by_name(menuEv) == nullptr){
     Log::e("invalid menu-id: ",menuEv);
     return;

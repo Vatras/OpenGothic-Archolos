@@ -4,6 +4,7 @@
 #include <Tempest/SoundEffect>
 
 #include <cctype>
+#include <cmath>
 
 #include "game/compatibility/directmemory.h"
 #include "game/definitions/spelldefinitions.h"
@@ -117,6 +118,7 @@ void GameScript::initCommon() {
 
   bindExternal("wld_insertnpc",                  &GameScript::wld_insertnpc);
   bindExternal("wld_removenpc",                  &GameScript::wld_removenpc);
+  bindExternal("wld_insertobject", &GameScript::wld_insertobject);
   bindExternal("wld_insertitem",                 &GameScript::wld_insertitem);
   bindExternal("wld_settime",                    &GameScript::wld_settime);
   bindExternal("wld_getday",                     &GameScript::wld_getday);
@@ -263,6 +265,7 @@ void GameScript::initCommon() {
   bindExternal("ai_startstate",                  &GameScript::ai_startstate);
   bindExternal("ai_playani",                     &GameScript::ai_playani);
   bindExternal("ai_setwalkmode",                 &GameScript::ai_setwalkmode);
+  bindExternal("ai_waittillend",                 &GameScript::ai_waittillend);
   bindExternal("ai_wait",                        &GameScript::ai_wait);
   bindExternal("ai_waitms",                      &GameScript::ai_waitms);
   bindExternal("ai_aligntowp",                   &GameScript::ai_aligntowp);
@@ -388,7 +391,7 @@ void GameScript::initCommon() {
   auto id = vm.find_symbol_by_name("Gil_Values");
   if(id!=nullptr){
     cGuildVal = vm.init_instance<zenkit::IGuildValues>(id);
-    for(size_t i=0;i<Guild::GIL_PUBLIC;++i){
+    auto initHuman = [&](size_t i) {
       cGuildVal->water_depth_knee   [i]=cGuildVal->water_depth_knee   [Guild::GIL_HUMAN];
       cGuildVal->water_depth_chest  [i]=cGuildVal->water_depth_chest  [Guild::GIL_HUMAN];
       cGuildVal->jumpup_height      [i]=cGuildVal->jumpup_height      [Guild::GIL_HUMAN];
@@ -420,6 +423,18 @@ void GameScript::initCommon() {
       cGuildVal->blood_emitter      [i]=cGuildVal->blood_emitter      [Guild::GIL_HUMAN];
       cGuildVal->blood_texture      [i]=cGuildVal->blood_texture      [Guild::GIL_HUMAN];
       cGuildVal->turn_speed         [i]=cGuildVal->turn_speed         [Guild::GIL_HUMAN];
+    };
+    for(size_t i = 0; i < Guild::GIL_PUBLIC; ++i)
+      initHuman(i);
+
+    // Archolos puts friendly humans outside the standard human guild range.
+    // Its empty species row otherwise leaves walkers unable to turn or step.
+    auto* sym = vm.find_symbol_by_name("GIL_FRIENDLY_HUMAN");
+    if(sym && sym->is_const() && sym->type() == zenkit::DaedalusDataType::INT && sym->count() == 1) {
+      const auto i = size_t(sym->get_int());
+      if(i >= Guild::GIL_PUBLIC && i < gilCount && i < zenkit::IGuildValues::count && cGuildVal->turn_speed[i] == 0 &&
+         cGuildVal->step_height[i] == 0)
+        initHuman(i);
       }
     }
 
@@ -553,12 +568,31 @@ void GameScript::loadQuests(Serialize& fin) {
   }
 
 void GameScript::saveVar(Serialize &fout) {
+  // Archive callbacks can update globals. Snapshot those globals last.
+  if(dma)
+    dma->archiveLeGo(fout,false);
+  fout.setEntry("game/daedalus");
+  const bool checkJournal = dma && findSymbol("Q102_JORNCHECKRTN") && findSymbol("LOG_SETSTATUS");
   auto& dat = vm.symbols();
   fout.write(uint32_t(dat.size()));
   for(unsigned i = 0; i < dat.size(); ++i){
     auto* sym = vm.find_symbol_by_index(i); // never returns nullptr
     saveSym(fout,*sym);
+    // Archolos LOG_SETSTATUS writes both a mission variable and a journal status.
+    // Report mismatches without changing either source or blocking the save.
+    if(checkJournal && sym->name().starts_with("MIS_") && sym->type() == zenkit::DaedalusDataType::INT &&
+       !sym->is_member() && !sym->is_const() && sym->count()==1) {
+      auto* topic = findSymbol("TOPIC_" + std::string(sym->name().substr(4)));
+      if(topic && topic->type() == zenkit::DaedalusDataType::STRING && topic->is_const() && !topic->is_member() &&
+         topic->count() == 1)
+        quests.checkStatus(sym->name(), topic->get_string(), sym->get_int());
+      }
     }
+  }
+
+void GameScript::restoreLeGo(Serialize& fin) {
+  if(dma)
+    dma->archiveLeGo(fin,true);
   }
 
 void GameScript::loadVar(Serialize &fin) {
@@ -682,6 +716,22 @@ void GameScript::resetVarPointers() {
     }
   }
 
+void GameScript::setInfoTold(int info, bool told) {
+  // Match dialogExec and NPC_KnowsInfo. This version keys the dialogue by listener.
+  auto* hero = world().player();
+  if(hero == nullptr || info < 0 || findInfo(size_t(info)) == nullptr)
+    return;
+  auto key = std::make_pair(size_t(hero->handle().symbol_index()), size_t(info));
+  if(told)
+    dlgKnownInfos.insert(key);
+  else
+    dlgKnownInfos.erase(key);
+  }
+
+void GameScript::logMoveToTop(std::string_view topic) {
+  quests.moveToTop(topic);
+  }
+
 const QuestLog& GameScript::questLog() const {
   return quests;
   }
@@ -797,7 +847,7 @@ void GameScript::fixNpcPosition(Npc& npc, float angle0, float distBias) {
 
 void GameScript::eventPlayAni(Npc& npc, std::string_view ani) {
   if(dma!=nullptr)
-    dma->eventPlayAni(ani);
+    dma->eventPlayAni(npc, ani);
   }
 
 const World &GameScript::world() const {
@@ -1096,6 +1146,42 @@ int GameScript::invokeState(Npc* npc, Npc* oth, Npc* vic, ScriptFn fn) {
   ScopeVar victim(*vm.global_victim(), vic != nullptr ? vic->handlePtr() : nullptr);
 
   auto* sym = vm.find_symbol_by_index(uint32_t(fn.ptr));
+  // Archolos waits for an oCInformationManager NPC pointer which OpenGothic
+  // never exposes. A completed conversation can even be saved in ZS_TALK.
+  // Let the script run its own cleanup only after both speakers are idle.
+  struct TalkFlag {
+    zenkit::DaedalusSymbol* flag  = nullptr;
+    zenkit::DaedalusSymbol* first = nullptr;
+    ~TalkFlag() {
+      if(flag)
+        flag->set_int(0);
+      if(first)
+        first->set_int(0);
+      }
+    } talk;
+  if(dma && sym && sym->name()=="ZS_TALK_LOOP" && npc && oth && oth->isPlayer() &&
+     !owner.isInDialog() && !npc->isAiBusy() && !oth->isAiBusy()) {
+    // A guest may still have queued lines after the two main actors go idle.
+    auto* tria = vm.find_symbol_by_name("TRIA_RUNNING");
+    auto* seen = vm.find_symbol_by_name("ZSTALKBUGFIX2");
+    if(tria && tria->type()==zenkit::DaedalusDataType::INT && !tria->is_member() &&
+       tria->count()==1 && tria->get_int()==0 &&
+       seen && seen->type()==zenkit::DaedalusDataType::INT && !seen->is_const() &&
+       !seen->is_member() && seen->count()==1 && seen->get_int()==0) {
+      seen->set_int(1);
+      talk.flag = seen;
+      // The first loop normally observes the start of the conversation.
+      // With no InformationManager pointer that tick never sets ZSTALKBUGFIX.
+      // A time change can drop the state before a second tick gets to
+      // release both speakers. Let the original script finish on this tick.
+      auto* first = vm.find_symbol_by_name("ZSTALKBUGFIX");
+      if(first && first->type() == zenkit::DaedalusDataType::INT && !first->is_const() &&
+         !first->is_member() && first->count()==1 && first->get_int()==0) {
+        first->set_int(1);
+        talk.first = first;
+        }
+      }
+    }
   int   ret = 0;
   if(sym!=nullptr && sym->rtype() == zenkit::DaedalusDataType::INT) {
     ret = vm.call_function<int>(sym);
@@ -1115,7 +1201,7 @@ int GameScript::invokeState(Npc* npc, Npc* oth, Npc* vic, ScriptFn fn) {
   return ret;
   }
 
-void GameScript::invokeItem(Npc *npc, ScriptFn fn) {
+void GameScript::invokeItem(Npc& npc, Item& item, ScriptFn fn) {
   if(fn==size_t(-1) || fn == 0)
     return;
   auto functionSymbol = vm.find_symbol_by_index(uint32_t(fn.ptr));
@@ -1123,7 +1209,8 @@ void GameScript::invokeItem(Npc *npc, ScriptFn fn) {
   if (functionSymbol == nullptr)
     return;
 
-  ScopeVar self(*vm.global_self(), npc->handlePtr());
+  ScopeVar self(*vm.global_self(), npc.handlePtr());
+  ScopeVar current(*vm.global_item(), item.handlePtr());
   vm.call_function<void>(functionSymbol);
   }
 
@@ -1189,6 +1276,15 @@ void GameScript::invokePickLock(Npc& npc, int bSuccess, int bBrokenOpen) {
     return;
   ScopeVar self(*vm.global_self(), npc.handlePtr());
   vm.call_function<void>(fn, bSuccess, bBrokenOpen);
+  }
+
+void GameScript::dmaItemTaken(Item& item) {
+  if(dma)
+    dma->eventItemTaken(item);
+  }
+
+int32_t GameScript::dmaWorldPointer() const {
+  return dma ? dma->worldPointer() : 0;
   }
 
 void GameScript::invokeRefreshAtInsert(Npc& npc) {
@@ -1501,7 +1597,15 @@ Npc* GameScript::findNpc(zenkit::INpc *handle) {
 Npc* GameScript::findNpc(const std::shared_ptr<zenkit::INpc>& handle) {
   if(handle==nullptr)
     return nullptr;
-  assert(handle->user_ptr); // engine bug, if null
+  auto* npc = reinterpret_cast<Npc*>(handle->user_ptr);
+  if(dma!=nullptr)
+    npc = dma->triaRedirect(npc);   // a trialog: the self of the scripts is who speaks
+  return npc;
+  }
+
+Npc* GameScript::findNpcRaw(const std::shared_ptr<zenkit::INpc>& handle) {
+  if(handle==nullptr)
+    return nullptr;
   return reinterpret_cast<Npc*>(handle->user_ptr);
   }
 
@@ -1949,8 +2053,12 @@ void GameScript::mdl_setmodelscale(std::shared_ptr<zenkit::INpc> npcRef, float x
   }
 
 void GameScript::mdl_startfaceani(std::shared_ptr<zenkit::INpc> npcRef, std::string_view ani, float intensity, float time) {
-  if(npcRef!=nullptr)
-    findNpc(npcRef.get())->startFaceAnim(ani,intensity,uint64_t(time*1000.f));
+  auto* npc = findNpcRaw(npcRef);
+  if(!npc || !std::isfinite(time) || !std::isfinite(intensity))
+    return;
+  const auto ms       = double(time) * 1000.0;
+  const auto duration = (time < 0 || ms >= double(UINT64_MAX)) ? uint64_t(-1) : uint64_t(ms);
+  npc->startFaceAnim(ani, intensity, duration);
   }
 
 void GameScript::mdl_applyrandomani(std::shared_ptr<zenkit::INpc> npcRef, std::string_view s1, std::string_view s0) {
@@ -2005,6 +2113,10 @@ void GameScript::wld_insertnpc(int npcInstance, std::string_view spawnpoint) {
 void GameScript::wld_removenpc(int npcInstance) {
   if(auto npc = findNpcById(size_t(npcInstance)))
     world().removeNpc(*npc);
+  }
+
+void GameScript::wld_insertobject(std::string_view visual, std::string_view spawnpoint) {
+  world().addObject(visual, spawnpoint);
   }
 
 void GameScript::wld_insertitem(int itemInstance, std::string_view spawnpoint) {
@@ -2879,7 +2991,7 @@ int GameScript::npc_getactivespelllevel(std::shared_ptr<zenkit::INpc> npcRef) {
   }
 
 void GameScript::ai_processinfos(std::shared_ptr<zenkit::INpc> npcRef) {
-  auto npc = findNpc(npcRef);
+  auto npc = findNpcRaw(npcRef);
   auto pl  = owner.player();
   if(pl!=nullptr && npc!=nullptr) {
     aiOutOrderId=0;
@@ -2901,7 +3013,7 @@ void GameScript::ai_output(std::shared_ptr<zenkit::INpc> selfRef, std::shared_pt
   }
 
 void GameScript::ai_stopprocessinfos(std::shared_ptr<zenkit::INpc> selfRef) {
-  auto self = findNpc(selfRef);
+  auto self = findNpcRaw(selfRef);
   if(self) {
     self->aiPush(AiQueue::aiStopProcessInfo(aiOutOrderId));
     ++aiOutOrderId;
@@ -3010,6 +3122,13 @@ void GameScript::ai_startstate(std::shared_ptr<zenkit::INpc> selfRef, int func, 
   if(self!=nullptr && func>0) {
     Npc*  oth = findNpc(vm.global_other());
     Npc*  vic = findNpc(vm.global_victim());
+    // A LeGo cutscene may enqueue ZS_TALK outside an NPC context.
+    if(dma && oth==nullptr && !self->isPlayer() && size_t(func)==ZS_Talk) {
+      oth = owner.player();
+      // A routine can restart between arrival and the timed dialogue.
+      if(oth!=nullptr)
+        self->interruptRoutineWalk();
+      }
     auto& st  = aiState(size_t(func));
     self->aiPush(AiQueue::aiStartState(st.funcIni,state,oth,vic,wp));
     }
@@ -3029,6 +3148,17 @@ void GameScript::ai_setwalkmode(std::shared_ptr<zenkit::INpc> npcRef, int modeBi
   if(npc!=nullptr && mode>=0 && mode<=3){ //TODO: weapon flags
     npc->aiPush(AiQueue::aiSetWalkMode(WalkBit(mode)));
     }
+  }
+
+void GameScript::ai_waittillend(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> otherRef) {
+  auto* npc = findNpc(npcRef);
+  auto* other = findNpc(otherRef);
+  if(npc!=nullptr && other!=nullptr)
+    npc->aiWaitTillEnd(*other);
+  }
+
+bool GameScript::dmaTrialogFinishPending() const {
+  return dma && dma->trialogFinishPending();
   }
 
 void GameScript::ai_wait(std::shared_ptr<zenkit::INpc> npcRef, float ms) {
@@ -3227,10 +3357,21 @@ void GameScript::ai_finishingmove(std::shared_ptr<zenkit::INpc> npcRef, std::sha
   }
 
 void GameScript::ai_takeitem(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::IItem> itmRef) {
-  auto itm = findItem(itmRef.get());
-  auto npc = findNpc(npcRef);
-  if(npc!=nullptr && itm!=nullptr)
-    npc->aiPush(AiQueue::aiTakeItem(*itm));
+  auto* npc = findNpc(npcRef);
+  if(npc == nullptr || !itmRef)
+    return;
+  if(auto* item=world().itmById(world().itmId(itmRef.get()))) {
+    npc->aiPush(AiQueue::aiTakeItem(*item));
+    return;
+    }
+  // An item symbol can point to an inventory stack instead of the prop on
+  // the ground. Keep only the class until the preceding walk completes.
+  if(dma && itmRef->symbol_index()>0 && itmRef->symbol_index()<=uint32_t(INT32_MAX)) {
+    AiQueue::AiAction act;
+    act.act = AI_TakeItem;
+    act.i0  = int(itmRef->symbol_index());
+    npc->aiPush(std::move(act));
+    }
   }
 
 void GameScript::ai_gotoitem(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::IItem> itmRef) {

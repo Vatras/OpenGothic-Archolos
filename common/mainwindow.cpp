@@ -1,4 +1,10 @@
 #include "mainwindow.h"
+#ifdef __APPLE__
+#include "utils/savehistory.h"
+#include <cstdio>
+#include <cstdlib>
+#include <unistd.h>
+#endif
 
 #include <Tempest/Except>
 #include <Tempest/Painter>
@@ -151,6 +157,7 @@ void MainWindow::setupUi() {
   rootMenu.setMainMenu();
 
   Gothic::inst().onDialogPipe  .bind(&dialogs,&DialogMenu::openPipe);
+  Gothic::inst().onDialogGuest .bind(&dialogs,&DialogMenu::addGuest);
   Gothic::inst().isNpcInDialogFn = std::bind(&DialogMenu::isNpcInDialog, &dialogs, std::placeholders::_1);
 
   Gothic::inst().onPrintScreen .bind(&dialogs,&DialogMenu::printScreen);
@@ -468,6 +475,20 @@ void MainWindow::keyDownEvent(KeyEvent &event) {
       }
     }
   uiKeyUp=nullptr;
+
+#ifdef __APPLE__
+  // After -save the window may receive keys without a focused shortcut owner.
+  // Tempest consumes matched shortcuts before dispatching keyDownEvent.
+  if((event.key == Event::K_F5 || event.key == Event::K_F9) && !rootMenu.isActive() && !inventory.isActive() &&
+     !dialogs.isActive() && !video.isActive() &&
+     !chapter.isActive() && !document.isActive() && !console.hasFocus()) {
+    auto& shortcut = funcKey[event.key == Event::K_F5 ? 5 : 9];
+    if(shortcut.isEnable())
+      shortcut.onActivated();
+    event.accept();
+    return;
+    }
+#endif
 
   auto act     = keycodec.tr(event);
   auto mapping = keycodec.mapping(event);
@@ -1125,11 +1146,30 @@ void MainWindow::saveGame(std::string_view slot, std::string_view name) {
     if(!game)
       return std::move(game);
 
+#ifdef __APPLE__
+    // Keep the previous slot intact if script serialization or ZIP finalization fails.
+    const auto path = slot+".pending-"+std::to_string(getpid())+"-"+std::to_string(Application::tickCount());
+#else
+    const auto& path = slot;
+#endif
     {
-    Tempest::WFile  f(slot);
-    Serialize      s(f);
+    Tempest::WFile f(path);
+    Serialize s(f);
     game->save(s,name,pm);
     }
+#ifdef __APPLE__
+    if(std::getenv("ARCHOLOS_SAVE_HISTORY")!=nullptr) {
+      try {
+        SaveHistory::preserve(slot, path);
+        }
+      catch(const std::exception& e) {
+        Log::e("ARCHWATCH save slot=", slot, " reason=", e.what());
+        throw;
+        }
+      }
+    if(std::rename(path.c_str(),slot.c_str())!=0)
+      throw std::runtime_error("Cannot commit save slot");
+#endif
 
     // no print yet, because threading
     // gothic.print("Game saved");

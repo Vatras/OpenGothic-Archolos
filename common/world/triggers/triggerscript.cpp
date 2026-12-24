@@ -13,8 +13,13 @@ TriggerScript::TriggerScript(Vob* parent, World &world, const zenkit::VTriggerSc
 void TriggerScript::onTrigger(const TriggerEvent &evt) {
   AbstractTrigger::onTrigger(evt);
   try {
-    if(!function.empty())
-      world.script().getVm().call_function(function);
+    if(!function.empty()) {
+      auto actor = evt.actor.lock();
+      if(actor && actor->user_ptr)
+        world.script().useInteractive(actor,function);
+      else
+        world.script().getVm().call_function(function);
+      }
     }
   catch(const std::exception& e){
     Tempest::Log::e("Triggerscript: \"", vobName, "\" - ", e.what());

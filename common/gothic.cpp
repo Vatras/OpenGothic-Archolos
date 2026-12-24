@@ -603,6 +603,10 @@ void Gothic::implStartLoadSave(std::string_view banner,
 void Gothic::cancelLoading() {
   if(loadingFlag.load()!=LoadState::Idle){
     loaderTh.join();
+    // Closing the window skips finishLoading. Keep the completed session
+    // on the normal teardown path, after waitIdle and before Gothic dies.
+    if(pendingGame)
+      game = std::move(pendingGame);
     loadingFlag.store(LoadState::Idle);
     }
   }

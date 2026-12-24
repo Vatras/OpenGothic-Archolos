@@ -9,6 +9,7 @@
 #include "utils/gthfont.h"
 #include "utils/string_frm.h"
 #include "world/objects/npc.h"
+#include "world/world.h"
 #include "gothic.h"
 #include "inventorymenu.h"
 #include "resources.h"
@@ -65,6 +66,40 @@ void DialogMenu::setupSettings() {
   }
 
 void DialogMenu::tick(uint64_t dt) {
+  const bool active = state==State::Active || state==State::AwaitScriptCalls;
+  bool busy = false;
+  if(active && pl && pl->world().script().hasDma()) {
+    busy = !pl->isAiQueueEmpty() || (other && other!=pl && !other->isAiQueueEmpty());
+    for(auto g:guests)
+      busy = busy || !g->isAiQueueEmpty();
+    }
+  queueWaitTime = busy ? queueWaitTime+dt : 0;
+  if(active && pl && other && pl->world().script().hasDma()) {
+    bool blocked=current.time==0 && !isChoiceMenuActive() && trade.isOpen()==InventoryMenu::State::Closed;
+    uint64_t progress=uint64_t(state);
+    auto observe=[&](Npc* actor) {
+      progress=progress*257u+actor->queueProgress();
+      blocked=blocked && !actor->scheduledWait();
+      };
+    observe(pl);
+    observe(other);
+    for(auto g:guests)
+      observe(g);
+    if(dialogWatch.stalled(blocked,progress,dt,15000))
+      Log::i("ARCHWATCH dialog tick=",pl->world().tickCount()," actor=",other->displayName(),
+             " guests=",guests.size()," heroQueue=",uint32_t(pl->queueProgress())," actorQueue=",uint32_t(other->queueProgress()));
+    } else {
+    dialogWatch={};
+    }
+  // A guest may be waiting on the hero while the original speaker has a
+  // long monologue. His queue can advance without the hero's ticket changing.
+  if(active && current.time>0 && pl && other) {
+    pl->noteDialogProgress();
+    other->noteDialogProgress();
+    for(auto g:guests)
+      g->noteDialogProgress();
+    }
+
   if(state==State::PreStart) {
     except.clear();
     dlgTrade=false;
@@ -97,10 +132,13 @@ void DialogMenu::tick(uint64_t dt) {
 
   if(current.time<=dt){
     current.time = 0;
-    if(dlgTrade && !haveToWaitOutput()) {
+    if(state==State::AwaitScriptCalls) {
+      onDoneText();
+      }
+    else if(dlgTrade && !haveToWaitOutput()) {
       startTrade();
       }
-    else if(choice.size()==0 && state!=State::Idle && !haveToWaitOutput()) {
+    else if(choice.size()==0 && state!=State::Idle && !haveToWaitOutput() && !haveToWaitQueues()) {
       close();
       }
     } else {
@@ -134,7 +172,7 @@ Size DialogMenu::processTextMultiline(Painter* p, int x, int y, int w, int h, st
   Size ret = {0,0};
   if(!isPl && other!=nullptr) {
     y += fnt.pixelSize();
-    auto txt  = other->displayName();
+    auto txt  = (speaker ? speaker : other)->displayName();
     auto sz   = fnt.textSize(w,txt.data());
     if(p!=nullptr)
       fnt.drawText(*p,x+(w-sz.w)/2,y,txt.data());
@@ -176,7 +214,8 @@ bool DialogMenu::isMobsiDialog() const {
 void DialogMenu::dialogCamera(Camera& camera) {
   if(pl && other){
     auto p0 = pl   ->cameraBone();
-    auto p1 = other->cameraBone();
+    auto* partner = speaker && speaker!=pl ? speaker : other;
+    auto p1 = partner->cameraBone();
     camera.setTarget((p0+p1)*0.5f + Vec3(0,50,0));
     p0 -= p1;
 
@@ -186,8 +225,10 @@ void DialogMenu::dialogCamera(Camera& camera) {
       } else {
       float l = p0.length();
       float a = 0;
-      if(curentIsPl) {
-        a = other->rotation()-45;
+      // onStart sets the subtitle side before the first AI_Output. Only
+      // switch the shot once an actual speaker has been selected.
+      if(speaker == pl) {
+        a = partner->rotation()-45;
         } else {
         a = pl->rotation()+45;
         }
@@ -205,14 +246,34 @@ void DialogMenu::openPipe(Npc &player, Npc &npc, AiOuputPipe *&out) {
   state  = State::PreStart;
   }
 
+void DialogMenu::addGuest(Npc& guest) {
+  if(state==State::Idle || &guest==pl || &guest==other)
+    return;
+  if(std::find(guests.begin(),guests.end(),&guest)==guests.end())
+    guests.push_back(&guest);
+  guest.setOutputPipe(&pipe);
+  }
+
 bool DialogMenu::isNpcInDialog(const Npc* npc) const {
   if(state==State::Idle)
     return false;
-  return npc==pl || npc==other || npc==nullptr;
+  return npc==pl || npc==other || npc==nullptr || std::find(guests.begin(),guests.end(),npc)!=guests.end();
+  }
+
+/// the gestures of the hands of everyone in the dialog, except one who is about to speak
+void DialogMenu::stopGestures(Npc* except) {
+  if(pl!=nullptr && pl!=except)
+    pl->stopDlgAnim();
+  if(other!=nullptr && other!=except)
+    other->stopDlgAnim();
+  for(auto g:guests)
+    if(g!=except)
+      g->stopDlgAnim();
   }
 
 bool DialogMenu::aiOutput(Npc &npc, std::string_view msg) {
-  if(&npc!=pl && &npc!=other){
+  const bool guest = std::find(guests.begin(),guests.end(),&npc)!=guests.end();
+  if(&npc!=pl && &npc!=other && !guest){
     Log::e("unexpected aiOutput call: ",msg.data());
     return true;
     }
@@ -228,14 +289,8 @@ bool DialogMenu::aiOutput(Npc &npc, std::string_view msg) {
   if(msgSound==nullptr)
     return false;
 
-  if(pl==&npc) {
-    if(other!=nullptr)
-      other->stopDlgAnim();
-    } else {
-    if(pl!=nullptr)
-      pl->stopDlgAnim();
-    }
-
+  stopGestures(&npc);
+  speaker = &npc;
   currentSnd      = soundDevice.load(*msgSound);
   current.txt     = game->messageByName(msg);
   current.msgTime = game->messageTime(msg);
@@ -258,7 +313,7 @@ bool DialogMenu::aiPrintScr(Npc& npc, int time, std::string_view msg, int x, int
   }
 
 bool DialogMenu::aiClose() {
-  if(current.time>0){
+  if(current.time>0 || (pl && pl->world().script().dmaTrialogFinishPending())) {
     return false;
     }
 
@@ -347,12 +402,31 @@ void DialogMenu::print(std::string_view msg) {
   }
 
 void DialogMenu::onDoneText() {
+  if(!pl || !other)
+    return;
+  // A queued AI_StopProcessInfos ends this conversation after its spoken lines.
+  // Looking up another important info now can run the duel outcome before combat.
+  bool closing = pl->hasPendingDialogClose() || other->hasPendingDialogClose();
+  for(auto guest : guests)
+    closing = closing || guest->hasPendingDialogClose();
+  if(closing) {
+    state = State::Active;
+    choice.clear();
+    return;
+    }
+  if(pl->world().script().hasDma() && (pl->hasPendingDialogCall() || other->hasPendingDialogCall() ||
+     std::any_of(guests.begin(),guests.end(),[](Npc* g) { return g->hasPendingDialogCall(); }))) {
+    state = State::AwaitScriptCalls;
+    choice.clear();
+    return;
+    }
+  state = State::Active;
   choice = Gothic::inst().updateDialog(selected,*pl,*other);
   dlgSel = 0;
   if(choice.size()==0){
     if(depth>0) {
       onStart(*pl,*other);
-      } else {
+      } else if(!haveToWaitQueues()) {
       close();
       }
     }
@@ -361,6 +435,17 @@ void DialogMenu::onDoneText() {
 void DialogMenu::close() {
   auto prevPl  = pl;
   auto prevNpc = other;
+  if(pl) {
+    for(auto g:guests) {
+      g->stopDlgAnim();
+      if(g->haveOutputPipe(&pipe))
+        g->setOutputPipe(pl->world().script().openAiOuput());
+      }
+    }
+  guests.clear();
+  speaker = nullptr;
+  queueWaitTime = 0;
+  dialogWatch = {};
 
   pl=nullptr;
   other=nullptr;
@@ -392,7 +477,21 @@ bool DialogMenu::haveToWaitOutput() const {
   if(other && other->haveOutput()){
     return true;
     }
+  for(auto g:guests)
+    if(g->haveOutput())
+      return true;
   return false;
+  }
+
+/// the limit is for a queue that never ends, so that the dialog is never stuck
+bool DialogMenu::haveToWaitQueues() const {
+  // _TRIA_Finish is queued on the hero. Closing an empty choice list before
+  // it executes ends ZS_TALK early, even when the NPC queues are synchronized.
+  if(pl!=nullptr && pl->world().script().dmaTrialogFinishPending())
+    return true;
+  if(queueWaitTime==0 || queueWaitTime>QUEUE_WAIT_MAX)
+    return false;
+  return true;
   }
 
 bool DialogMenu::haveToShowSubtitles(bool isPl) const {
@@ -411,6 +510,8 @@ void DialogMenu::skipPhrase() {
       pl->setAiOutputBarrier(0,false);
     if(other!=nullptr)
       other->setAiOutputBarrier(0,false);
+    if(speaker && speaker!=pl && speaker!=other)
+      speaker->setAiOutputBarrier(0,false);
     currentSnd   = SoundEffect();
     current.time = 1;
     }
@@ -542,11 +643,11 @@ void DialogMenu::paintChoice(PaintEvent &e) {
   }
 
 bool DialogMenu::isChoiceMenuActive() const {
-  return choice.size()!=0 && current.time==0 && !haveToWaitOutput() && trade.isOpen()==InventoryMenu::State::Closed;
+  return choice.size()!=0 && current.time==0 && !haveToWaitOutput() && !haveToWaitQueues() && trade.isOpen()==InventoryMenu::State::Closed;
   }
 
 void DialogMenu::onSelect() {
-  if(current.time>0 || haveToWaitOutput()){
+  if(current.time>0 || haveToWaitOutput() || haveToWaitQueues()){
     return;
     }
 

@@ -206,6 +206,8 @@ void Serialize::implWrite(const std::string& s) {
 void Serialize::implRead(std::string& s) {
   uint32_t sz=0;
   implRead(sz);
+  if(sz > unreadEntry().size())
+    throw std::runtime_error("invalid string length in " + entryName);
   s.resize(sz);
   if(sz>0)
     readBytes(&s[0],sz);

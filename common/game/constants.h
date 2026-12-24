@@ -391,6 +391,9 @@ enum Action:uint32_t {
   AI_LookAt,
   AI_WhirlToNpc,
   AI_TurnAway,
+  AI_Synchronize,
+  AI_WaitTillEnd,
+  AI_ForceFall,
   };
 
 

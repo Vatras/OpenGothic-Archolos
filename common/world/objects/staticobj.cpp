@@ -15,6 +15,10 @@ StaticObj::StaticObj(Vob* parent, World& world, const zenkit::VirtualObject& vob
   scheme = vob.visual->name;
   }
 
+bool StaticObj::setVobVisual(bool show, bool collide) {
+  return visual.setShown(show, collide, world, transform());
+  }
+
 void StaticObj::moveEvent() {
   Vob::moveEvent();
   visual.setObjMatrix(transform());

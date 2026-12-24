@@ -32,6 +32,8 @@ class QuestLog final {
 
     Quest& add      (std::string_view name, Section s);
     void   setStatus(std::string_view name, Status  s);
+    void   checkStatus(std::string_view mission, std::string_view name, int expected) const;
+    void   moveToTop(std::string_view name);
     void   addEntry (std::string_view name, std::string_view entry);
 
     void   save(Serialize &fout);

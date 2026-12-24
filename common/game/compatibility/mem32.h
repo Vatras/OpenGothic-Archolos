@@ -19,11 +19,13 @@ class Mem32 {
     ~Mem32();
 
     enum class Type : uint32_t {
-      plain,
-      zCParser,
-      zCParser_variables,
-      zCPar_Symbol
-      };
+    plain,
+    zCParser,
+    zCParser_variables,
+    zCPar_Symbol,
+    instanceHandle,
+    numericArray
+    };
 
     using                     ptr32_t  = Compatibility::ptr32_t;
     static constexpr uint32_t memAlign = 8;
@@ -86,7 +88,7 @@ class Mem32 {
       };
 
     struct Region {
-      Region();
+      Region() = default;
       Region(ptr32_t b, uint32_t sz):address(b),size(sz){}
 
       Type        type    = Type::plain;
@@ -111,6 +113,7 @@ class Mem32 {
     bool     implRealloc(ptr32_t address, uint32_t size);
     Region*  implTranslate(ptr32_t address);
     Region*  translate(ptr32_t address);
+    void     transferSplitInt(ptr32_t address, int32_t& value, bool write);
     void     compactage();
 
     void     memSyncRead(Type       t, const Region& rgn, ptr32_t address, uint32_t size);

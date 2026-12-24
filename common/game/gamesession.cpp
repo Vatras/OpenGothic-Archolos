@@ -1,5 +1,6 @@
 #include "gamesession.h"
 #include "savegameheader.h"
+#include "compatibility/directmemory.h"
 
 #include <Tempest/Log>
 #include <Tempest/MemReader>
@@ -165,6 +166,40 @@ GameSession::GameSession(Serialize &fin) {
   if(auto hero = wrld->player())
     vm->setInstanceNPC("HERO",*hero);
 
+  // Archolos binds the Ikarus globals in InitPerceptions. The saved ranges
+  // alone cannot restore the instances belonging to this new VM.
+  if(DirectMemory::isRequired(vm->getVm())) {
+    initPerceptions();
+    vm->restoreLeGo(fin);
+    // Legacy slots do not have a frame list. FF_ApplyOnceGT also avoids duplicates.
+    // Register the Anim8 loop through the script's own FF_ApplyOnceGT path.
+    auto& script = vm->getVm();
+    auto* loaded = script.find_symbol_by_name("_MOD_LOADED");
+    auto* reader = script.find_symbol_by_name("_BR_LOADGAME");
+    auto* version = script.find_symbol_by_name("_PM_VERSION");
+    if(script.find_symbol_by_name("KM_PERFRAME") && script.find_symbol_by_name("SETINITIALTIMEINWORLD") &&
+       loaded && loaded->type()==zenkit::DaedalusDataType::INT && loaded->count()==1 && !loaded->is_const() &&
+       version && version->type()==zenkit::DaedalusDataType::INT && version->get_int()==2 &&
+       reader && reader->type()==zenkit::DaedalusDataType::FUNCTION && reader->count()==0 &&
+       reader->rtype()==zenkit::DaedalusDataType::VOID) {
+      // Old slots can contain _MOD_LOADED=0. Without this guard INIT_GAMESTART
+      // queues Wld_SetTime(18,20), which resets positions to the daily routine.
+      loaded->set_int(1);
+      // restoreLeGo reads the private archive directly. BR_SAVEGAME is empty
+      // in GOG 2.0.1. Do not reopen an unrelated Win32 save slot on this VM.
+      script.override_function("_BR_LOADGAME",[](){ Log::i("LeGo: using session archive"); });
+      initScripts(false,true);
+      Log::i("LeGo: restored INIT scripts without routine reset");
+      }
+    auto* anim = script.find_symbol_by_name("LEGO_ANIM8");
+    auto* init = script.find_symbol_by_name("LEGO_INITALWAYS");
+    if(script.find_symbol_by_name("KM_PERFRAME") && anim && anim->is_const() &&
+       anim->type()==zenkit::DaedalusDataType::INT && anim->count()==1 &&
+       init && init->type()==zenkit::DaedalusDataType::FUNCTION && init->is_const() &&
+       init->count()==1 && init->rtype()==zenkit::DaedalusDataType::VOID)
+      script.call_function<void>(init,anim->get_int());
+    }
+
   fin.setEntry("game/camera");
   cam->load(fin,wrld->player());
   Gothic::inst().setLoadingProgress(96);
@@ -221,7 +256,6 @@ void GameSession::save(Serialize &fout, std::string_view name, const Pixmap& scr
   fout.setEntry("game/quests");
   vm->saveQuests(fout);
 
-  fout.setEntry("game/daedalus");
   vm->saveVar(fout);
   Gothic::inst().setLoadingProgress(80);
   }
@@ -350,6 +384,9 @@ void GameSession::tick(uint64_t dt) {
         chWorld.zen.clear();
         return ret;
         });
+      } else {
+      Log::i("ARCHWATCH world missing=", chWorld.zen, " waypoint=", chWorld.wp);
+      chWorld.zen.clear();
       }
     }
   }
@@ -373,6 +410,9 @@ auto GameSession::implChangeWorld(std::unique_ptr<GameSession>&& game,
   HeroStorage hdata;
   if(auto hero = wrld->player())
     hdata.save(*hero);
+  const bool archolos = vm->hasDma() && vm->hasSymbolName("KM_PERFRAME");
+  if(archolos && vm->hasSymbolName("_LEGO_CHANGELEVELHOOKBEGIN"))
+    vm->getVm().call_function("_LEGO_CHANGELEVELHOOKBEGIN");
   clearWorld();
 
   vm->resetVarPointers();
@@ -396,7 +436,8 @@ auto GameSession::implChangeWorld(std::unique_ptr<GameSession>&& game,
     wrld->load(fin);
     }
 
-  initScripts(wss.isEmpty());
+  if(!archolos)
+    initScripts(wss.isEmpty());
 
   if(1) {
     // put hero to world
@@ -405,7 +446,12 @@ auto GameSession::implChangeWorld(std::unique_ptr<GameSession>&& game,
   if(auto hero = wrld->player())
     vm->setInstanceNPC("HERO",*hero);
 
+  // Archolos world init scripts already use the transferred HERO.
+  if(archolos)
+    initScripts(wss.isEmpty());
   wrld->triggerOnStart(wss.isEmpty());
+  if(archolos && vm->hasSymbolName("_LEGO_CHANGELEVELHOOKEND"))
+    vm->getVm().call_function("_LEGO_CHANGELEVELHOOKEND");
 
   for(auto& i:visitedWorlds)
     if(i.compareName(wrld->name())){
@@ -491,7 +537,7 @@ void GameSession::initPerceptions() {
     vm->getVm().call_function("initPerceptions");
   }
 
-void GameSession::initScripts(bool firstTime) {
+void GameSession::initScripts(bool firstTime, bool afterLoad) {
   auto wname = wrld->name();
   auto dot   = wname.rfind('.');
   auto name  = (dot==std::string::npos ? wname : wname.substr(0,dot));
@@ -512,5 +558,6 @@ void GameSession::initScripts(bool firstTime) {
   if(vm->hasSymbolName(init))
     vm->getVm().call_function(init);
 
-  wrld->resetPositionToTA();
+  if(!afterLoad)
+    wrld->resetPositionToTA();
   }

@@ -1,12 +1,18 @@
 #include "directmemory.h"
+#include "legocall.h"
+#include "game/serialize.h"
+#undef zError // miniz alias conflicts with Compatibility::zError
 
 #include <zenkit/DaedalusScript.hh>
 #include <Tempest/Log>
 
 #include <cassert>
 #include <charconv>
+#include <cctype>
 
 #include "world/objects/npc.h"
+#include "world/objects/item.h"
+#include "world/world.h"
 #include "gothic.h"
 
 using namespace Tempest;
@@ -35,26 +41,30 @@ static float intBitsToFloat(int32_t i) {
   return f;
   }
 
+static Mem32::ptr32_t memberStride(const zenkit::DaedalusSymbol& sym) {
+  return sym.type() == zenkit::DaedalusDataType::STRING ? sizeof(zString) : sizeof(int32_t);
+  }
+
 void DirectMemory::memory_instance::set_int(const zenkit::DaedalusSymbol& sym, uint16_t index, int32_t value) {
   if(sym.name()=="ZCARRAY.NUMINARRAY" && value>1024)
     Log::d("");
-  ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index*sym.class_size());
+  ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index) * memberStride(sym);
   owner.mem32.writeInt(addr, value);
   }
 
 int32_t DirectMemory::memory_instance::get_int(const zenkit::DaedalusSymbol& sym, uint16_t index) const {
-  ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index * sym.class_size());
+  ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index) * memberStride(sym);
   int32_t v = owner.mem32.readInt(addr);
   return v;
   }
 
 void DirectMemory::memory_instance::set_float(const zenkit::DaedalusSymbol& sym, uint16_t index, float value) {
-  ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index*sym.class_size());
+  ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index) * memberStride(sym);
   owner.mem32.writeInt(addr, *reinterpret_cast<const int32_t*>(&value));
   }
 
 float DirectMemory::memory_instance::get_float(const zenkit::DaedalusSymbol& sym, uint16_t index) const {
-  ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index * sym.class_size());
+  ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index) * memberStride(sym);
   int32_t v = owner.mem32.readInt(addr);
 
   float f = 0;
@@ -63,13 +73,13 @@ float DirectMemory::memory_instance::get_float(const zenkit::DaedalusSymbol& sym
   }
 
 void DirectMemory::memory_instance::set_string(const zenkit::DaedalusSymbol& sym, uint16_t index, std::string_view value) {
-  ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index*sym.class_size());
+  ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index) * memberStride(sym);
   if(auto* s = owner.mem32.deref<zString>(addr))
     owner.memAssignString(*s, value);
   }
 
 const std::string& DirectMemory::memory_instance::get_string(const zenkit::DaedalusSymbol& sym, uint16_t index) const {
-  ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index*sym.class_size());
+  ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index) * memberStride(sym);
 
   if(auto zs = owner.mem32.deref<const zString>(addr)) {
     static std::string ret;
@@ -98,6 +108,36 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
   setupIkarusLoops();
   setupEngineText();
   setupEngineMemory();
+  if(vm.find_symbol_by_name("TRIA_NEXT")) {
+    handles.setup();
+    auto* text  = vm.find_symbol_by_name("OCITEM.TEXT");
+    auto* count = vm.find_symbol_by_name("OCITEM.COUNT");
+    if(text && count && text->is_member() && count->is_member()) {
+      // Supply the inventory strings and counts used by recipe documents.
+      // Keep owned buffers outside the writable simulated object.
+      handles.setSync([this,text,count,strings=std::unordered_map<std::string,zString>{}]
+                      (uint8_t* raw, zenkit::DaedalusInstance& inst, bool write) mutable {
+            auto* item = dynamic_cast<zenkit::IItem*>(&inst);
+            if(!item || write)
+              return;
+        for(size_t i=0;i<zenkit::IItem::text_count;++i) {
+              size_t t = text->offset_as_member() + i * sizeof(zString);
+              size_t c = count->offset_as_member() + i * sizeof(int32_t);
+              if(t + sizeof(zString) > InstanceHandles::SlotSize || c + sizeof(int32_t) > InstanceHandles::SlotSize)
+                return;
+              auto& line = item->text[i];
+          auto [it,inserted] = strings.try_emplace(line,zString{});
+              if(inserted && !line.empty())
+                memAssignString(it->second, line);
+              std::memcpy(raw + t, &it->second, sizeof(zString));
+              std::memcpy(raw + c, &item->count[i], sizeof(int32_t));
+              }
+          });
+      }
+    if(vm.find_symbol_by_name("ITM_GETPTR") && vm.find_symbol_by_name("KM_PERFRAME"))
+      vm.override_function("ITM_GETPTR", [this](int32_t id) { return previewItem(id); });
+    setupTrialogFunctions();
+    }
 
   // Inline ASM
   vm.override_function("ASMINT_Init",           [this]() { ASMINT_Init(); });
@@ -106,6 +146,7 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
 
   // Pointers
   setupMemoryFunctions();
+  setupNumericArrays();
 
   // Dynamic calls by id's
   setupDirectFunctions();
@@ -124,6 +165,18 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
 
   setupInitFileFunctions();
   setupUiFunctions();
+  // GOG 2.0.1 journal notifications allocate transient GCPRINTS and Anim8
+  // objects which depend on native zCViewText. Use the existing HUD instead.
+  // B_LogEntry still performs the quest update and plays its notification sound.
+  if(vm.find_symbol_by_name("KM_PERFRAME") && vm.find_symbol_by_name("GCPRINTS")) {
+    for(auto name:{"PRINTS_EXT","PRINTS_EXT_QUEST"}) {
+      if(auto fn=vm.find_symbol_by_name(name); fn && fn->count()==2 &&
+         fn->type()==zenkit::DaedalusDataType::FUNCTION && fn->rtype()==zenkit::DaedalusDataType::VOID)
+        vm.override_function(name,[](std::string_view text,int) {
+          Gothic::inst().onPrint(text);
+          });
+      }
+    }
   setupFontFunctions();
   setupNpcFunctions();
   setupWorldFunctions();
@@ -147,6 +200,56 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
     vm.override_function(name, hook);
     };
 
+  // Archolos preserves the current parser instance around MEM_GetFuncID.
+  // ZenKit resolves a function argument directly, without writing the
+  // original 32-bit parser's use-instance pointer during a buff initializer.
+  if(auto* f=vm.find_symbol_by_name("SAVE_GETFUNCID");
+     f && vm.find_symbol_by_name("KM_PERFRAME") && f->type()==zenkit::DaedalusDataType::FUNCTION &&
+     f->rtype()==zenkit::DaedalusDataType::INT && f->count()==1 &&
+     vm.find_parameters_for_function(f)[0].type()==zenkit::DaedalusDataType::FUNCTION)
+    vm.override_function("SAVE_GETFUNCID", [](zenkit::DaedalusFunction fn) -> int32_t {
+      return fn.value ? int32_t(fn.value->index()) : 0;
+      });
+
+  // A journal request from a frame callback may have no speaker. AI_LogEntry
+  // queues B_LogEntry on SELF, so borrow the hero only for this invocation.
+  auto* logEntry = vm.find_symbol_by_name("AI_LOGENTRY");
+  if(logEntry && logEntry->type() == zenkit::DaedalusDataType::FUNCTION && !logEntry->is_external() &&
+     logEntry->count()==2 && vm.find_symbol_by_name("KM_PERFRAME") && vm.find_symbol_by_name("AI_FUNCTION_SS")) {
+    auto queueEntry = [this,logEntry](zenkit::DaedalusVm& machine) -> zenkit::DaedalusNakedCall {
+      auto* self = machine.global_self();
+      auto* hero = gameScript.world().player();
+      if(self && !self->get_instance() && hero) {
+        struct ResetSelf {
+          zenkit::DaedalusSymbol& symbol;
+          ~ResetSelf() { symbol.set_instance(nullptr); }
+          } reset{*self};
+        self->set_instance(hero->handlePtr());
+        if(std::getenv("ARCHOLOS_TEST"))
+          Log::i("JOURNAL fallback=hero");
+        machine.unsafe_call(logEntry);
+        } else {
+        machine.unsafe_call(logEntry);
+        }
+      return {};
+    };
+    vm.override_function("AI_LOGENTRY", queueEntry);
+    }
+
+  // Adapted from touch-ui 8eb9b4a. Interactive already persists its focus symbol.
+  safeOverrideFunction("MOB_CHANGEFOCUSNAME", [this](std::string_view tag,std::string_view name) -> int {
+                         std::string symbol(name);
+                         for(char& c : symbol)
+                           c = char(std::toupper(static_cast<unsigned char>(c)));
+                         auto* label = this->vm.find_symbol_by_name(symbol);
+                         if(!label || label->type() != zenkit::DaedalusDataType::STRING)
+                           return 0;
+                         auto count = gameScript.world().setMobFocusName(tag, symbol);
+                         if(std::getenv("ARCHOLOS_TEST"))
+                           Log::i("FOCUS tag=", tag, " symbol=", symbol, " count=", count);
+                         return 1;
+                       });
+
   safeOverrideFunction("_RENDER_INIT", []() {
     // unclear how exactly it should behave - need to find testing sample
     Log::e("not implemented call [_RENDER_INIT]");
@@ -162,18 +265,26 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
       Log::d("TeleportNpcToWP: invalid waypoint: ", wpName);
       return;
       }
-    auto npcRef = this->vm.find_symbol_by_index(uint32_t(npcId))->get_instance();
-    if(npcRef==nullptr || npcRef->user_ptr==nullptr)
+    auto* sym = this->vm.find_symbol_by_index(uint32_t(npcId));
+    if(sym==nullptr || sym->type()!=zenkit::DaedalusDataType::INSTANCE)
       return;
-    auto& npc = *reinterpret_cast<Npc*>(npcRef->user_ptr);
+    auto npcRef = sym->get_instance();
+    auto* data = dynamic_cast<zenkit::INpc*>(npcRef.get());
+    if(data==nullptr || data->user_ptr==nullptr)
+      return;
+    auto& npc = *static_cast<Npc*>(data->user_ptr);
+    // Teleport replaces the current walk, but keep the queued scene actions.
+    npc.clearGoTo();
     npc.setPosition (wp->position());
     npc.setDirection(wp->direction());
+    // World::findFreePoint reuses a reserved FP without a distance check.
+    // After a script teleport this could send the NPC back across the map.
+    if(auto fp=npc.currentWayPoint(); fp && fp!=wp && fp->isFreePoint() && !MoveAlgo::isClose(npc,*fp))
+      npc.attachToPoint(nullptr);
     });
   //
-  safeOverrideFunction("LOG_MOVETOTOP", [](std::string_view topic) {
-    // need to have a projection of 'OCLOGMANAGER_PTR' into mem32
-    Log::e("not implemented call [LOG_MOVETOTOP]");
-    });
+  safeOverrideFunction("SETDIALOGUETOLDPROPERTY", [this](int info, int told) { gameScript.setInfoTold(info, told != 0); });
+  safeOverrideFunction("LOG_MOVETOTOP", [this](std::string_view topic) { gameScript.logMoveToTop(topic); });
 
   // Disable some high-level functions, until basic stuff is done
   auto dummyfy = [&](std::string_view name, auto hook) {
@@ -187,6 +298,148 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
   dummyfy("INIT_QUIVERS_ALWAYS", [](){}); // requires sorted npc list
   }
 
+
+// Archolos 2.0.1 uses LeGo's text archive. Give its existing reader/writer
+// a temporary stream in Mem32 instead of exposing any host filesystem paths.
+void DirectMemory::archiveLeGo(Serialize& file, bool reading) {
+  if(!vm.find_symbol_by_name("KM_PERFRAME") || !vm.find_symbol_by_name("_PM_ARCHIVE") ||
+     !vm.find_symbol_by_name("_PM_UNARCHIVE"))
+    return;
+  auto value = [this](const char* name) -> zenkit::DaedalusSymbol& {
+    auto* s = vm.find_symbol_by_name(name);
+    if(!s || s->type()!=zenkit::DaedalusDataType::INT || s->count()!=1 || s->is_member())
+      throw std::runtime_error(std::string("Invalid LeGo symbol ")+name);
+    return *s;
+    };
+  constexpr uint32_t limit=16*1024*1024;
+  constexpr char entry[]="game/lego-permmem";
+  if(value("_PM_VERSION").get_int()!=2)
+    return;
+
+  if(reading) {
+    // Restore time relative to the world, not to the start of this process.
+    if(vm.find_symbol_by_name("_TIMER_INIT") && vm.find_symbol_by_name("_TIMERGT_INIT")) {
+      vm.call_function("_TIMER_INIT");
+      vm.call_function("_TIMERGT_INIT");
+      }
+    }
+  // A legacy slot contains handle numbers but no memory belonging to this VM.
+  // Let LeGo rebuild empty tables as for a save with no live objects.
+  const bool legacy=reading && !file.setEntry(entry);
+  constexpr std::string_view emptyArchive="PermMem::v2\r\n\r\nPermMem::End\r\n";
+  if(legacy)
+    Log::i("LeGo: legacy save without PermMem");
+  if(value("_BIN_OPEN").get_int()!=0)
+    throw std::runtime_error("LeGo archive stream busy");
+  auto& ptr=value("_BIN_CCNT");
+  auto& cap=value("_BIN_CLEN");
+  auto& cursor=value("_BIN_CRSR");
+  auto& mode=value("_BIN_MODE");
+  auto& opened=value("_BIN_OPEN");
+  const auto oldPtr=ptr.get_int(), oldLen=cap.get_int(), oldPos=cursor.get_int(), oldMode=mode.get_int();
+  auto reset = [&]() {
+    const auto p=ptr32_t(ptr.get_int());
+    ptr.set_int(oldPtr);
+    cap.set_int(oldLen);
+    cursor.set_int(oldPos);
+    mode.set_int(oldMode);
+    opened.set_int(0);
+    if(p && p!=ptr32_t(oldPtr))
+      mem32.free(p);
+    };
+  uint32_t size=32768;
+  if(legacy)
+    size=uint32_t(emptyArchive.size());
+  else if(reading)
+    file.read(size);
+  if(size<24 || size>limit)
+    throw std::runtime_error("Invalid LeGo archive size");
+  const auto buffer=mem32.alloc(size,"LeGo script archive");
+  if(!buffer)
+    throw std::bad_alloc();
+  ptr.set_int(int32_t(buffer));
+  try {
+    cap.set_int(int32_t(size));
+    cursor.set_int(0);
+    mode.set_int(reading ? 1 : 0);
+    opened.set_int(1);
+    if(reading) {
+      auto data=mem32.derefv(buffer,size);
+      if(!data)
+        throw std::runtime_error("Missing LeGo archive buffer");
+      if(legacy)
+        std::memcpy(data,emptyArchive.data(),size);
+      else
+        file.readBytes(data,size);
+      } else {
+      vm.call_function("_PM_ARCHIVE");
+      size=uint32_t(cursor.get_int());
+      }
+    if(size<24 || size>limit || size>uint32_t(cap.get_int()))
+      throw std::runtime_error("Invalid LeGo stream length");
+    auto data=static_cast<const char*>(mem32.deref(ptr32_t(ptr.get_int()),size));
+    if(!data)
+      throw std::runtime_error("Invalid LeGo stream pointer");
+    const std::string_view text(data,size);
+    if(!text.starts_with("PermMem::v2") || !text.ends_with("PermMem::End\r\n"))
+      throw std::runtime_error("Incomplete LeGo archive");
+    if(reading) {
+      vm.call_function("_PM_UNARCHIVE");
+      } else {
+      file.setEntry(entry);
+      file.write(size);
+      file.writeBytes(data,size);
+      }
+    Log::i("LeGo: ",reading ? "restored " : "saved ",size," bytes, objects=",value("_PM_DATAPOOLNUM").get_int());
+    }
+  catch(...) {
+    reset();
+    throw;
+    }
+  reset();
+  if(reading)
+    restorePersistentStrings();
+  }
+
+void DirectMemory::restorePersistentStrings() {
+  auto* handle=vm.find_symbol_by_name("PERSISTENTSTRINGSHANDLE");
+  auto* proto=vm.find_symbol_by_name("PERSISTENTSTRINGS@");
+  auto* head=vm.find_symbol_by_name("PERSISTENTSTRINGS.MARVINACTUALHEAD");
+  auto* helper=vm.find_symbol_by_name("MARVINACTUALHEAD_HELPER");
+  auto* get=vm.find_symbol_by_name("GETPERSISTENTSTRINGSHANDLE");
+  auto* base=vm.find_symbol_by_name("HUMHEADWITHOUTPONY");
+  auto* pointers=vm.find_symbol_by_name("HANDLESPOINTER");
+  auto* types=vm.find_symbol_by_name("HANDLESINSTANCE");
+  if(!handle || !proto || !head || !helper || !get || !base || !pointers || !types ||
+     !vm.find_symbol_by_name("_HT_GET") || !pointers->get_int() || !types->get_int())
+    return;
+  auto lookup=[&](int h) -> ptr32_t {
+    if(h<=0 || vm.call_function<int>("_HT_GET",types->get_int(),h)!=int(proto->index()))
+      return 0;
+    return ptr32_t(vm.call_function<int>("_HT_GET",pointers->get_int(),h));
+    };
+  auto ptr=lookup(handle->get_int());
+  if(!ptr) {
+    // Reuse the script's allocator. A stale ID may now belong to a frame function.
+    handle->set_int(0);
+    ptr=lookup(vm.call_function<int>(get));
+    }
+  if(!ptr) {
+    Log::e("LeGo: missing PersistentStrings instance");
+    return;
+    }
+  auto data=mem_ptrtoinst(ptr);
+  if(!data || !head->get_string(0,data.get()).empty())
+    return;
+  std::string mesh=helper->get_string();
+  if(auto* hero=gameScript.world().player(); mesh.empty() && hero)
+    mesh=hero->handle().compat_head_visual;
+  if(mesh.empty())
+    mesh=base->get_string();
+  head->set_string(mesh,0,data.get());
+  Log::i("LeGo: recovered persistent head ",mesh);
+  }
+
 bool DirectMemory::isRequired(zenkit::DaedalusScript& vm) {
   return
       vm.find_symbol_by_name("Ikarus_Version") != nullptr &&
@@ -198,114 +451,83 @@ bool DirectMemory::isRequired(zenkit::DaedalusScript& vm) {
   }
 
 void DirectMemory::tick(uint64_t dt) {
+  // LeGo divides callback delays by FACTORMOTION. The timer exposed to the
+  // VM has to be populated before the first FrameFunctions callback.
+  zTimer.FACTORMOTION       = floatBitsToInt(1.f);
+  zTimer.FRAMETIMEFLOAT     = floatBitsToInt(float(dt));
+  zTimer.FRAMETIMEFLOATSECS = floatBitsToInt(float(dt)/1000.f);
+  zTimer.FRAMETIME          = int32_t(dt);
+  zTimer.LASTTIMER          = zTimer.TOTALTIME;
+  zTimer.TOTALTIME          = int32_t(uint32_t(zTimer.TOTALTIME)+uint32_t(dt));
+  zTimer.TOTALTIMEFLOAT     = floatBitsToInt(float(zTimer.TOTALTIME));
+  zTimer.TOTALTIMEFLOATSECS = floatBitsToInt(float(zTimer.TOTALTIME)/1000.f);
+  zTimer.MINFRAMETIME       = 1;
+  zTimer.FORCEDMAXFRAMETIME = 1000;
+
   //TODO: propper hook-engine
   if(auto* sym = vm.find_symbol_by_name("_FF_Hook")) {
     vm.call_function(sym);
     }
 
+  // Archolos 2.0 moved quest event dispatch out of the LeGo frame list.
+  // The native plugin that normally calls this entry point is absent here.
+  if(auto* frame = vm.find_symbol_by_name("KM_PERFRAME")) {
+    if(frame->type()==zenkit::DaedalusDataType::FUNCTION && frame->is_const() &&
+       frame->count()==0 && frame->rtype()==zenkit::DaedalusDataType::VOID)
+      vm.call_function(frame);
+    observeScenes(dt);
+    }
+
   tickUi(dt);
   }
 
-void DirectMemory::eventPlayAni(std::string_view ani) {
-  // oCNPC__EV_PlayAni -> _AI_FUNCTION_EVENT
-  //TODO: propper hook-engine
-  if(ani.find("CALL ")!=0)
+void DirectMemory::observeScenes(uint64_t dt) {
+  watchMs+=dt;
+  if(watchMs<500)
     return;
-  //Log::d("LeGo::eventPlayAni: ", ani);
-#if 0
-
-  if(auto* sym = vm.find_symbol_by_name("_AI_FUNCTION_EVENT")) {
-    vm.push_string(ani);
-    vm.call_function(sym);
-    // vm.unsafe_jump(sym->address()+0x1b); // jump over asm-related stuff
-    return;
-    }
-  return;
-#endif
-
-  auto toInt = [](std::string_view ss) {
-    int32_t i  = 0;
-    auto err = std::from_chars(ss.data(), ss.data()+ss.size(), i).ec;
-    if(err!=std::errc())
-      return 0;
-    return i;
+  dt=watchMs;
+  watchMs=0;
+  auto number=[this](const char* name) {
+    auto* s=vm.find_symbol_by_name(name);
+    return s && s->type()==zenkit::DaedalusDataType::INT && !s->is_member() && s->count()==1 ? s->get_int() : 0;
     };
-
-  auto toStr = [](std::string_view ss) {
-    std::string ret;
-    ret.reserve(ss.size());
-    for(size_t i=0; i<ss.size(); ++i) {
-      if(ss[i]=='\\' && i+1<ss.size()) {
-        ++i;
-        if(ss[i]=='_') {
-          ret.push_back(' ');
-          continue;
-          }
-        }
-      ret.push_back(ss[i]);
-      }
-    return ret;
+  auto& world=gameScript.world();
+  auto* hero=world.player();
+  if(!hero)
+    return;
+  const auto tick=world.tickCount();
+  const bool dialog=world.isInDialog();
+  const int slice=number("QUESTSEVENTSMANAGER_CURRENTSLICE");
+  const int count=number("QUESTSEVENTSMANAGER_LASTFUNCTIONSCOUNT");
+  if(eventWatch.stalled(!dialog && count>1,(uint64_t(uint32_t(count))<<32)|uint32_t(slice),dt,30000))
+    Log::i("ARCHWATCH dispatcher tick=",tick," slice=",slice," functions=",count);
+  const int fade=number("FADESCREENSTATE"), alpha=number("FADESCREENCURRA");
+  if(fadeWatch.stalled(!dialog && fade!=0,(uint64_t(uint32_t(fade))<<32)|uint32_t(alpha),dt,15000))
+    Log::i("ARCHWATCH fade tick=",tick," state=",fade," alpha=",alpha);
+  const bool advancing=dialog || hero->scheduledWait();
+  if(triaWatch.stalled(!advancing && number("TRIA_RUNNING")!=0,hero->queueProgress(),dt,15000))
+    Log::i("ARCHWATCH trialog tick=",tick," outside dialog, guests=",number("TRIA_CPTR"));
+  static constexpr const char* scenes[]={
+    "Q101_CAPTAIN_CUTSCENEENABLE","SQ116_TERRYCUTSCENEENABLE","SQ313_HUUGCUTSCENEENABLE",
+    "SQ416_PARTYCUTSCENEENABLE","SQ416_RAMSEYPARTYCUTSCENEENABLE","KQ404_VLADANCUTSCENEENABLE",
+    "Q602_FIRSTCUTSCENEENABLE","Q602_TRIMEGISTO_CUTSCENEENABLE"
     };
+  static_assert(std::size(scenes)==std::extent_v<decltype(sceneWatch)>);
+  for(size_t i=0;i<std::size(scenes);++i) {
+    const auto stage=number(scenes[i]);
+    // The prologue leaves stage 11 set after control returns on the beach.
+    const bool active=stage>0 && (i==0 ? stage<11 : hero->isAiBusy());
+    if(sceneWatch[i].stalled(active && !advancing,hero->queueProgress()*257u+uint32_t(stage),dt,45000))
+      Log::i("ARCHWATCH quest tick=",tick," flag=",scenes[i]," stage=",stage," slice=",slice);
+    }
+  }
 
-  auto v   = ani.substr(5);
-  auto tok = v.substr(0, v.find(' '));
-  v = v.substr(v.find(' ')+1);
-
-  std::string_view args[10];
-  for(int i=0; i<10; ++i) {
-    size_t n = v.find(' ');
-    args[i] = v.substr(0, n);
-    if(n==std::string_view::npos)
-      break;
-    v = v.substr(n+1);
-    }
-
-  if(tok.size()>0 && std::isdigit(tok[0])) {
-    auto fncID = toInt(args[0]);
-    if(auto* sym = vm.find_symbol_by_index(uint32_t(fncID))) {
-      vm.call_function(sym);
-      }
+void DirectMemory::eventPlayAni(Npc& npc,std::string_view ani) {
+  if(!ani.starts_with("CALL "))
     return;
-    }
-  if(tok=="I") {
-    auto fncID = toInt(args[1]);
-    if(auto* sym = vm.find_symbol_by_index(uint32_t(fncID))) {
-      vm.call_function(sym, toInt(args[0]));
-      }
-    return;
-    }
-  if(tok=="S") {
-    auto fncID = toInt(args[1]);
-    if(auto* sym = vm.find_symbol_by_index(uint32_t(fncID))) {
-      //NOTE: need support in ZenKit, to use call_function with string&&
-      std::string arg0 = toStr(args[0]);
-      vm.call_function(sym, std::string_view(arg0));
-      }
-    return;
-    }
-  if(tok=="SS") {
-    auto fncID = toInt(args[2]);
-    if(auto* sym = vm.find_symbol_by_index(uint32_t(fncID))) {
-      std::string arg0 = toStr(args[0]);
-      std::string arg1 = toStr(args[1]);
-      vm.call_function(sym, std::string_view(arg0), std::string_view(arg1));
-      }
-    return;
-    }
-  if(tok=="NSII") {
-    auto fncID = toInt(args[4]);
-    auto npcID = toInt(args[0]);
-    auto npcS  = vm.find_symbol_by_index(uint32_t(npcID));
-    auto inst  = (npcS!=nullptr && npcS->type()==zenkit::DaedalusDataType::INSTANCE) ? npcS->get_instance() : nullptr;
-    if(auto* sym = vm.find_symbol_by_index(uint32_t(fncID))) {
-      (void)sym;
-      //NOTE: need support in ZenKit, to use call_function for externals
-      // vm.call_function(sym, inst, args[1], float(toInt(args[2])), float(toInt(args[3])));
-      }
-    return;
-    }
-
-  Log::d("Ikarus: skip ai-call: ", ani);
+  auto* player = gameScript.world().player();
+  if(!Compatibility::invokeLeGo(vm, ani, npc.handlePtr(), player ? player->handlePtr() : nullptr))
+    Log::e("Ikarus: skip ai-call: ", ani);
   }
 
 void DirectMemory::setupFunctionTable() {
@@ -394,6 +616,83 @@ void DirectMemory::setupIkarusLoops() {
       loopStk.push_back(d);
       }
     }
+  }
+
+// The preview must not replace an actual item or spawn a helper NPC.
+int32_t DirectMemory::previewItem(int32_t id) {
+  using Type = zenkit::DaedalusDataType;
+  auto* sym  = id > 0 ? vm.find_symbol_by_index(uint32_t(id)) : nullptr;
+  if(!sym || sym->type() != Type::INSTANCE || !sym->is_const())
+    return 0;
+  auto found = previewItems.find(sym->index());
+  if(found != previewItems.end())
+    return int32_t(handles.pointerTo(found->second));
+  auto* cls = sym;
+  for(size_t depth=0; cls && cls->type()!=Type::CLASS; ++depth) {
+    if(depth >= vm.symbols().size())
+      return 0;
+    cls = vm.find_symbol_by_index(cls->parent());
+    }
+  if(!cls || cls->name() != "C_ITEM")
+    return 0;
+  auto  item         = std::make_shared<zenkit::IItem>();
+  auto  previous     = sym->get_instance();
+  auto  previousGi   = vm.unsafe_get_gi();
+  auto* self         = vm.find_symbol_by_name("SELF");
+  auto  previousSelf = self ? self->get_instance() : nullptr;
+  try {
+    vm.init_instance(item, sym);
+    } catch(...) {
+    vm.unsafe_set_gi(previousGi);
+    if(self)
+      self->set_instance(previousSelf);
+    sym->set_instance(previous);
+    throw;
+    }
+  sym->set_instance(previous);
+  previewItems.emplace(sym->index(), item);
+  return int32_t(handles.pointerTo(item));
+  }
+
+// Ikarus adds four bytes per numeric element. A single 20-byte ScriptVar
+// cannot hold a talent array and would alias unrelated symbols past index 4.
+void DirectMemory::setupNumericArrays() {
+  using Type = zenkit::DaedalusDataType;
+  for(auto& sym:vm.symbols()) {
+    if(sym.is_member() || sym.count() < 2 || (sym.type() != Type::INT && sym.type() != Type::FLOAT))
+      continue;
+    arrayBases.emplace(sym.index(), ptr32_t(arrayCells.size() * sizeof(int32_t)));
+    for(uint16_t i = 0; i < sym.count(); ++i)
+      arrayCells.push_back({sym.index(),i});
+    // A one-past-end access must not modify the next array.
+    arrayCells.push_back({uint32_t(-1),0});
+    }
+  if(arrayCells.empty())
+    return;
+  mem32.setCallbackR(Mem32::Type::numericArray, [this](int32_t& word, uint32_t i) {
+                       word = 0;
+                       if(i >= arrayCells.size() || arrayCells[i].symbol == uint32_t(-1))
+                         return;
+                       auto  cell = arrayCells[i];
+                       auto* sym  = vm.find_symbol_by_index(cell.symbol);
+                       word       = sym->type() == Type::FLOAT ? floatBitsToInt(sym->get_float(cell.element))
+                                                               : sym->get_int(cell.element);
+                     });
+  mem32.setCallbackW(Mem32::Type::numericArray, [this](int32_t& word, uint32_t i) {
+                       if(i >= arrayCells.size() || arrayCells[i].symbol == uint32_t(-1))
+                         return;
+                       auto  cell = arrayCells[i];
+                       auto* sym  = vm.find_symbol_by_index(cell.symbol);
+                       if(sym->is_const())
+                         return;
+                       if(sym->type() == Type::FLOAT)
+                         sym->set_float(intBitsToFloat(word), cell.element);
+                       else
+                         sym->set_int(word, cell.element);
+                     });
+  auto base = mem32.alloc(uint32_t(arrayCells.size() * sizeof(int32_t)), Mem32::Type::numericArray);
+  for(auto& entry : arrayBases)
+    entry.second += base;
   }
 
 void DirectMemory::setupEngineMemory() {
@@ -899,6 +1198,10 @@ void DirectMemory::memoryCallback(zCPar_Symbol& s, uint32_t index, std::memory_o
     };
 
   auto symContent = [](zenkit::DaedalusSymbol& sym) {
+    // A class member has an offset but no global value. PermMem reads its
+    // descriptor before selecting an instance in _PM_AutoPackSymbol.
+    if(sym.is_member())
+      return 0;
     switch (sym.type()) {
       case zenkit::DaedalusDataType::VOID:
         return 0;
@@ -978,6 +1281,20 @@ void DirectMemory::memSendToSpy(int cat, std::string_view msg) {
 void DirectMemory::memReplaceFunc(zenkit::DaedalusFunction dest, zenkit::DaedalusFunction func) {
   auto* sf  = func.value;
   auto* sd  = dest.value;
+  if(!sd || !sf || sd==sf)
+    return;
+  // These LeGo forward declarations call themselves after MEM_ReplaceFunc.
+  // Bind only the verified save/load pairs and leave unrelated overrides alone.
+  if((sd->name()=="_PM_DATATOSAVEOBJECT0" && sf->name()=="_PM_DATATOSAVEOBJECT") ||
+     (sd->name()=="_PM_CLASSTOINST0" && sf->name()=="_PM_CLASSTOINST")) {
+    if(sd->count()!=sf->count() || sd->rtype()!=sf->rtype() || sf->is_external())
+      throw std::runtime_error("Incompatible LeGo forward declaration");
+    vm.override_function(sd->name(),[sf](zenkit::DaedalusVm& machine) -> zenkit::DaedalusNakedCall {
+      machine.unsafe_call(sf);
+      return {};
+      });
+    return;
+    }
   if(sd->name()=="MEM_SENDTOSPY")
     return;
   if(sd->name()=="MEM_PRINTSTACKTRACE")
@@ -1024,6 +1341,13 @@ void DirectMemory::setupMemoryFunctions() {
   vm.override_function("MEM_GetFloatAddress",  [this](zenkit::DaedalusVm& vm){ return _takeref(vm);         });
   vm.override_function("_@f",                  [this](zenkit::DaedalusVm& vm){ return _takeref(vm);         });
 
+  // Ikarus masks a word to read one byte. A word can cross the end of
+  // a valid string and lose its last characters in LeGo STR_Escape.
+  if(vm.find_symbol_by_name("MEM_ReadByte") != nullptr)
+    vm.override_function("MEM_ReadByte", [this](int address) {
+                           auto* byte = static_cast<const uint8_t*>(mem32.deref(ptr32_t(address), 1));
+                           return byte != nullptr ? int(*byte) : 0;
+                         });
   vm.override_function("MEM_ReadInt",          [this](int address){ return mem_readint(address);                  });
   vm.override_function("MEM_WriteInt",         [this](int address, int val){ mem_writeint(address, val);          });
   vm.override_function("MEM_CopyBytes",        [this](int src, int dst, int size){ mem_copybytes(src, dst, size); });
@@ -1040,6 +1364,22 @@ void DirectMemory::setupMemoryFunctions() {
 auto DirectMemory::_takeref(zenkit::DaedalusVm& vm) -> zenkit::DaedalusNakedCall {
   if(vm.top_is_reference()) {
     auto [ref, idx, context] = vm.pop_reference();
+    if(auto it=arrayBases.find(ref->index()); it!=arrayBases.end()) {
+      vm.push_int(idx < ref->count() ? int32_t(it->second + idx * 4u) : 0);
+      return zenkit::DaedalusNakedCall();
+      }
+    if(ref->is_member() && idx < ref->count() && dynamic_cast<zenkit::IItem*>(context.get()) &&
+       (ref->name()=="C_ITEM.TEXT" || ref->name()=="C_ITEM.COUNT")) {
+      auto* field  = vm.find_symbol_by_name(ref->name() == "C_ITEM.TEXT" ? "OCITEM.TEXT" : "OCITEM.COUNT");
+      auto  handle = handles.pointerTo(context);
+      if(field && field->is_member() && handle) {
+        auto offset = field->offset_as_member() + idx * memberStride(*field);
+        if(offset+memberStride(*field)<=InstanceHandles::SlotSize) {
+          vm.push_int(int32_t(handle + offset));
+          return zenkit::DaedalusNakedCall();
+          }
+        }
+      }
     if(idx!=0) {
       Log::e("Ikarus: _takeref - unable take reference to array element");
       vm.push_int(int32_t(0xBAD10000));
@@ -1084,6 +1424,10 @@ auto DirectMemory::_takeref(zenkit::DaedalusVm& vm) -> zenkit::DaedalusNakedCall
       return zenkit::DaedalusNakedCall();
       }
     else if(inst!=nullptr) {
+      if(auto ptr = handles.pointerTo(sym->get_instance())) {
+        vm.push_int(int32_t(ptr));
+        return zenkit::DaedalusNakedCall();
+        }
       // HACK: ScriptVar doesn't really have any backing of data
       const ptr32_t ptr = scriptVariables + inst->symbol_index()*ptr32_t(sizeof(ScriptVar));
       vm.push_int(int32_t(ptr));
@@ -1105,6 +1449,8 @@ auto DirectMemory::_takeref(zenkit::DaedalusVm& vm) -> zenkit::DaedalusNakedCall
 std::shared_ptr<zenkit::DaedalusInstance> DirectMemory::mem_ptrtoinst(ptr32_t address) {
   if(address==0)
     Log::d("mem_ptrtoinst: address is null");
+  if(handles.contains(address))
+    return handles.instanceAt(address);
   if(scriptVariables<=address && address<scriptVariables + ptr32_t(vm.symbols().size())*ptr32_t(sizeof(ScriptVar))) {
     // HACK: need to be consistent with _takeref
     uint32_t sId = (address-scriptVariables)/ptr32_t(sizeof(ScriptVar));
@@ -1123,11 +1469,14 @@ int DirectMemory::mem_insttoptr(int index) {
     }
 
   const std::shared_ptr<zenkit::DaedalusInstance>& inst = sym->get_instance();
+  if(inst==nullptr)
+    return 0;
   if(auto mem = dynamic_cast<memory_instance*>(inst.get())) {
     return int32_t(mem->address);
     }
 
-  // Log::d("MEM_InstToPtr: not a memory instance");
+  if(auto ptr = handles.pointerTo(inst))
+    return int32_t(ptr);
   // HACK: ScriptVar doesn't really have any backing of data
   const ptr32_t ptr = scriptVariables + inst->symbol_index()*ptr32_t(sizeof(ScriptVar));
   return int32_t(ptr);
@@ -1224,8 +1573,10 @@ int DirectMemory::mem_getfuncidbyoffset(int off) {
     // MEM_INITALL
     return 0;
     }
-  Log::e("TODO: mem_getfuncidbyoffset ", off);
-  return 0;
+  if(auto* sym=findSymbolByAddress(uint32_t(off)); sym && sym->address()==uint32_t(off))
+    return int(sym->index());
+  Log::e("LeGo: unknown function offset ",off);
+  return -1;
   }
 
 void DirectMemory::mem_assigninst(int index, int ptr) {
@@ -1248,7 +1599,10 @@ void DirectMemory::directCall(zenkit::DaedalusVm& vm, zenkit::DaedalusSymbol& fu
     Log::d("");
   //vm.call_function(sym);
   //zenkit::StackGuard guard {&vm, func.rtype()};
-  vm.unsafe_call(&func);
+  if(finishTrialog && func.name()=="_TRIA_FINISH")
+    finishTrialog();
+  else
+    vm.unsafe_call(&func);
   }
 
 zenkit::DaedalusNakedCall DirectMemory::mem_callbyid(zenkit::DaedalusVm& vm) {
@@ -1365,6 +1719,44 @@ int DirectMemory::divf(int ia, int ib) {
   }
 
 void DirectMemory::setupStringsFunctions() {
+  if(vm.find_symbol_by_name("KM_PERFRAME") && vm.find_symbol_by_name("_PM_UNARCHIVE")) {
+    // BR_Text and STRINT_SplitGet normally write zString fields through raw
+    // addresses. OpenGothic maps VM strings read-only. Return owned copies.
+    vm.override_function("BR_TEXT",[this](int n) -> std::string {
+      auto& cursor=*vm.find_symbol_by_name("_BIN_CRSR");
+      const auto pos=cursor.get_int();
+      const auto cap=vm.find_symbol_by_name("_BIN_CLEN")->get_int();
+      const auto buf=ptr32_t(vm.find_symbol_by_name("_BIN_CCNT")->get_int());
+      if(n<=0 || pos<0 || cap<pos || n>cap-pos || !buf)
+        return {};
+      auto src=static_cast<const char*>(mem32.deref(buf+uint32_t(pos),uint32_t(n)));
+      if(!src)
+        return {};
+      cursor.set_int(pos+n);
+      return std::string(src,size_t(n));
+      });
+    vm.override_function("STR_COMPARE",[](std::string_view a,std::string_view b){
+      return a<b ? -1 : a>b ? 1 : 0;
+      });
+    vm.override_function("STR_SPLITCOUNT",[](std::string_view text,std::string_view sep){
+      int count=1;
+      if(!sep.empty())
+        for(auto p=text.find(sep); p!=text.npos; p=text.find(sep,p+sep.size()))
+          ++count;
+      return count;
+      });
+    vm.override_function("STR_SPLIT",[](std::string_view text,std::string_view sep,int index) -> std::string {
+      if(index<0 || (index>0 && sep.empty()))
+        return {};
+      while(index-->0) {
+        auto p=text.find(sep);
+        if(p==text.npos)
+          return {};
+        text.remove_prefix(p+sep.size());
+        }
+      return std::string(text.substr(0,sep.empty()?text.size():text.find(sep)));
+      });
+    }
   // TODO: allow writes to mapped memory
   vm.override_function("STR_SubStr", [](std::string_view str, int start, int count) -> std::string {
     if(start < 0 || (count < 0)) {
@@ -1372,7 +1764,7 @@ void DirectMemory::setupStringsFunctions() {
       return "";
       };
 
-    if(size_t(start)>=str.size()) {
+    if(size_t(start)>str.size()) {
       Log::e("STR_SubStr: The desired start of the substring lies beyond the end of the string.");
       return "";
       };
@@ -1554,10 +1946,46 @@ void DirectMemory::setupUtilityFunctions() {
     });
   }
 
+void DirectMemory::eventItemTaken(Item& item) {
+  if(!itemTaken || dispatchingItem)
+    return;
+  auto* unpack = vm.find_symbol_by_name("INSIDEUNPACKITEMS");
+  if(unpack && unpack->get_int() != 0)
+    return;
+
+  // A conversion may remove the original stack and create its replacement.
+  auto instance   = item.handlePtr();
+  auto self       = vm.global_self()->get_instance();
+  auto other      = vm.global_other()->get_instance();
+  auto previous   = vm.global_item()->get_instance();
+  auto gi         = vm.unsafe_get_gi();
+  dispatchingItem = true;
+  try {
+    vm.invoke_queued(itemTaken, [&] { vm.push_instance(instance); });
+    } catch(const std::exception& e) {
+    Log::e("Inventory hook failed: ", e.what());
+    }
+  dispatchingItem = false;
+  vm.unsafe_set_gi(gi);
+  vm.global_item()->set_instance(previous);
+  vm.global_other()->set_instance(other);
+  vm.global_self()->set_instance(self);
+  }
+
 void DirectMemory::setupHookEngine() {
-  vm.override_function("HookEngineI", [](int address, int oldInstr, zenkit::DaedalusFunction function){
-    auto sym  = function.value;
-    auto name = sym==nullptr ? "" : sym->name().c_str();
+  vm.override_function("HookEngineI", [this](int address, int, zenkit::DaedalusFunction function) {
+    auto sym = function.value;
+    // CoM checks player ownership and unpacking before passing the C_ITEM.
+    if(address==0x70C8A8 && sym && sym->name()=="OCNPCINVENTORY__INSERT_HOOK") {
+      auto* fn = vm.find_symbol_by_name("B_ONITEMTAKEN");
+      if(fn && fn->type()==zenkit::DaedalusDataType::FUNCTION && fn->count()==1) {
+        itemTaken = fn;
+        return;
+        }
+      }
+    if(sym && registerDamageHook(address, *sym))
+      return;
+    auto name = sym == nullptr ? "" : sym->name().c_str();
     Log::e("not implemented call [HookEngineI] (", reinterpret_cast<void*>(uint64_t(address)),
            " -> ", name, ")");
     });
@@ -1588,6 +2016,48 @@ void DirectMemory::setupHookEngine() {
 
 
 void DirectMemory::setupzCParserFunctions() {
+  // A plain LeGo scene stores a single constant callback in Cutscene.onStart.
+  // Resolve only that assignment. Initializers with side effects must run in full.
+  auto* start    = vm.find_symbol_by_name("CUTSCENE_START");
+  auto* clsScene = vm.find_symbol_by_name("CUTSCENE");
+  auto* onStart  = vm.find_symbol_by_name("CUTSCENE.ONSTART");
+  auto* function = vm.find_symbol_by_name("FUNCTION");
+  using Type     = zenkit::DaedalusDataType;
+  if(start && start->type() == Type::FUNCTION && start->count() == 1 && start->rtype() == Type::VOID && clsScene &&
+     clsScene->type() == Type::CLASS && onStart && onStart->parent() == clsScene->index() &&
+     function && function->type()==Type::FUNCTION && vm.find_symbol_by_name("KM_PERFRAME")) {
+    auto callback = [this,clsScene,onStart,function](int32_t id) -> zenkit::DaedalusSymbol* {
+      using Op    = zenkit::DaedalusOpcode;
+      auto* scene = vm.find_symbol_by_index(uint32_t(id));
+      if(!scene || scene->type() != Type::INSTANCE || scene->parent() != clsScene->index() || !scene->is_const())
+        return nullptr;
+      uint32_t pc = scene->address();
+      auto next = [&]() {
+        auto inst = vm.instruction_at(pc);
+        pc += inst.size;
+        return inst;
+      };
+      auto value = next();
+      if(value.op != Op::PUSHI)
+        return nullptr;
+      auto call = next();
+      if(call.op != Op::BL || call.address != function->address())
+        return nullptr;
+      auto member = next();
+      if(member.op != Op::PUSHV || member.symbol != onStart->index() || next().op != Op::MOVI || next().op != Op::RSR)
+        return nullptr;
+      auto* fn = vm.find_symbol_by_index(uint32_t(value.immediate));
+      if(!fn || fn->type() != Type::FUNCTION || fn->count() != 0 || fn->rtype() != Type::VOID)
+        return nullptr;
+      return fn;
+    };
+    vm.override_function("CUTSCENE_START", [this,start,callback](int32_t id) {
+                           if(auto* fn = callback(id))
+                             directCall(vm, *fn);
+                           else
+                             vm.call_function(start, id);
+                         });
+    }
   const ptr32_t ZCPARSER__GETINDEX_G2 = 7943280;
   cpu.register_thiscall(ZCPARSER__GETINDEX_G2, [this](ptr32_t, std::string sym) {
     if(auto s = vm.find_symbol_by_name(sym))
@@ -1596,15 +2066,19 @@ void DirectMemory::setupzCParserFunctions() {
     });
 
   const ptr32_t ZCPARSER__CREATEINSTANCE = 7942048;
-  cpu.register_thiscall(ZCPARSER__CREATEINSTANCE, [this](ptr32_t, int32_t instId, ptr32_t ptr){
+  auto createInstance = [this](int32_t instId, int32_t address) {
+    const auto ptr = ptr32_t(address);
     auto *sym = vm.find_symbol_by_index(uint32_t(instId));
     auto *cls = sym;
-    if(sym != nullptr && sym->type() == zenkit::DaedalusDataType::INSTANCE) {
-      cls = vm.find_symbol_by_index(sym->parent());
+    if(!sym || (sym->type() != Type::INSTANCE && sym->type() != Type::PROTOTYPE))
+      return 0;
+    for(size_t depth=0; cls && cls->type()!=Type::CLASS; ++depth) {
+      if(depth >= vm.symbols().size() || (cls->type() != Type::INSTANCE && cls->type() != Type::PROTOTYPE))
+        return 0;
+      cls = vm.find_symbol_by_index(cls->parent());
       }
-
-    if(sym==nullptr || cls == nullptr) {
-      Log::e("LeGo::createInstance invalid symbold id (", instId, ")");
+    if(!cls || !ptr || !mem32.derefv(ptr,uint32_t(cls->class_size()))) {
+      Log::e("LeGo::createInstance invalid memory or class (", instId, ")");
       return 0;
       }
 
@@ -1617,15 +2091,32 @@ void DirectMemory::setupzCParserFunctions() {
       self->set_instance(inst);
 
     vm.unsafe_set_gi(inst);
-    vm.unsafe_call(sym);
-
-    vm.unsafe_set_gi(prevGi);
-    if(self!=nullptr)
-      self->set_instance(prevSelf);
-
+    auto restore = [&]() {
+      vm.unsafe_set_gi(prevGi);
+      if(self)
+        self->set_instance(prevSelf);
+    };
+    try {
+      vm.unsafe_call(sym);
+      } catch(...) {
+      restore();
+      throw;
+      }
+    restore();
     sym->set_instance(inst);
-    return int(ptr); // no idea, what return-value suppose to be - unused in LeGo
-    });
+    return address;
+  };
+  cpu.register_thiscall(ZCPARSER__CREATEINSTANCE, [createInstance](ptr32_t, int32_t id, ptr32_t ptr) { return createInstance(id, int32_t(ptr)); });
+  // Repeated LeGo CREATE calls can reuse a stale simulated assembler stack.
+  // Run the same initializer for the two-integer wrapper directly.
+  if(auto* f = vm.find_symbol_by_name("ZCPARSER_CREATEINSTANCE");
+     f && f->count() == 2 &&
+     f->type()==zenkit::DaedalusDataType::FUNCTION && f->rtype()==zenkit::DaedalusDataType::INT) {
+    auto params = vm.find_parameters_for_function(f);
+    if(params.size() == 2 && params[0].type() == zenkit::DaedalusDataType::INT &&
+       params[1].type() == zenkit::DaedalusDataType::INT)
+      vm.override_function("ZCPARSER_CREATEINSTANCE", createInstance);
+    }
   }
 
 void DirectMemory::setupInitFileFunctions() {
@@ -1781,6 +2272,71 @@ void DirectMemory::tickUi(uint64_t dt) {
   }
 
 void DirectMemory::setupNpcFunctions() {
+  if(vm.find_symbol_by_name("KM_PERFRAME")) {
+    using N=zenkit::INpc;
+    vm.register_member("OCNPC.BITFIELD", &N::compat_bitfield);
+    if(auto* field=vm.find_symbol_by_name("OCNPC.ATTRIBUTE");
+       field && field->is_member() && field->type()==zenkit::DaedalusDataType::INT &&
+       field->count()==std::extent_v<decltype(N::attribute)>)
+      vm.register_member("OCNPC.ATTRIBUTE", &N::attribute);
+
+    // GOG NPC_GetID stores its persistent ID in aivar[89]. NPC_FindByID
+    // searches the current world, not the transient OpenGothic NPC index.
+    if(auto* fn=vm.find_symbol_by_name("NPC_FINDBYID");
+       fn && fn->type()==zenkit::DaedalusDataType::FUNCTION && fn->count()==1 &&
+       fn->rtype()==zenkit::DaedalusDataType::INT && vm.find_symbol_by_name("NPCUNIQUEIDCOUNTER") &&
+       vm.find_symbol_by_name("NPCLIST_FINDBYID") && vm.find_symbol_by_name("BUFF_GETNPC"))
+      vm.override_function("NPC_FINDBYID", [this](int32_t id) -> int32_t {
+        if(id<=0)
+          return 0;
+        auto& world=gameScript.world();
+        for(uint32_t i=0;i<world.npcCount();++i) {
+          auto* npc=world.npcById(i);
+          if(npc && npc->handle().aivar[89]==id)
+            return int32_t(handles.pointerTo(npc->handlePtr()));
+          }
+        return 0;
+        });
+    vm.register_member("OCNPC.BODY_VISUALNAME", &N::compat_body_visual);
+    vm.register_member("OCNPC.HEAD_VISUALNAME", &N::compat_head_visual);
+    vm.register_member("OCNPC._ZCVOB_HOMEWORLD", &N::compat_home_world);
+
+    // Check active pose layers on the actual actor, without trialog redirection.
+    if(vm.find_symbol_by_name("ANIISACTIVE"))
+      vm.override_function("ANIISACTIVE",[](std::shared_ptr<N> ref, std::string_view input) -> int {
+        auto npc=ref ? reinterpret_cast<Npc*>(ref->user_ptr) : nullptr;
+        if(!npc)
+          return 0;
+        std::string name(input);
+        for(auto& ch:name)
+          if(ch>='a' && ch<='z')
+            ch=char(ch-'a'+'A');
+        return npc->isPlayingAnimation(name) ? 1 : 0;
+        });
+    if(vm.find_symbol_by_name("NPC_STARTANIMATION"))
+      vm.override_function("NPC_STARTANIMATION",[](std::shared_ptr<N> ref, std::string_view input) -> int {
+        auto npc=ref ? reinterpret_cast<Npc*>(ref->user_ptr) : nullptr;
+        if(!npc || input.empty())
+          return 0;
+        std::string name(input);
+        for(auto& ch:name)
+          if(ch>='a' && ch<='z')
+            ch=char(ch-'a'+'A');
+        if(!npc->hasAnim(name))
+          return 0;
+        npc->aiPush(AiQueue::aiPlayAnim(name));
+        return 1;
+        });
+    auto* armor=vm.find_symbol_by_name("ITEM_KAT_ARMOR");
+    if(armor && armor->is_const() && armor->type()==zenkit::DaedalusDataType::INT &&
+       vm.find_symbol_by_name("B_UNFUCKITEMFLAGS") && vm.find_symbol_by_name("UNFUCKITEMFLAGS_HOOK"))
+      vm.override_function("B_UNFUCKITEMFLAGS",[mask=armor->get_int()](std::shared_ptr<N> ref) {
+        auto npc=ref ? reinterpret_cast<Npc*>(ref->user_ptr) : nullptr;
+        if(npc)
+          npc->normalizeArmorFlags(mask);
+        });
+    }
+
   const ptr32_t OCNPC__GETSLOTITEM = 7544720;
   cpu.register_thiscall(OCNPC__GETSLOTITEM, [](ptr32_t pHero, std::string slot) {
     Log::e("LeGo: OCNPC__GETSLOTITEM(", slot, ")");
@@ -1788,12 +2344,35 @@ void DirectMemory::setupNpcFunctions() {
     });
 
   const ptr32_t OCNPC__EQUIPWEAPON = 7577648;
-  cpu.register_thiscall(OCNPC__EQUIPWEAPON, [](ptr32_t pHero, ptr32_t pItem) {
-    Log::e("LeGo: OCNPC__EQUIPWEAPON(", pItem, ")");
+  cpu.register_thiscall(OCNPC__EQUIPWEAPON, [this](ptr32_t pNpc, ptr32_t pItem) {
+    // LeGo has already created the item. Never mint a replacement for a stale
+    // pointer or equip a preview instance just because its class matches.
+    auto actor  = handles.instanceAt(pNpc);
+    auto weapon = handles.instanceAt(pItem);
+    if(!dynamic_cast<zenkit::INpc*>(actor.get()) || !actor->user_ptr ||
+       !dynamic_cast<zenkit::IItem*>(weapon.get()))
+      return;
+    auto* npc = reinterpret_cast<Npc*>(actor->user_ptr);
+    auto* it  = npc->getItem(weapon->symbol_index());
+    if(!it || it->handlePtr()!=weapon || !(it->mainFlag() & (ITM_CAT_NF | ITM_CAT_FF)))
+      return;
+
+    if(it->isEquipped())
+      npc->unequipItem(it->clsId());
+    else
+      npc->useItem(it->clsId(),Item::NSLOT,true);
     });
   }
 
 void DirectMemory::setupWorldFunctions() {
+  if(auto* f = vm.find_symbol_by_name("CHANGEVOBCOLLISION"); f && f->count()==5 && vm.find_symbol_by_name("KM_PERFRAME")) {
+    vm.override_function("CHANGEVOBCOLLISION", [this](std::string_view name, int, int, int collide, int show) { gameScript.world().setVobVisual(name, show != 0, collide != 0); });
+    }
+
+  // Archolos calls the Gothic II level change through Ikarus.
+  const ptr32_t OCGAME__TRIGGERCHANGELEVEL = 7109360;
+  cpu.register_thiscall(OCGAME__TRIGGERCHANGELEVEL, [this](ptr32_t, std::string level, std::string point) { gameScript.world().triggerChangeWorld(level, point); });
+
   const ptr32_t OCWORLD__SEARCHVOBBYNAME_G2 = 7865872;
   cpu.register_thiscall(OCWORLD__SEARCHVOBBYNAME_G2, [](ptr32_t pWorld, std::string vob) {
     Log::e("LeGo: OCWORLD__SEARCHVOBBYNAME_G2(", vob, ")");

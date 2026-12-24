@@ -38,7 +38,26 @@ class AiQueue {
     void     pushBack (AiAction&& a);
     void     pushFront(AiAction&& a);
     AiAction pop();
+    bool     hasAction(Action act) const;
+    Npc*     waitingFor() const {
+      if(aiActions.empty() || aiActions.front().act != AI_WaitTillEnd)
+        return nullptr;
+      return aiActions.front().target;
+      }
+    bool     hasScriptCall() const;
+    void     deferDialogClose();
     int      aiOutputOrderId() const;
+    uint32_t synchronize();
+    bool     isSynchronized(uint32_t ticket) const;
+    /// the commands that wait in the queue, taken out with the counters of the synchronization (AI_StartState of a mod must not
+    /// throw them away, Trialoge of LeGo queue the lines of the character after the command that starts its state)
+    struct Saved final {
+      std::deque<AiAction> actions;
+      uint32_t             completed = 0;
+      };
+    auto     take() -> Saved;
+    uint32_t syncDone() const { return syncCompleted; }
+    void     restore(Saved&& s);
 
     void     onWldItemRemoved(const Item& itm);
 
@@ -55,6 +74,7 @@ class AiQueue {
     static AiAction aiPlayAnim(std::string_view ani);
     static AiAction aiPlayAnimBs(std::string_view ani, BodyState bs);
     static AiAction aiWait(uint64_t dt);
+    static AiAction aiWaitTillEnd(Npc& other, uint32_t ticket);
     static AiAction aiStandup();
     static AiAction aiStandupQuick();
     static AiAction aiGoToPoint(const WayPoint &to);
@@ -95,5 +115,7 @@ class AiQueue {
 
   private:
     std::deque<AiAction> aiActions;
+    uint32_t            syncIssued = 0;
+    uint32_t            syncCompleted = 0;
   };
 

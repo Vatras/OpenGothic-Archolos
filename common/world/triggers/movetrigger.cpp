@@ -23,7 +23,8 @@ MoveTrigger::MoveTrigger(Vob* parent, World& world, const zenkit::VMover& mover,
   sfxMoving       = mover.sfx_transitioning;
   visualName      = mover.visual->name;
 
-  if(mover.cd_dynamic || mover.cd_static) {
+  hidden = !mover.show_visual && world.script().hasSymbolName("CHANGEVOBCOLLISION");
+  if((mover.cd_dynamic || mover.cd_static) && (!hidden || mover.cd_dynamic)) {
     if(auto mesh = Resources::loadMesh(mover.visual->name))
       physic = PhysicMesh(*mesh,*world.physic(),true);
     }
@@ -128,7 +129,26 @@ void MoveTrigger::emitSound(std::string_view snd, bool freeSlot) const {
   world.addSound(WorldSound::T_Regular, snd, position(), 0, freeSlot);
   }
 
+bool MoveTrigger::setVobVisual(bool show, bool collide) {
+  hidden = !show;
+  if(hidden)
+    view = MeshObjects::Mesh();
+  else
+    invalidateView();
+  if(!collide) {
+    physic = PhysicMesh();
+    } else if(physic.isEmpty() && !visualName.empty()) {
+    if(auto mesh = Resources::loadMesh(visualName)) {
+      physic = PhysicMesh(*mesh, *world.physic(), true);
+      physic.setObjMatrix(transform());
+      }
+    }
+  return true;
+  }
+
 void MoveTrigger::invalidateView() {
+  if(hidden)
+    return;
   if(isDynamic() && !view.isEmpty())
     return;
 

@@ -142,6 +142,11 @@ target_link_libraries(${PROJECT_NAME} Tempest)
 include_directories(lib/miniz)
 add_definitions(-DMINIZ_NO_STDIO)
 add_library(miniz STATIC EXCLUDE_FROM_ALL "lib/miniz/miniz.h" "lib/miniz/miniz.c")
+if(APPLE)
+  # Game time lives in the save header. Converting 80k+ ZIP timestamps
+  # through local time on macOS adds seconds to integrity checks.
+  target_compile_definitions(miniz PUBLIC MINIZ_NO_TIME)
+endif()
 target_link_libraries(${PROJECT_NAME} miniz)
 
 # bullet physics

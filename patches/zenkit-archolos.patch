@@ -1,0 +1,104 @@
+diff --git a/include/zenkit/DaedalusVm.hh b/include/zenkit/DaedalusVm.hh
+index 17a81ee..eebb09a 100644
+--- a/include/zenkit/DaedalusVm.hh
++++ b/include/zenkit/DaedalusVm.hh
+@@ -638,6 +638,10 @@ namespace zenkit {
+ 		///
+ 		/// \param sym The symbol to unsafe_call.
+ 		ZKAPI void unsafe_call(DaedalusSymbol const* sym);
++
++		/// Invoke a deferred call using BL/BE dispatch. Discard its result and
++		/// restore the caller's stack and execution context even on failure.
++		ZKAPI void invoke_queued(DaedalusSymbol* sym, std::function<void()> const& push_args);
+ 		ZKAPI void unsafe_jump(uint32_t address);
+ 		ZKAPI std::shared_ptr<DaedalusInstance> unsafe_get_gi();
+ 		ZKAPI void unsafe_set_gi(std::shared_ptr<DaedalusInstance> i);
+diff --git a/include/zenkit/addon/daedalus.hh b/include/zenkit/addon/daedalus.hh
+index 0773c39..7282809 100644
+--- a/include/zenkit/addon/daedalus.hh
++++ b/include/zenkit/addon/daedalus.hh
+@@ -209,6 +209,13 @@ namespace zenkit {
+ 		var int32_t senses_range;
+ 		var int32_t aivar[aivar_count];
+ 		var string wp;
++
++		// OpenGothic runtime aliases for Ikarus oCNpc fields (touch-ui 8eb9b4a).
++		// Rebuilt from the loaded visual and world, never serialized as C_NPC.
++		int32_t compat_bitfield[5] {};
++		string compat_body_visual;
++		string compat_head_visual;
++		int32_t compat_home_world = 0;
+ 		var int32_t exp;
+ 		var int32_t exp_next;
+ 		var int32_t lp;
+diff --git a/src/DaedalusVm.cc b/src/DaedalusVm.cc
+index 0b4420e..3de0884 100644
+--- a/src/DaedalusVm.cc
++++ b/src/DaedalusVm.cc
+@@ -114,6 +114,46 @@ namespace zenkit {
+ 		pop_call();
+ 	}
+ 
++	void DaedalusVm::invoke_queued(DaedalusSymbol* sym, std::function<void()> const& push_args) {
++		if (!sym || sym->type() != DaedalusDataType::FUNCTION || sym->count() > stack_size - _m_stack_ptr) {
++			throw DaedalusVmException {"invalid queued function or stack overflow"};
++		}
++
++		auto const base = _m_stack_ptr;
++		auto const depth = _m_call_stack.size();
++		auto const pc = _m_pc;
++		auto const instance = _m_instance;
++		try {
++			push_args();
++			if (_m_stack_ptr != base + sym->count()) {
++				throw DaedalusVmException {"wrong argument count for " + sym->name()};
++			}
++			if (sym->is_external()) {
++				if (auto it = _m_externals.find(sym); it != _m_externals.end()) {
++					push_call(sym);
++					it->second(*this);
++					pop_call();
++				} else if (_m_default_external) {
++					(*_m_default_external)(*this, *sym);
++				} else {
++					throw DaedalusVmException {"unregistered external " + sym->name()};
++				}
++			} else if (auto it = _m_function_overrides.find(sym->address()); it != _m_function_overrides.end()) {
++				// Typed overrides push their own frame. Naked overrides deliberately do not.
++				it->second(*this);
++			} else {
++				unsafe_call(sym);
++			}
++		} catch (...) {
++			_m_call_stack.resize(depth);
++			_m_pc = pc;
++			_m_instance = instance;
++			_m_stack_ptr = base;
++			throw;
++		}
++		_m_stack_ptr = base;
++	}
++
+ 	void DaedalusVm::unsafe_jump(uint32_t address) {
+ 		this->jump(address);
+ 	}
+diff --git a/src/archive/ArchiveBinary.cc b/src/archive/ArchiveBinary.cc
+index 6175abc..7cbd271 100644
+--- a/src/archive/ArchiveBinary.cc
++++ b/src/archive/ArchiveBinary.cc
+@@ -22,9 +22,14 @@ namespace zenkit {
+ 			}
+ 		}
+ 
+-		if (read->read_line_then_ignore("\n") != "END") {
++		if (read->read_line(false) != "END") {
+ 			throw ParserError {"ReadArchiveBinary", "second END missing"};
+ 		}
++
++		// The writer emits END\n\n. A binary count can itself start with 0x0a.
++		if (!read->eof() && read->read_char() != '\n') {
++			read->seek(-1, Whence::CUR);
++		}
+ 	}
+ 
+ 	bool ReadArchiveBinary::read_object_begin(ArchiveObject& obj) {

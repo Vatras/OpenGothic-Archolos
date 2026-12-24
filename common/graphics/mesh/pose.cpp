@@ -9,7 +9,9 @@
 #include "skeleton.h"
 #include "animmath.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstring>
 
 using namespace Tempest;
 
@@ -46,9 +48,13 @@ uint8_t Pose::calcAniCombVert(const Vec3& dpos) {
   }
 
 void Pose::save(Serialize &fout) {
-  uint8_t sz=uint8_t(lay.size());
+  // The v56 layer count occupies one byte. Never emit uncounted records.
+  const auto sz = uint8_t(std::min<size_t>(lay.size(), 255));
+  if(lay.size() != sz)
+    Log::e("ARCHWATCH animation layer limit count=", lay.size());
   fout.write(sz);
-  for(auto& i:lay) {
+  for(size_t n=0;n<sz;++n) {
+    const auto& i = lay[n];
     fout.write(i.seq->name,i.sAnim,i.bs,i.sBlend);
     }
   fout.write(lastUpdate);
@@ -67,23 +73,68 @@ void Pose::save(Serialize &fout) {
     fout.write(i);
   }
 
+// Old saves could contain 256 extra layers per wrap of the count byte.
+// Only accept complete records ending exactly at the NPC pose trailer.
+static size_t extraPoseLayers(std::span<const uint8_t> bytes,size_t trailer) {
+  constexpr size_t record = sizeof(uint32_t) + 2 * sizeof(uint64_t) + sizeof(BodyState);
+  size_t           count  = 0;
+  while(bytes.size()>=trailer) {
+    uint32_t rotationSize = 0;
+    std::memcpy(&rotationSize, bytes.data() + sizeof(uint64_t) + sizeof(uint16_t), sizeof(rotationSize));
+    if(bytes.size() - trailer == rotationSize)
+      return count % 256 == 0 ? count : 0;
+    uint32_t len = 0;
+    std::memcpy(&len, bytes.data(), sizeof(len));
+    if(len == 0 || len > 1024 || bytes.size() - trailer < record + len ||
+       std::memchr(bytes.data() + sizeof(len), 0, len) != nullptr)
+      break;
+    bytes = bytes.subspan(record + len);
+    ++count;
+    }
+  return 0;
+  }
+
 void Pose::load(Serialize &fin, const AnimationSolver& solver) {
   std::string name;
-  uint8_t     sz = uint8_t(lay.size());
-
+  uint8_t     sz = 0;
   fin.read(sz);
-  lay.resize(sz);
-  for(auto& i:lay) {
+  lay.clear();
+  auto readLayer=[&] {
+    Layer i;
     fin.read(name,i.sAnim,i.bs);
     if(fin.version()>43)
       fin.read(i.sBlend);
     i.seq = solver.solveFrm(name);
+    if(!i.seq)
+      return;
+    for(auto& old : lay)
+      if(old.seq==i.seq) {
+        if(i.sAnim > old.sAnim)
+          old = i;
+        return;
+        }
+    if(lay.size() < 255)
+      lay.push_back(i);
+  };
+  for(size_t i = 0; i < sz; ++i)
+    readLayer();
+  if(fin.version()>=55 && fin.version()<=56 && fin.currentEntry().ends_with("/visual")) {
+    const size_t trailer = sizeof(lastUpdate) + sizeof(combo.bits) + sizeof(uint32_t) + sizeof(itemUseSt) +
+                           sizeof(itemUseDestSt) + sizeof(headRotX) + sizeof(headRotY) + std::size(hasSamples) +
+                           sizeof(base) + sizeof(prev) + sizeof(tr);
+    auto         bytes   = fin.unreadEntry();
+    if(bytes.size()>=trailer+256*25) {
+      auto extra = extraPoseLayers(bytes, trailer);
+      if(extra>0) {
+        for(size_t i = 0; i < extra; ++i)
+          readLayer();
+        Log::i("POSE recovered ", fin.currentEntry(), " count=", size_t(sz) + extra, " active=", lay.size());
+        }
+      }
     }
   fin.read(lastUpdate);
   fin.read(combo.bits);
-  removeIf(lay,[](const Layer& l){
-    return l.seq==nullptr;
-    });
+  rotation = nullptr;
   fin.read(name);
   for(auto& i:lay) {
     if(i.seq->name==name)
@@ -286,7 +337,7 @@ void Pose::processLayers(AnimationSolver& solver, uint64_t tickCount) {
         if(next!=nullptr) {
           if(l.seq==rotation)
             rotation = next;
-          doSort  = l.seq->layer!=next->layer;
+          doSort |= l.seq->layer != next->layer;
           auto bs = (l.bs & BS_MAX);
           // WA for:
           // 1. for swampshark, "T_STUMBLEB" has next animationn: "S_FISTRUN"
@@ -296,6 +347,8 @@ void Pose::processLayers(AnimationSolver& solver, uint64_t tickCount) {
           l.seq   = next;
           l.sAnim = tickCount;
           onAddLayer(l);
+          if(ret != i)
+            lay[ret] = l;
           ret++;
           }
         continue;
@@ -308,6 +361,20 @@ void Pose::processLayers(AnimationSolver& solver, uint64_t tickCount) {
   lay.resize(ret);
 
   if(doSort) {
+    // A secondary transition can return to a loop that is still active on
+    // its original layer. Keep a single instance of that loop.
+    for(size_t i=0;i<lay.size();++i) {
+      for(size_t j=i+1;j<lay.size();) {
+        if(lay[i].seq!=lay[j].seq) {
+          ++j;
+          continue;
+          }
+        if(lay[j].sAnim > lay[i].sAnim)
+          std::swap(lay[i], lay[j]);
+        onRemoveLayer(lay[j]);
+        lay.erase(lay.begin() + std::ptrdiff_t(j));
+        }
+      }
     std::sort(lay.begin(),lay.end(),[](const Layer& a,const Layer& b){
       return a.seq->layer<b.seq->layer;
       });
@@ -879,19 +946,27 @@ const Animation::Sequence* Pose::setAnimItem(const AnimationSolver &solver, Npc 
   }
 
 bool Pose::stopItemStateAnim(const AnimationSolver& solver, uint64_t tickCount) {
-  if(itemUseSt<0)
-    return true;
   itemUseDestSt = -1;
-  for(auto& i:lay)
-    if(i.bs==BS_ITEMINTERACT) {
-      auto next = solveNext(solver,i);
-      if(next==nullptr)
-        continue;
-      onRemoveLayer(i);
-      i.seq   = next;
-      i.sAnim = tickCount;
-      onAddLayer(i);
+  for(auto it=lay.begin();it!=lay.end();) {
+    if(it->bs!=BS_ITEMINTERACT || (itemUseSt<0 && it->seq->animCls==Animation::Transition)) {
+      ++it;
+      continue;
       }
+    // A mod can lack an exit animation. Old saves can also retain a loop
+    // after the item state has already ended. Keep valid exits playing.
+    auto next = itemUseSt >= 0 ? solveNext(solver, *it) : nullptr;
+    onRemoveLayer(*it);
+    if(next==nullptr) {
+      itemUseSt    = -1;
+      it           = lay.erase(it);
+      needToUpdate = true;
+      continue;
+      }
+    it->seq   = next;
+    it->sAnim = tickCount;
+    onAddLayer(*it);
+    ++it;
+    }
   return true;
   }
 

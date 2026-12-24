@@ -6,6 +6,7 @@
 
 #include <Tempest/Matrix4x4>
 
+#include <span>
 #include <vector>
 #include <unordered_set>
 #include <cstdint>
@@ -33,7 +34,7 @@ class SaveGameHeader;
 class Serialize {
   public:
     enum Version : uint16_t {
-      Current    = 55,
+      Current    = 56, // AiQueue synchronization tickets
       MinVersion = 36,
 
       Last_2025  = 53,
@@ -67,6 +68,11 @@ class Serialize {
 
     void setContext(World* ctx) { this->ctx=ctx; }
     std::string_view worldName() const;
+
+    std::span<const uint8_t> unreadEntry() const {
+      return std::span<const uint8_t>(entryBuf).subspan(size_t(readOffset));
+      }
+    std::string_view currentEntry() const { return entryName; }
 
     // raw
     void writeBytes(const void* v,size_t sz);

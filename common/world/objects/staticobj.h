@@ -9,6 +9,7 @@ class StaticObj : public Vob {
 
   private:
     void  moveEvent() override;
+    bool  setVobVisual(bool show, bool collide) override;
     bool  setMobState(std::string_view scheme,int32_t st) override;
 
     ObjVisual   visual;

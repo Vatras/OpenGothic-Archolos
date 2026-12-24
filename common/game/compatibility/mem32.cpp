@@ -188,6 +188,41 @@ void Mem32::compactage() {
     }
   }
 
+void Mem32::transferSplitInt(ptr32_t address, int32_t& value, bool write) {
+  // Archolos accesses adjacent emulated blocks with one unaligned word.
+  // Validate the entire range before changing even its first byte.
+  Region   parts[sizeof(value)];
+  uint32_t count = 0;
+  for(uint32_t offset=0; offset<sizeof(value);) {
+    const auto at = address + offset;
+    auto*      r  = translate(at);
+    if(at<address || r==nullptr || r->real==nullptr) {
+      Log::e("Mem32: incomplete split integer at ", address, " write=", write);
+      return;
+      }
+    parts[count++] = *r;
+    offset += std::min(uint32_t(sizeof(value)) - offset, r->size - (at - r->address));
+    }
+
+  auto*    bytes  = reinterpret_cast<uint8_t*>(&value);
+  uint32_t offset = 0;
+  for(uint32_t i=0; i<count; ++i) {
+    const auto& part = parts[i];
+    const auto  at   = address + offset;
+    const auto  pos  = at - part.address;
+    const auto  size = std::min(uint32_t(sizeof(value)) - offset, part.size - pos);
+    memSyncRead(part.type, part, at, size);
+    auto* ptr = static_cast<uint8_t*>(part.real) + pos;
+    if(write) {
+      std::memcpy(ptr, bytes + offset, size);
+      memSyncWrite(part.type, part, at, size);
+      } else {
+      std::memcpy(bytes + offset, ptr, size);
+      }
+    offset += size;
+    }
+  }
+
 void Mem32::writeInt(ptr32_t address, int32_t v) {
   auto rgn = translate(address);
   if(rgn==nullptr) {
@@ -195,11 +230,19 @@ void Mem32::writeInt(ptr32_t address, int32_t v) {
     return;
     }
 
-  memSyncRead(rgn->type, *rgn, address, 4); // memory hazzards othwerwise!
-  const ptr32_t dAddr = address-rgn->address;
-  auto ptr = reinterpret_cast<uint8_t*>(rgn->real)+dAddr;
-  std::memcpy(ptr,&v,4);
-  memSyncWrite(rgn->type, *rgn, address, 4);
+  // Reading a script symbol can allocate strings and invalidate region iterators.
+  const auto    dst   = *rgn;
+  const ptr32_t dAddr = address - dst.address;
+  if(dst.size - dAddr < sizeof(v))
+    return transferSplitInt(address, v, true);
+  if(dst.real==nullptr) {
+    Log::e("mem_writeint: invalid region at ", address);
+    return;
+    }
+  memSyncRead(dst.type, dst, address, 4);
+  auto ptr = reinterpret_cast<uint8_t*>(dst.real) + dAddr;
+  std::memcpy(ptr, &v, 4);
+  memSyncWrite(dst.type, dst, address, 4);
   }
 
 int32_t Mem32::readInt(ptr32_t address) {
@@ -211,6 +254,11 @@ int32_t Mem32::readInt(ptr32_t address) {
 
   const auto    rgn   = *r;
   const ptr32_t dAddr = address-rgn.address;
+  if(rgn.size-dAddr<sizeof(int32_t)) {
+    int32_t value = 0;
+    transferSplitInt(address, value, false);
+    return value;
+    }
   memSyncRead(rgn.type, rgn, address, 4);
 
   auto ptr = reinterpret_cast<uint8_t*>(rgn.real)+dAddr;

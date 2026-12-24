@@ -13,6 +13,8 @@
 #include "world/triggers/abstracttrigger.h"
 #include "world.h"
 #include "utils/workers.h"
+#include "utils/fileext.h"
+#include <stdexcept>
 #include "utils/dbgpainter.h"
 #include "gothic.h"
 
@@ -80,6 +82,7 @@ void WorldObjects::load(Serialize &fin) {
     npcArr[i] = std::make_unique<Npc>(owner,size_t(-1),"");
   for(size_t i=0; i<npcArr.size(); ++i) {
     npcArr[i]->load(fin,i,"/npc/");
+    npcArr[i]->handle().compat_home_world=owner.script().dmaWorldPointer();
     }
 
   if(fin.version()>50) {
@@ -108,11 +111,47 @@ void WorldObjects::load(Serialize &fin) {
   for(auto& i:triggerEvents)
     i.load(fin);
 
+  // Optional companion entry. Keep the v55/v56 event and VOB records unchanged.
+  if(fin.setEntry("worlds/",fin.worldName(),"/triggerActors")) {
+    uint32_t count=0;
+    fin.read(count);
+    if(count>triggerEvents.size()+triggers.size())
+      throw std::runtime_error("Invalid trigger actor count");
+    for(uint32_t n=0;n<count;++n) {
+      uint8_t delayed=0;
+      uint32_t idx=0;
+      uint64_t time=0;
+      std::string target;
+      Npc* actor=nullptr;
+      fin.read(delayed,idx,target,time,actor);
+      if(delayed>1 || idx>=(delayed ? triggers.size() : triggerEvents.size()))
+        throw std::runtime_error("Invalid trigger actor index");
+      auto& evt = delayed ? triggers[idx]->pendingEvent() : triggerEvents[idx];
+      if(actor && evt.target==target && evt.timeBarrier==time)
+        evt.actor = actor->handlePtr();
+      }
+    }
+
   fin.setEntry("worlds/",fin.worldName(),"/routines");
   fin.read(sz);
   routines.resize(sz);
   for(auto& i:routines)
     i.load(fin);
+
+  // Separate from the ZEN id table. Older saves have no script-created visuals.
+  scriptObjects.clear();
+  if(fin.setEntry("worlds/",fin.worldName(),"/scriptObjects")) {
+    uint32_t version = 0;
+    fin.read(version, sz);
+    if(version != 1 || sz > 65536)
+      throw std::runtime_error("Invalid script object table");
+    for(uint32_t i=0; i<sz; ++i) {
+      std::string        visual;
+      Tempest::Matrix4x4 transform;
+      fin.read(visual, transform);
+      addScriptObject(visual, transform);
+      }
+    }
 
   for(auto& i:interactiveObj)
     i->postValidate();
@@ -143,10 +182,45 @@ void WorldObjects::save(Serialize &fout) {
   for(auto& i:triggerEvents)
     i.save(fout);
 
+  struct PendingActor {
+    uint8_t delayed;
+    uint32_t index;
+    const TriggerEvent* event;
+    Npc* actor;
+    };
+  std::vector<PendingActor> pending;
+  auto track = [&](uint8_t delayed, uint32_t index, const TriggerEvent& evt) {
+    if(auto h=evt.actor.lock()) {
+      for(auto& npc:npcArr)
+        if(npc->handlePtr()==h) {
+          pending.push_back({delayed,index,&evt,npc.get()});
+          break;
+          }
+      }
+    };
+  for(uint32_t i=0;i<triggerEvents.size();++i)
+    track(0,i,triggerEvents[i]);
+  for(uint32_t i=0;i<triggers.size();++i)
+    if(triggers[i]->hasDelayedEvents())
+      track(1,i,triggers[i]->pendingEvent());
+  if(!pending.empty()) {
+    fout.setEntry("worlds/",fout.worldName(),"/triggerActors");
+    fout.write(uint32_t(pending.size()));
+    for(auto& p:pending)
+      fout.write(p.delayed,p.index,p.event->target,p.event->timeBarrier,p.actor);
+    }
+
   fout.setEntry("worlds/",fout.worldName(),"/routines");
   fout.write(uint32_t(routines.size()));
   for(auto& i:routines)
     i.save(fout);
+
+  if(!scriptObjects.empty()) {
+    fout.setEntry("worlds/", fout.worldName(), "/scriptObjects");
+    fout.write(uint32_t(1), uint32_t(scriptObjects.size()));
+    for(auto& i : scriptObjects)
+      fout.write(i.visual, i.object->transform());
+    }
   }
 
 void WorldObjects::tick(uint64_t dt, uint64_t dtPlayer) {
@@ -301,6 +375,7 @@ Npc* WorldObjects::addNpc(size_t npcInstance, std::string_view at) {
     npc->setDirection (pos->direction());
     npc->attachToPoint(pos);
     npc->updateTransform();
+    npc->handle().compat_home_world=owner.script().dmaWorldPointer();
     owner.script().invokeRefreshAtInsert(*npc);
     npcArr.emplace_back(npc);
     } else {
@@ -326,6 +401,7 @@ Npc* WorldObjects::addNpc(size_t npcInstance, const Vec3& pos) {
   Npc* npc   = new Npc(owner,npcInstance,pstr);
   npc->setPosition  (pos.x,pos.y,pos.z);
   npc->updateTransform();
+  npc->handle().compat_home_world=owner.script().dmaWorldPointer();
   owner.script().invokeRefreshAtInsert(*npc);
 
   npcArr.emplace_back(npc);
@@ -349,6 +425,7 @@ Npc* WorldObjects::insertPlayer(std::unique_ptr<Npc> &&npc, std::string_view at)
   npc->setDirection (pos->direction());
   npc->attachToPoint(pos);
   npc->updateTransform();
+  npc->handle().compat_home_world=owner.script().dmaWorldPointer();
   npcArr.emplace_back(std::move(npc));
   return npcArr.back().get();
   }
@@ -357,6 +434,7 @@ std::unique_ptr<Npc> WorldObjects::takeNpc(const Npc* ptr) {
   for(size_t i=0; i<npcArr.size(); ++i){
     auto& npc=*npcArr[i];
     if(&npc==ptr){
+      npc.handle().compat_home_world=0;
       auto ret=std::move(npcArr[i]);
       npcArr.erase(npcArr.begin() + int32_t(i));
       return ret;
@@ -715,6 +793,38 @@ void WorldObjects::addStatic(StaticObj* obj) {
   objStatic.push_back(obj);
   }
 
+Vob* WorldObjects::addScriptObject(std::string_view visual, const Tempest::Matrix4x4& transform) {
+  auto type = zenkit::VisualType::UNKNOWN;
+  if(FileExt::hasExt(visual, "3DS") || FileExt::hasExt(visual, "MRM"))
+    type = zenkit::VisualType::MULTI_RESOLUTION_MESH;
+  else if(FileExt::hasExt(visual, "MDS") || FileExt::hasExt(visual, "MDL") || FileExt::hasExt(visual, "ASC"))
+    type = zenkit::VisualType::MODEL;
+  else if(FileExt::hasExt(visual, "MMS"))
+    type = zenkit::VisualType::MORPH_MESH;
+  else if(FileExt::hasExt(visual, "PFX"))
+    type = zenkit::VisualType::PARTICLE_EFFECT;
+  if(type==zenkit::VisualType::UNKNOWN) {
+    Tempest::Log::e("Wld_InsertObject: unsupported visual: ", visual);
+    return nullptr;
+    }
+
+  zenkit::VirtualObject data;
+  data.type         = zenkit::VirtualObjectType::zCVob;
+  data.show_visual  = true;
+  data.visual       = std::make_shared<zenkit::VisualMesh>();
+  data.visual->name = visual;
+  data.visual->type = type;
+  data.position = {transform.at(3,0),transform.at(3,1),transform.at(3,2)};
+  for(size_t c = 0; c < 3; ++c)
+    data.rotation.columns[c] = {transform.at(int(c),0),transform.at(int(c),1),transform.at(int(c),2)};
+  auto object = Vob::load(nullptr, owner, data, Vob::None);
+  if(object == nullptr)
+    return nullptr;
+  auto* result = object.get();
+  scriptObjects.push_back({std::string(visual),std::move(object)});
+  return result;
+  }
+
 void WorldObjects::addRoot(const std::shared_ptr<zenkit::VirtualObject>& vob, bool startup) {
   auto p = Vob::load(nullptr,owner,*vob,(startup ? Vob::Startup : Vob::None) | Vob::Static);
   if(p==nullptr)
@@ -994,9 +1104,11 @@ void WorldObjects::resetPositionToTA() {
 
   for(size_t i=0;i<npcArr.size();) {
     auto& n = *npcArr[i];
+    n.handle().compat_home_world=owner.script().dmaWorldPointer();
     if(n.resetPositionToTA()){
       ++i;
       } else {
+      n.handle().compat_home_world=0;
       npcInvalid.emplace_back(std::move(npcArr[i]));
       npcArr.erase(npcArr.begin()+int(i));
 

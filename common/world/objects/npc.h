@@ -177,6 +177,7 @@ class Npc final {
     void       stopAnim(std::string_view ani);
     void       startFaceAnim(std::string_view anim, float intensity, uint64_t duration);
     bool       stopItemStateAnim();
+    bool       isPlayingAnimation(std::string_view name) const;
     bool       hasAnim(std::string_view scheme) const;
     bool       hasAnim(Anim a) const;
     bool       hasSwimAnimations() const;
@@ -185,6 +186,7 @@ class Npc final {
     auto       animMoveSpeed(uint64_t dt) const -> Tempest::Vec3;
 
     bool       isJumpAnim() const;
+    bool       isCutsceneJump() const;
     bool       isFlyAnim() const;
     bool       isFalling() const;
     bool       isFallingDeep() const;
@@ -330,6 +332,7 @@ class Npc final {
     bool      hasCollision() const { return physic.hasCollision(); }
 
     void      startDive();
+    bool      isTransformedBySpell() const { return transformSpl!=nullptr; }
     void      transformBack();
 
     auto      dialogChoices(Npc &player, const std::vector<uint32_t> &except, bool includeImp) -> std::vector<GameScript::DlgChoice>;
@@ -338,12 +341,13 @@ class Npc final {
     const std::shared_ptr<zenkit::INpc>& handlePtr() const { return hnpc; }
 
     auto      inventory() const -> const Inventory& { return invent; }
+    void      normalizeArmorFlags(int32_t mask) { invent.normalizeArmorFlags(mask); }
     size_t    itemCount  (size_t id) const;
     Item*     activeWeapon();
     Item*     getItem    (size_t id);
     Item*     addItem    (size_t id, size_t amount);
     Item*     addItem    (std::unique_ptr<Item>&& i);
-    Item*     takeItem   (Item& i);
+    bool      takeItem   (Item& i);
     void      onWldItemRemoved(const Item& itm);
     void      delItem    (size_t id, uint32_t amount);
     void      useItem    (size_t item);
@@ -375,6 +379,15 @@ class Npc final {
 
     bool      isAiQueueEmpty() const;
     bool      isAiBusy() const;
+    void      aiWaitTillEnd(Npc& other);
+    void      setOutputPipe(AiOuputPipe* p) { outputPipe = p; }
+    bool      haveOutputPipe(const AiOuputPipe* p) const { return outputPipe==p; }
+    void      deferDialogClose() { aiQueue.deferDialogClose(); }
+    uint64_t  queueProgress() const { return (uint64_t(aiQueue.syncDone())<<32) | uint32_t(aiQueue.size()); }
+    bool      scheduledWait() const;
+    void      noteDialogProgress() { aiWatchTime = 0; }
+    bool      hasPendingDialogClose() const { return aiQueue.hasAction(AI_StopProcessInfo); }
+    bool      hasPendingDialogCall() const { return aiQueue.hasScriptCall(); }
     void      clearAiQueue();
 
     auto      currentWayPoint() const -> const WayPoint* { return currentFp; }
@@ -382,6 +395,7 @@ class Npc final {
     void      attachToPoint(const WayPoint* p);
     GoToHint  moveHint() const { return go2.flag; }
     void      clearGoTo();
+    void      interruptRoutineWalk();
     void      stopWalking();
 
     bool      canSeeNpc(const Npc& oth, bool freeLos) const;
@@ -421,6 +435,7 @@ class Npc final {
     void      runEffect  (Effect&& e);
 
   private:
+    Item* notifyItemTaken(Item* item);
     struct Routine final {
       gtime            start;
       gtime            end;
@@ -604,8 +619,17 @@ class Npc final {
     uint64_t                       aiOutputBarrier=0;
     NpcProcessPolicy               aiPolicy=NpcProcessPolicy::AiNormal;
     AiState                        aiState;
+    bool                           stateEnding = false;
+    const WayPoint*                watchedPoint = nullptr;
+    Tempest::Vec3                  watchedPos = {};
+    uint64_t                       stationaryMs = 0;
     ScriptFn                       aiPrevState;
     AiQueue                        aiQueue;
+    size_t                         aiWatchSize = 0;
+    uint32_t                       aiWatchSync = 0;
+    uint64_t                       aiWatchTime = 0;
+    Tempest::Vec3                  jumpFrom = {};
+    uint64_t                       jumpUntil = 0;
     AiQueue                        aiQueueOverlay;
     std::vector<Routine>           routines;
 

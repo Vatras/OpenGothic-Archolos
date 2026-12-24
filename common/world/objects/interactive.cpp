@@ -228,6 +228,15 @@ void Interactive::resetPositionToTA(int32_t state) {
   setState(state);
   }
 
+bool Interactive::setVobVisual(bool show, bool collide) {
+  if(!visual.setShown(show, collide, world, transform()))
+    return false;
+  showVisual = show;
+  visual.setInteractive(this);
+  visual.syncPhysics();
+  return true;
+  }
+
 void Interactive::setVisual(const zenkit::VirtualObject& vob) {
   visual.setVisual(vob,world,true);
   visual.setObjMatrix(transform());
@@ -400,12 +409,12 @@ void Interactive::implTick(Pos& p) {
 
   if(state==0 && p.attachMode) {
     npc.world().sendPassivePerc(npc,npc,PERC_ASSESSUSEMOB);
-    emitTriggerEvent(TriggerEvent::T_Trigger);
+    emitTriggerEvent(TriggerEvent::T_Trigger, npc);
     }
 
   if(state==stateNum && p.attachMode && reverseState) {
     npc.world().sendPassivePerc(npc,npc,PERC_ASSESSUSEMOB);
-    emitTriggerEvent(TriggerEvent::T_Untrigger);
+    emitTriggerEvent(TriggerEvent::T_Untrigger, npc);
     }
 
   if(npc.isPlayer() && !loopState && attach) {
@@ -507,10 +516,12 @@ void Interactive::invokeStateFunc(Npc& npc) {
   sc.useInteractive(npc.handlePtr(), func);
   }
 
-void Interactive::emitTriggerEvent(TriggerEvent::Type type) const {
+void Interactive::emitTriggerEvent(TriggerEvent::Type type, const Npc& actor) const {
   if(triggerTarget.empty())
     return;
-  const TriggerEvent evt(triggerTarget,vobName,waitAnim,type);
+  TriggerEvent evt(triggerTarget,vobName,waitAnim,type);
+  if(world.script().hasDma())
+    evt.actor = actor.handlePtr();
   world.triggerEvent(evt);
   }
 

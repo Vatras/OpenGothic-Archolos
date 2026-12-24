@@ -112,6 +112,7 @@ class WorldObjects final {
 
     void           addInteractive(Interactive*         obj);
     void           addStatic     (StaticObj*           obj);
+    Vob*           addScriptObject(std::string_view visual, const Tempest::Matrix4x4& transform);
     void           addRoot       (const std::shared_ptr<zenkit::VirtualObject>& vob, bool startup);
     void           invalidateVobIndex();
 
@@ -160,6 +161,11 @@ class WorldObjects final {
     World&                             owner;
 
     std::vector<CollisionZone*>        collisionZn;
+    struct ScriptObject {
+      std::string          visual;
+      std::unique_ptr<Vob> object;
+      };
+    std::vector<ScriptObject>          scriptObjects;
     std::vector<std::unique_ptr<Vob>>  rootVobs;
 
     SpaceIndex<Interactive>            interactiveObj;

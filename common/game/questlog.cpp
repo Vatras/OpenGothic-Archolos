@@ -1,5 +1,7 @@
 #include "questlog.h"
 #include "serialize.h"
+#include <Tempest/Log>
+#include <algorithm>
 
 QuestLog::QuestLog() {
   }
@@ -25,6 +27,29 @@ void QuestLog::setStatus(std::string_view name, QuestLog::Status s) {
 void QuestLog::addEntry(std::string_view name, std::string_view entry) {
   if(auto m = find(name))
     m->entry.emplace_back(entry);
+  else
+    Tempest::Log::i("ARCHWATCH journal missing topic=", name);
+  }
+
+void QuestLog::checkStatus(std::string_view mission, std::string_view name, int expected) const {
+  if(name.empty() || expected < 0 || expected > int(Status::Obsolete))
+    return;
+  int actual = 0;
+  for(auto& q : quests)
+    if(q.name==name && q.section==Mission) {
+      actual = int(q.status);
+      break;
+      }
+  if(actual == expected || (actual == 0 && expected == int(Status::Obsolete)))
+    return;
+  Tempest::Log::i("ARCHWATCH status mission=", mission, " script=", expected, " journal=", actual);
+  }
+
+void QuestLog::moveToTop(std::string_view name) {
+  // GameMenu traverses the list backwards.
+  auto it = std::find_if(quests.begin(),quests.end(),[name](const Quest& q) { return q.name == name; });
+  if(it != quests.end())
+    std::rotate(it, it + 1, quests.end());
   }
 
 QuestLog::Quest *QuestLog::find(std::string_view name) {

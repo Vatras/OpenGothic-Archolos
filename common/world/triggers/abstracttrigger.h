@@ -3,6 +3,7 @@
 #include <zenkit/vobs/Misc.hh>
 #include <zenkit/vobs/Trigger.hh>
 #include <string>
+#include <memory>
 
 #include "world/objects/vob.h"
 #include "world/collisionzone.h"
@@ -10,6 +11,7 @@
 
 class Npc;
 class World;
+namespace zenkit { struct INpc; }
 
 class TriggerEvent final {
   public:
@@ -35,6 +37,8 @@ class TriggerEvent final {
 
     std::string       target;
     std::string       emitter;
+    // Mob interactions may be delivered several seconds after the animation.
+    std::weak_ptr<zenkit::INpc> actor;
     Type              type        = T_Trigger;
     uint64_t          timeBarrier = 0;
     struct {
@@ -51,9 +55,11 @@ class AbstractTrigger : public Vob {
     std::string_view             name() const;
     bool                         isEnabled() const;
     bool                         hasDelayedEvents() const;
+    TriggerEvent&                pendingEvent() { return delayedEvent; }
 
     void                         processDelayedEvents();
     void                         processEvent(const TriggerEvent& evt);
+    bool                         setVobVisual(bool show, bool collide) override;
     virtual void                 onIntersect(Npc& n);
     virtual void                 tick(uint64_t dt);
 
@@ -96,6 +102,7 @@ class AbstractTrigger : public Vob {
     bool                         respondToObject    = true;
 
     uint32_t                     emitCount = 0;
+    bool                         touchEnabled = true;
     bool                         disabled  = false;
     uint64_t                     emitTimeLast = 0;
 
