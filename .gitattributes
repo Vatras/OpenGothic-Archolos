@@ -4,3 +4,5 @@
 # Unified diffs preserve original whitespace in context lines.
 patches/*.patch -whitespace eol=lf
 scripts/*.sh eol=lf
+
+.githooks/* eol=lf

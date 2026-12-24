@@ -46,6 +46,21 @@ Every pull request to `archolos` runs source and secret checks. The **CI gate** 
 
 If the gate fails, check the individual jobs and the scope in **Classify changes**. Moving a file counts as a deletion and an addition, so both paths must qualify for the documentation shortcut.
 
+### Optional local Git checks
+
+Install Python 3, pre-commit and Gitleaks (CI uses 8.30.1). On macOS, use `brew install pre-commit gitleaks`. In a trusted clone, review [the hooks](.githooks/) and enable both from the repository root.
+
+```sh
+git config --local core.hooksPath .githooks
+```
+
+This uses the hooks from the checked-out branch in place of any existing hooks for this clone and its linked worktrees. If you already use custom hooks, integrate the commands into your setup instead. To undo the setting, run `git config --local --unset core.hooksPath`.
+
+- Before commit, pre-commit checks indexed files, scans staged changes with Gitleaks and checks whitespace.
+- Before push, Git passes each ref to the push hook. It scans outgoing history with Gitleaks and checks each commit in a temporary index. For a new branch, it compares against the remote's local `archolos` tracking branch or the pinned upstream base. Fetch the remote first if history is missing.
+
+These checks are optional. CI still scans every PR.
+
 ### Optional Apple Silicon check
 
 For a hosted macOS build, select **Actions → Engine checks → Run workflow** and choose the branch. This runs the full matrix, including `macos-15`.
