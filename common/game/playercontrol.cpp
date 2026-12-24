@@ -1007,7 +1007,7 @@ void PlayerControl::processPickLock(Npc& pl, Interactive& inter, KeyCodec::Actio
   else
     return;
 
-  auto cmp = inter.pickLockCode();
+  auto cmp = script.pickLockCode(inter.pickLockCode());
   while(pickLockProgress<cmp.size()) {
     auto c = cmp[pickLockProgress];
     if(c=='l' || c=='L' || c=='r' || c=='R')

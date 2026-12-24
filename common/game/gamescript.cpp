@@ -1271,6 +1271,21 @@ int GameScript::invokeCond(Npc& npc, std::string_view func) {
   return vm.call_function<int>(fn);
   }
 
+std::string_view GameScript::pickLockCode(std::string_view code) {
+  // Archolos normally adjusts the required length in a native lock hook.
+  // Leave the original combination intact for the next attempt and saves.
+  if(!hasDma() || code.empty() || !vm.find_symbol_by_name("HANDLE_SETPROPERPICKLOCKSTRLEN"))
+    return code;
+  const auto* fn = vm.find_symbol_by_name("GETPICKLOCKSTRLEN");
+  if(fn == nullptr || fn->type() != zenkit::DaedalusDataType::FUNCTION ||
+     fn->rtype() != zenkit::DaedalusDataType::INT || fn->count() != 1 ||
+     vm.find_parameters_for_function(fn)[0].type() != zenkit::DaedalusDataType::STRING) {
+    return code;
+    }
+  const auto length = vm.call_function<int32_t>(fn, code);
+  return length < 0 ? code : code.substr(0, size_t(length));
+  }
+
 void GameScript::invokePickLock(Npc& npc, int bSuccess, int bBrokenOpen) {
   auto fn   = vm.find_symbol_by_name("G_PickLock");
   if(fn==nullptr)
