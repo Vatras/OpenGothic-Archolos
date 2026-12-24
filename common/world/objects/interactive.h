@@ -126,7 +126,6 @@ class Interactive : public Vob {
     bool                setPos(Npc& npc, const Tempest::Vec3& pos);
     void                setDir(Npc& npc,const Tempest::Matrix4x4& mt);
     bool                attach(Npc& npc,Pos& to);
-    void                implAddItem(std::string_view name);
     void                autoDetachNpc();
     void                implChState(bool next);
     bool                checkUseConditions(Npc& npc);
