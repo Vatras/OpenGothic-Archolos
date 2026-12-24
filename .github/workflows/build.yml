@@ -16,6 +16,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Classify changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.diff.outputs.scope }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        name: Identify documentation-only changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        shell: python
+        run: |
+          import os
+          import subprocess
+
+          scope = 'full'
+          base = os.environ['BASE_SHA']
+          if os.environ['GITHUB_EVENT_NAME'] != 'workflow_dispatch' and base != '0' * 40:
+              # HEAD is the tested merge on PRs. Keep both paths of a rename.
+              diff = subprocess.check_output([
+                  'git', 'diff', '--name-only', '-z', '--no-renames',
+                  '--ignore-submodules=none', base, 'HEAD', '--'])
+              paths = set(diff.split(b'\0')) - {b''}
+              if paths and paths <= {b'README.md', b'CONTRIBUTING.md', b'NOTICE.md', b'README.upstream.md'}:
+                  scope = 'docs'
+          print(f'Check scope: {scope}')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print(f'scope={scope}', file=output)
+
   source:
     if: github.event_name != 'push'
     name: Source and secrets
@@ -36,7 +71,8 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git --redact --ignore-gitleaks-allow --log-opts="baa84ecf9faa069b89453da383d89997753433c0..HEAD" .
 
   analysis:
-    if: github.event_name != 'push'
+    needs: changes
+    if: github.event_name != 'push' && needs.changes.outputs.scope == 'full'
     name: C++ static analysis
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -55,6 +91,8 @@ jobs:
         run: python3 scripts/check-cpp.py upstream
 
   build:
+    needs: changes
+    if: needs.changes.outputs.scope == 'full'
     name: Build and test (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -145,17 +183,25 @@ jobs:
   gate:
     name: CI gate
     if: always() && github.event_name == 'pull_request'
-    needs: [source, analysis, build]
+    needs: [changes, source, analysis, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require all PR checks to pass
+      - name: Verify the checks required for this change
         env:
+          CHANGES: ${{ needs.changes.result }}
+          SCOPE: ${{ needs.changes.outputs.scope }}
           SOURCE: ${{ needs.source.result }}
           ANALYSIS: ${{ needs.analysis.result }}
           BUILD: ${{ needs.build.result }}
         run: |
-          echo "Source and secrets: $SOURCE, Cppcheck: $ANALYSIS, builds: $BUILD"
+          echo "Scope: $SCOPE ($CHANGES), source: $SOURCE, Cppcheck: $ANALYSIS, builds: $BUILD"
+          test "$CHANGES" = success
           test "$SOURCE" = success
-          test "$ANALYSIS" = success
-          test "$BUILD" = success
+          case "$SCOPE" in
+            full) expected=success ;;
+            docs) expected=skipped ;;
+            *) exit 1 ;;
+          esac
+          test "$ANALYSIS" = "$expected"
+          test "$BUILD" = "$expected"
