@@ -23,7 +23,16 @@ cmake -S . -B build/dev -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build/dev --config RelWithDebInfo --target Gothic2Notr Spacer --parallel
 ```
 
-See the [README build instructions](README.md#build-instructions) for platform prerequisites. Pull requests to `archolos` run independent checks for source files, secrets, C++ errors and native builds on Linux and Windows. Cppcheck reports inherited findings and fails on new errors relative to upstream commit `baa84ec`. Each build tests LeGo string decoding and compiles both targets. Run `python3 scripts/check-source.py` after staging changes. Linux and MinGW builds also need Ninja.
+See the [README build instructions](README.md#build-instructions) for platform prerequisites. Linux and MinGW builds also need Ninja. Run `python3 scripts/check-source.py` after staging changes.
+
+### Pull request checks
+
+Every pull request to `archolos` runs source and secret checks. The **CI gate** reports whether all checks required for the change passed.
+
+- Changes confined to `README.md`, `README.upstream.md`, `CONTRIBUTING.md` and `NOTICE.md` at the repository root skip Cppcheck and compilation. Merging these changes also skips the Windows cache refresh.
+- All other changes run Cppcheck and native builds on Linux and Windows. Cppcheck reports inherited findings and fails on new errors relative to upstream commit `baa84ec`. Each build tests LeGo string decoding and container parsing before compiling both targets.
+
+If the gate fails, check the individual jobs and the scope in **Classify changes**. Moving a file counts as a deletion and an addition, so both paths must qualify for the documentation shortcut.
 
 ### Optional Apple Silicon check
 
