@@ -6,6 +6,7 @@
 #include <zenkit/vobs/MovableObject.hh>
 
 #include "game/serialize.h"
+#include "game/containercontents.h"
 #include "utils/string_frm.h"
 #include "world/triggers/abstracttrigger.h"
 #include "world/objects/npc.h"
@@ -60,28 +61,18 @@ Interactive::Interactive(Vob* parent, World &world, const zenkit::VMovableObject
     isLockCracked = !door.locked;
     }
 
-  if(isContainer() && (flags&Flags::Startup)==Flags::Startup) {
+  if(isContainer()) {
     auto& container = reinterpret_cast<const zenkit::VContainer&>(vob);
-    locked        = container.locked;
-    keyInstance   = container.key;
-    pickLockStr   = container.pick_string;
-    isLockCracked = !container.locked;
-
-    auto items  = std::move(container.contents);
-    if(items.size()>0) {
-      char* it = &items[0];
-      for(auto i=it;;++i) {
-        if(*i==','){
-          *i='\0';
-          implAddItem(it);
-          it=i+1;
-          }
-        else if(*i=='\0'){
-          implAddItem(it);
-          it=i+1;
-          break;
-          }
-        }
+    if((flags&Flags::Startup)==Flags::Startup) {
+      locked        = container.locked;
+      keyInstance   = container.key;
+      pickLockStr   = container.pick_string;
+      isLockCracked = !container.locked;
+      ContainerContents::parse(container.contents,[this](auto name, int32_t count, auto) {
+        invent.addItem(name,size_t(count),this->world);
+        });
+      } else {
+      world.deferContainerRepair(*this,container.contents);
       }
     }
 
@@ -649,18 +640,6 @@ Interactive::Pos* Interactive::findNearest(const Npc& to) {
 float Interactive::qDistTo(const Npc &npc, const Interactive::Pos &to) const {
   auto p = nodePosition(&npc, to);
   return npc.qDistTo(p);
-  }
-
-void Interactive::implAddItem(std::string_view name) {
-  size_t sep = name.find(':');
-  if(sep!=std::string::npos) {
-    auto itm = name.substr(0,sep);
-    long count = std::strtol(name.data()+sep+1,nullptr,10);
-    if(count>0)
-      invent.addItem(itm,size_t(count),world);
-    } else {
-    invent.addItem(name,1,world);
-    }
   }
 
 void Interactive::autoDetachNpc() {

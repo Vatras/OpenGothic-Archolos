@@ -6,6 +6,7 @@
 #include <string>
 #include <functional>
 #include <map>
+#include <vector>
 #include <unordered_map>
 
 #include <zenkit/World.hh>
@@ -43,6 +44,7 @@ class World final {
     void                 postInit();
     std::string_view     name() const { return wname; }
 
+    void                 deferContainerRepair(Interactive& obj, std::string_view contents);
     void                 load(Serialize& fin );
     void                 save(Serialize& fout);
     size_t               setMobFocusName(std::string_view name, std::string_view symbol);
@@ -209,6 +211,9 @@ class World final {
 
   private:
     const zenkit::IFocus& searchPolicy(const Npc& pl, TargetCollect& collAlgo, TargetType& collType, WorldObjects::SearchFlg& opt) const;
+    bool                                  collectContainerRepair = false;
+    bool                                  parsedContainers = false;
+    std::vector<std::pair<Interactive*,std::string>> pendingContainers;
     std::string                           wname;
     GameSession&                          game;
 
