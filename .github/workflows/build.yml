@@ -2,6 +2,9 @@ name: Engine checks
 
 on:
   workflow_dispatch:
+  # Refresh the Windows cache on the base branch so new PRs can restore it.
+  push:
+    branches: [archolos]
   pull_request:
     branches: [archolos]
 
@@ -14,6 +17,7 @@ concurrency:
 
 jobs:
   source:
+    if: github.event_name != 'push'
     name: Source and secrets
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -32,6 +36,7 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git --redact --ignore-gitleaks-allow --log-opts="baa84ecf9faa069b89453da383d89997753433c0..HEAD" .
 
   analysis:
+    if: github.event_name != 'push'
     name: C++ static analysis
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -60,6 +65,10 @@ jobs:
         exclude:
           - os: macos-15
             event: pull_request
+          - os: macos-15
+            event: push
+          - os: ubuntu-24.04
+            event: push
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -101,6 +110,7 @@ jobs:
           update: true
           cache: false
           install: >-
+            mingw-w64-x86_64-ccache
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-cmake
             mingw-w64-x86_64-ninja
@@ -110,7 +120,24 @@ jobs:
       - name: Test script strings and build the engine
         if: runner.os != 'Windows'
         run: bash scripts/ci-build.sh
+      - name: Restore Windows compiler cache
+        if: runner.os == 'Windows'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ runner.temp }}\opengothic-ccache
+          key: windows-mingw-v1-${{ github.sha }}
+          restore-keys: windows-mingw-v1-
       - name: Test script strings and build the engine on Windows
         if: runner.os == 'Windows'
         shell: msys2 {0}
-        run: bash scripts/ci-build.sh
+        env:
+          CCACHE_DIR: ${{ runner.temp }}\opengothic-ccache
+          CCACHE_MAXSIZE: 512M
+          CCACHE_COMPILERCHECK: content
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        run: |
+          set -e
+          ccache --zero-stats
+          bash scripts/ci-build.sh
+          ccache --show-stats
