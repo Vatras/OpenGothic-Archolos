@@ -23,7 +23,9 @@ cmake -S . -B build/dev -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build/dev --config RelWithDebInfo --target Gothic2Notr Spacer --parallel
 ```
 
-See the [README build instructions](README.md#build-instructions) for platform prerequisites. This branch checks the macOS ARM64 build in CI. Keep all proprietary game data and raw test reports outside the checkout.
+See the [README build instructions](README.md#build-instructions) for platform prerequisites. Pull requests to `archolos` run independent checks for source files, secrets, C++ errors and native builds on Apple Silicon, Linux and Windows. Each build tests LeGo string decoding and compiles both targets. Run `python3 scripts/check-source.py` after staging changes. On macOS you can repeat the build with `bash scripts/ci-build.sh` after preparing ZenKit. Linux and MinGW builds also need Ninja.
+
+CI uses synthetic strings and builds from source without launching the game. Keep all proprietary game data and raw test reports outside the checkout.
 
 Compilation does not require the original Gothic game files. To verify gameplay in OpenGothic, use a local Gothic installation and pass its path with `-g` if needed. See the [command-line arguments](README.md#command-line-arguments) for options such as selecting a world, loading a save, or forcing DirectX 12 on Windows.
 
