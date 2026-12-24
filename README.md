@@ -57,6 +57,18 @@ process restored the ninth journal entry, the sword and the gold.
 These results cover one faction path. We do not yet have a percentage for
 all of Chapter 2. Later chapters and a complete campaign remain unverified.
 
+**Chapter 2 progress** — We verified 11 of 52 candidate quests (21.2%)
+across development builds, including 5 of 9 main-story and faction
+entries. The checklist covers both factions and may change as testing
+continues.
+
+In the guard route through Q205, we recovered the confiscated equipment,
+reported back and restarted the game. The sword, the 250-gold reward
+and the next active quest were all present. We used travel shortcuts
+and skipped dialogue audio. This test also used the container fix in
+[#4](https://github.com/Vatras/OpenGothic-Archolos/pull/4). If the bag
+is missing from an older save, load a save from before the ambush.
+
 ## Platforms
 
 | Platform | Status |
