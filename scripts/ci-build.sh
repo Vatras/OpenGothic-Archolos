@@ -8,13 +8,10 @@ else
   flags+=(-G Ninja)
 fi
 
-mkdir -p build-ci
-"${CXX:-c++}" -std=c++20 -Icommon tests/legostring.cpp -o build-ci/test-legostring
-./build-ci/test-legostring
-echo "LeGo string decoding passed"
-"${CXX:-c++}" -std=c++20 -Icommon tests/containercontents.cpp -o build-ci/test-containercontents
-./build-ci/test-containercontents
-echo "Container parsing passed"
+cmake -S tests -B build-tests "${flags[@]}"
+cmake --build build-tests --parallel 4
+ctest --test-dir build-tests --output-on-failure --no-tests=error
+
 cmake -S . -B build-ci "${flags[@]}"
 cmake --build build-ci --target Gothic2Notr Spacer --parallel 4
 

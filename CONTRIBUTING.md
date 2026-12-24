@@ -27,12 +27,12 @@ See the [README build instructions](README.md#build-instructions) for platform p
 
 ### Standalone regression tests
 
-Run both tests from the repository root with a C++20 compiler. They use synthetic inputs and need no game files or submodules.
+Run the LeGo string and container parsing tests from the repository root with CMake 3.20 or newer and a C++20 compiler. They use synthetic inputs and need no game files or submodules.
 
 ```sh
-mkdir -p build/tests
-c++ -std=c++20 -Icommon tests/legostring.cpp -o build/tests/legostring && ./build/tests/legostring
-c++ -std=c++20 -Icommon tests/containercontents.cpp -o build/tests/containercontents && ./build/tests/containercontents
+cmake -S tests -B build-tests
+cmake --build build-tests --config Debug --parallel
+ctest --test-dir build-tests -C Debug --output-on-failure --no-tests=error
 ```
 
 Record what you tested in the [PR checklist](.github/pull_request_template.md). For changes to persistent state, save to a separate slot, quit the game, restart and verify the result after loading that slot.
