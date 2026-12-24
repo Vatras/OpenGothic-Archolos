@@ -2079,6 +2079,29 @@ void Npc::commitDamage() {
   currentTarget->takeDamage(*this,nullptr);
   }
 
+// Damage callbacks need the attacker as OTHER. A surviving speaker still
+// needs the player as OTHER when ZS_TALK_LOOP releases both participants.
+struct Npc::DamageOther final {
+  Npc& victim;
+  Npc& attacker;
+  Npc* partner = nullptr;
+
+  DamageOther(Npc& victim, Npc& attacker) : victim(victim), attacker(attacker) {
+    if(victim.isPlayer())
+      return;
+    if(victim.currentOther && victim.currentOther==victim.owner.player() &&
+       victim.currentOther!=&attacker && victim.isTalk() && victim.owner.script().hasDma())
+      partner = victim.currentOther;
+    victim.currentOther = &attacker;
+    }
+
+  ~DamageOther() {
+    if(partner && victim.currentOther==&attacker && victim.owner.player()==partner &&
+       !victim.isDown() && victim.isTalk())
+      victim.currentOther = partner;
+    }
+  };
+
 void Npc::takeDamage(Npc &other, const Bullet* b) {
   if(isDown())
     return;
@@ -2091,8 +2114,7 @@ void Npc::takeDamage(Npc &other, const Bullet* b) {
                          pose.isDefence(owner.tickCount());
 
   lastHit = &other;
-  if(!isPlayer())
-    setOther(&other);
+  DamageOther context(*this,other);
   owner.sendPassivePerc(*this,other,*this,PERC_ASSESSFIGHTSOUND);
 
   if(!(isBlock || isJumpb) || b!=nullptr) {
@@ -2109,8 +2131,7 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, int32_t s
 
   lastHitSpell = splId;
   lastHit      = &other;
-  if(!isPlayer())
-    setOther(&other);
+  DamageOther context(*this,other);
 
   CollideMask bMask = owner.script().canNpcCollideWithSpell(*this,&other,splId);
   if(bMask!=COLL_DONOTHING)
