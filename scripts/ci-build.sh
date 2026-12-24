@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Cache measurement for #28 with unchanged C and C++ inputs.
 
 flags=(-DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_POLICY_VERSION_MINIMUM=3.5)
 if [[ $(uname -s) == Darwin ]]; then
