@@ -53,13 +53,22 @@ effect expired.
 
 ## Chapter 2 progress
 
-**30 of 52 candidate quests verified (57.7%)** across local development
+**37 of 52 candidate quests verified (71.2%)** across local development
 builds. We built this checklist from quest identifiers in the Polish GOG
 2.0.1 scripts. It includes both faction paths and may change as we test
 more quests. All nine main-story and faction entries have passed on at
 least one route. We check the journal after quitting and loading the save
 in a fresh process. Alternate choices and side quests are still in progress.
 
+- **Arwid and Tespi (QM202)** — Arwid walked out of the tavern twice from
+  the same blocked save, once with all combat assists off. We then helped
+  Tespi using player protection and simulated spell hits. All 11 journal
+  entries and the 195-gold reward survived a restart. In a separate fight,
+  Arwid stayed unconscious. That route is still under investigation.
+- **Weigar (QM201)** — Both outcomes survived separate restarts with seven
+  entries each and payouts of 200 or 250 gold. We count the quest once.
+- **Runar (CQ005)** — With protection and simulated spell hits, we kept
+  Runar alive. The reward of 140 gold and ten scrolls persisted after loading.
 - **The boat to the Haven (Q208)** — We found Hod, retrieved the package
   from Roy's chest and followed Yannick to his boat. After landing, we
   spoke with him and skipped ahead to the cave exit. Thiago's conversation
