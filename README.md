@@ -65,6 +65,11 @@ scripts. Lutz normally appears in Chapter 3 (SQ213). The SQ220 delivery
 changed gold and reputation but produced no journal entry. We kept all
 three in the total.
 
+- **Guard training (FMQ001)** — Falling behind the instructor could
+  leave the player stuck 1.29 m above the road. On the same save, Marvin
+  now lands on the road and can run again, including after a restart.
+  We used assisted following to reach the next training stage. This is
+  a regression check within the existing 49 quests.
 - **The arena (SQ230)** — The first challenger now attacks and returns
   to neutral after a knockout. We verified ten wins over eleven opponents,
   23 journal entries and the axe reward after restarting. The full run used
