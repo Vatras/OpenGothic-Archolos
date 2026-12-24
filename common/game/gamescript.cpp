@@ -1147,6 +1147,12 @@ int GameScript::invokeState(Npc* npc, Npc* oth, Npc* vic, ScriptFn fn) {
   ScopeVar victim(*vm.global_victim(), vic != nullptr ? vic->handlePtr() : nullptr);
 
   auto* sym = vm.find_symbol_by_index(uint32_t(fn.ptr));
+  // The waiting routine searches for its own conversation partner. If all
+  // searches miss, it still writes OTHER's state timer. Don't supply an
+  // unrelated NPC left over from a perception or a previous conversation.
+  if(dma && sym && sym->name()=="ZS_SMALLTALK_WAIT_LOOP" && oth)
+    vm.global_other()->set_instance(nullptr);
+
   // Archolos waits for an oCInformationManager NPC pointer which OpenGothic
   // never exposes. A completed conversation can even be saved in ZS_TALK.
   // Let the script run its own cleanup only after both speakers are idle.

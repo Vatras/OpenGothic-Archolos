@@ -63,8 +63,9 @@ in a fresh process. Alternate choices and side quests are still in progress.
 - **Arwid and Tespi (QM202)** — Arwid walked out of the tavern twice from
   the same blocked save, once with all combat assists off. We then helped
   Tespi using player protection and simulated spell hits. All 11 journal
-  entries and the 195-gold reward survived a restart. In a separate fight,
-  Arwid stayed unconscious. That route is still under investigation.
+  entries and the 195-gold reward survived a restart. In a separate replay
+  we loaded a save with Arwid unconscious. He got up at 1 HP and resumed
+  the escort after another restart. Ambient conversations still played.
 - **Weigar (QM201)** — Both outcomes survived separate restarts with seven
   entries each and payouts of 200 or 250 gold. We count the quest once.
 - **Runar (CQ005)** — With protection and simulated spell hits, we kept
