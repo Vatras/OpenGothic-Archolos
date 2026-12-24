@@ -5,7 +5,7 @@ experimental fork of [OpenGothic](https://github.com/Try/OpenGothic) runs
 natively on macOS with Metal. The Polish edition has been tested with voice
 acting, fullscreen play, a mouse and keyboard, and saves across restarts.
 
-[Chapter 1 progress](#chapter-1-progress) · [Platforms](#platforms) ·
+[Chapter 1](#chapter-1-progress) · [Chapter 2](#chapter-2-progress) · [Platforms](#platforms) ·
 [Build on macOS](#build-instructions) · [Launch](#command-line-arguments)
 
 > **Before you start**
@@ -37,14 +37,25 @@ applies only to this checklist. Some quest tests used prepared equipment,
 travel shortcuts or damage protection. Fights with damage protection or
 forced hits earned no combat credit.
 
-**Still open** — Two quest scenarios require Chapter 2. The sharpening wheel
-also needs another test. In separate equipment tests, starting a conversation
-could reduce two smithing hammers to one, and a weapon slot could be empty
-after a timed effect expired.
+**With Chapter 2 follow-ups, 72 of 73 checks pass (98.6%).** Two quests
+on the original list, SQ112 and SQ116, need Chapter 2 to finish. Both
+passed there, bringing the quest row to 33/33 across the two chapters.
+The sharpening wheel is the remaining open check.
 
-**Chapter 2 and beyond** — The fixes for multi-speaker dialogue, NPC routines
-and persistent script timers should also help later chapters. Testing is
-ongoing. We have yet to verify the later storylines or a full campaign.
+In separate equipment tests, starting a conversation could reduce two
+smithing hammers to one, and a weapon slot could be empty after a timed
+effect expired.
+
+## Chapter 2 progress
+
+**Guard recruitment passed 4 of 4 selected quests (100% of this route).**
+We tested FMQ001, FMQ002, FMQ003 and Q203, including two patrol routes,
+the oath and the first day on duty. The next investigation (Q205) is in
+progress. After the cave ambush and the conversation with Salvi, a fresh
+process restored the ninth journal entry, the sword and the gold.
+
+These results cover one faction path. We do not yet have a percentage for
+all of Chapter 2. Later chapters and a complete campaign remain unverified.
 
 ## Platforms
 

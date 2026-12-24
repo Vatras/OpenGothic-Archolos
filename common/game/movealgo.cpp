@@ -1001,6 +1001,17 @@ void MoveAlgo::onMoveFailed(const Tempest::Vec3& dp, const DynamicWorld::Collisi
         npc.setDirection(npc.rotation()+stp);
         } else {
         auto jc = npc.tryJump();
+        // After a collision the NPC can face a railing instead of the next
+        // waypoint. Let it turn back before climbing away from a level path.
+        if(!jc.noClimb && npc.moveHint()==Npc::GT_Way && npc.go2.wp && !npc.go2.npc &&
+           !npc.isPlayer() && !npc.isAttackAnim() && !npc.isCutsceneJump() && npc.world().script().hasDma()) {
+          const auto delta = npc.go2.wp->groundPos - npc.position();
+          if(std::abs(delta.y)<=stepHeight() && delta.quadLength()<500.f*500.f &&
+             dp.x*delta.x+dp.z*delta.z<=0.f) {
+            lastBounce = 0;
+            return;
+            }
+          }
         if(jc.noClimb)
           npc.setDirection(npc.rotation()+stp); else
         if(!npc.startClimb(jc))
