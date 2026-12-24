@@ -109,6 +109,7 @@ class Inventory final {
     Item*  currentShield()         { return shield;     }
     Item*  currentSpell(uint8_t s) { return numslot[s]; }
     const Item*  currentSpell(uint8_t s) const { return numslot[s]; }
+    Item*  itemAt(size_t slot) const { return slot<items.size() ? items[slot].get() : nullptr; }
     Item*  findByFlags(ItmFlags f, uint32_t num) const;
 
     uint8_t currentSpellSlot() const;

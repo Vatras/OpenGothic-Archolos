@@ -300,6 +300,7 @@ void GameScript::initCommon() {
   bindExternal("ai_pointat",                     &GameScript::ai_pointat);
   bindExternal("ai_pointatnpc",                  &GameScript::ai_pointatnpc);
 
+  bindExternal("mob_createitems",                &GameScript::mob_createitems);
   bindExternal("mob_hasitems",                   &GameScript::mob_hasitems);
   bindExternal("ai_printscreen",                 &GameScript::ai_printscreen);
 
@@ -2264,6 +2265,14 @@ int GameScript::npc_getinvitembyslot(std::shared_ptr<zenkit::INpc> npcRef, int c
     return 0;
     }
 
+  // Gothic II scripts can enumerate the entire inventory with a zero-based
+  // index. A bulk transfer repeatedly reads slot zero until it is empty.
+  if(cat==0 && owner.version().game==2) {
+    auto* itm = slotnr<0 ? nullptr : npc->inventory().itemAt(size_t(slotnr));
+    storeItem(itm);
+    return itm!=nullptr ? int(itm->count()) : 0;
+    }
+
   // The category flag names were global, but for the scripts, only npc_getinvitembyslot
   // ever used them, so as long as nobody implements the Gothic 1 inventory, they can
   // be limited to the comments below.
@@ -3405,6 +3414,28 @@ int GameScript::ai_printscreen(std::string_view msg, int posx, int posy, std::st
     }
   npc->aiPush(AiQueue::aiPrintScreen(timesec,font,posx,posy,msg));
   return 0;
+  }
+
+void GameScript::mob_createitems(std::string_view tag, int item, int amount) {
+  if(tag.empty() || item<=0 || amount<=0)
+    return;
+  auto* sym = vm.find_symbol_by_index(uint32_t(item));
+  // First insertion may precede the creation of a live instance.
+  if(sym==nullptr || sym->type()!=zenkit::DaedalusDataType::INSTANCE)
+    return;
+  for(size_t depth=0; sym!=nullptr && depth<vm.size(); ++depth) {
+    if(sym->type()==zenkit::DaedalusDataType::CLASS)
+      break;
+    sym = vm.find_symbol_by_index(sym->parent());
+    }
+  if(sym==nullptr || sym->name()!="C_ITEM")
+    return;
+  for(uint32_t i=0; auto* obj=world().mobsiById(i); ++i) {
+    if(obj->isContainer() && obj->tag()==tag) {
+      obj->inventory().addItem(size_t(item),size_t(amount),world());
+      return;
+      }
+    }
   }
 
 int GameScript::mob_hasitems(std::string_view tag, int item) {

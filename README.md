@@ -46,6 +46,12 @@ after a timed effect expired.
 and persistent script timers should also help later chapters. Testing is
 ongoing. We have yet to verify the later storylines or a full campaign.
 
+**Chapter 2 inventory test** — Across development builds, 10 of 52 selected
+Chapter 2 scenarios have passed (19%). The cave ambush is still in progress.
+We verified that the script takes Marvin's gear and places a recovery bag
+in the chest. To test this change, load a save from before the ambush.
+A save made after a failed transfer may already be missing the bag.
+
 ## Platforms
 
 | Platform | Status |
