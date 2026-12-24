@@ -260,6 +260,19 @@ bool MoveAlgo::implTick(uint64_t dt, MvFlags moveFlg) {
   auto  water   = waterRay (pos);
   float dY      = pos.y-ground;
 
+  // A collision can keep a runner facing away from a level path until
+  // the bounce expires. Turn back before stepping off a ledge.
+  if(state == Run && !dead && (!gValid || pos0.y - ground > stepHeight() * 2.f) && npc.moveHint() == Npc::GT_Way &&
+     npc.go2.wp && !npc.go2.npc && !npc.isPlayer() &&
+     !npc.isAttackAnim() && !npc.isCutsceneJump() && npc.world().script().hasDma()) {
+    const auto delta = npc.go2.wp->groundPos - pos0;
+    if(std::abs(delta.y) <= stepHeight() && dp.x * delta.x + dp.z * delta.z < 0.f) {
+      npc.setPosition(pos0);
+      lastBounce = 0;
+      return false;
+      }
+    }
+
   if(canFlyOverWater() && ground<water) {
     dY = pos.y - water;
     // onGound = false;
