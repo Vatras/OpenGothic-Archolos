@@ -152,7 +152,8 @@ STATE="$HOME/Library/Application Support/OpenGothic-Archolos"
 The example disables bindless rendering for the M1 Pro test configuration.
 Keep in-game language files in your installation. Report the game version,
 engine revision, platform, chapter and steps to reproduce in English.
-Remove private paths and credentials from logs. Do not attach game files.
+Do not attach saves, game files or raw logs. Share only a short log excerpt
+with personal paths, account details and secrets removed.
 
 ## Credits and contributions
 
