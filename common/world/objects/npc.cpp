@@ -496,7 +496,18 @@ bool Npc::resetPositionToTA() {
   //   return currentTaPoint()!=nullptr;
 
   attachToPoint(nullptr);
-  clearAiQueue();
+  // Wld_SetTime can follow AI_Function(hero, ...) in the same script tick.
+  // Keep the hero's queued LeGo callbacks in order through the routine reset.
+  // Old movement, interaction targets and synchronization tickets still expire.
+  if(isPlayer() && !isDead && owner.script().hasDma() && aiQueue.hasScriptCall()) {
+    auto pending = aiQueue.take();
+    clearAiQueue();
+    for(auto& action:pending.actions)
+      if(action.act==AI_PlayAnim && action.s0.starts_with("CALL "))
+        aiQueue.pushBack(std::move(action));
+    } else {
+    clearAiQueue();
+    }
 
   if(!isDead) {
     visual.stopAnim(*this,"");
