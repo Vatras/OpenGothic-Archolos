@@ -1,6 +1,6 @@
-# Contributing to OpenGothic
+# Contributing to OpenGothic for Archolos
 
-OpenGothic development focuses on Gothic II: Night of the Raven. Fixes for Gothic I and mods are welcome. When reporting a bug or testing a change, specify which game and mod versions you used.
+This fork focuses on The Chronicles of Myrtana: Archolos 2.0.x on Apple Silicon. Target the `archolos` branch and keep general engine fixes separate from mod-specific changes. For gameplay changes, include the game version, language, chapter and any flags needed to reproduce the issue.
 
 ## Project layout
 
@@ -24,6 +24,18 @@ cmake --build build/dev --config RelWithDebInfo --target Gothic2Notr Spacer --pa
 ```
 
 See the [README build instructions](README.md#build-instructions) for platform prerequisites. Linux and MinGW builds also need Ninja. Run `python3 scripts/check-source.py` after staging changes.
+
+### Standalone regression tests
+
+Run both tests from the repository root with a C++20 compiler. They use synthetic inputs and need no game files or submodules.
+
+```sh
+mkdir -p build/tests
+c++ -std=c++20 -Icommon tests/legostring.cpp -o build/tests/legostring && ./build/tests/legostring
+c++ -std=c++20 -Icommon tests/containercontents.cpp -o build/tests/containercontents && ./build/tests/containercontents
+```
+
+Record what you tested in the [PR checklist](.github/pull_request_template.md). For changes to persistent state, save to a separate slot, quit the game, restart and verify the result after loading that slot.
 
 ### Pull request checks
 
