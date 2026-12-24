@@ -76,7 +76,8 @@ three in the total.
   to neutral after a knockout. We verified ten wins over eleven opponents,
   23 journal entries and the axe reward after restarting. The full run used
   player protection and simulated fist hits. We also won the first bout
-  using the normal fist controls with protection enabled.
+  using the normal fist controls with protection enabled. NPCs now check
+  that a remembered enemy is still hostile before targeting them again.
 - **The woodcutters (SQ203)** — After three shifts, Edgar accepted the
   letter at the city gate. Dack took it and paid 50 gold. The city permit
   stayed in the inventory. We used protection during the wolf patrol.

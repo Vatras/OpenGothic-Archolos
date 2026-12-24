@@ -2249,8 +2249,8 @@ Npc *Npc::updateNearestEnemy() {
 
   Npc*  ret  = nullptr;
   float dist = std::numeric_limits<float>::max();
-  if(nearestEnemy!=nullptr &&
-     (!nearestEnemy->isDown() && canSenseNpc(*nearestEnemy,true)!=SensesBit::SENSE_NONE)) {
+  if(nearestEnemy != nullptr && !nearestEnemy->isDown() && isEnemy(*nearestEnemy) &&
+     canSenseNpc(*nearestEnemy, true) != SensesBit::SENSE_NONE) {
     ret  = nearestEnemy;
     dist = qDistTo(*ret);
     }
