@@ -6,6 +6,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <stdexcept>
 #include <string>
@@ -82,5 +84,12 @@ static void preserve(const std::string& slot, const std::string& staged) {
   const auto tmp = dir / (staged + ".link");
   fs::create_hard_link(slot, tmp);
   fs::rename(tmp, entry);
+  }
+
+static void commit(const std::string& slot, const std::string& staged) {
+  if(std::getenv("ARCHOLOS_SAVE_HISTORY") != nullptr)
+    preserve(slot, staged);
+  if(std::rename(staged.c_str(), slot.c_str()) != 0)
+    throw std::runtime_error("Cannot commit save slot");
   }
   } // namespace SaveHistory

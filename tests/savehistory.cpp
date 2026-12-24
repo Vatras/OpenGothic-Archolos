@@ -114,6 +114,44 @@ static void testRotation(const std::string& slot, int limit) {
     }
   }
 
+static void testCommit(bool history) {
+  const std::string slot = history ? "save_slot_3.sav" : "save_slot_4.sav";
+  makeSave(slot, "old");
+  const auto previous = readFile(slot);
+  if(history) {
+    check(setenv("ARCHOLOS_SAVE_HISTORY", "1", 1) == 0, "Cannot enable save history");
+    makeSave("pending", "bad", "header");
+    }
+  else {
+    check(unsetenv("ARCHOLOS_SAVE_HISTORY") == 0, "Cannot disable save history");
+    // With no validation, a missing source reaches the real rename failure.
+    fs::remove("pending");
+    }
+
+  bool failed = false;
+  try {
+    SaveHistory::commit(slot, "pending");
+    }
+  catch(const std::runtime_error& e) {
+    failed = true;
+    if(!history)
+      check(std::string_view(e.what()) == "Cannot commit save slot", "Expected rename failure");
+    }
+  check(failed, "Failed commit was not reported");
+  check(readFile(slot) == previous, "Failed commit damaged the previous slot");
+  check(backups(slot).empty(), "Failed commit created a backup");
+
+  makeSave("pending", "new");
+  const auto replacement = readFile("pending");
+  SaveHistory::commit(slot, "pending");
+  check(!fs::exists("pending"), "Staged file left behind after commit");
+  check(readFile(slot) == replacement, "Wrong contents after commit");
+  if(history)
+    check(backups(slot) == std::set<std::string>{previous}, "Previous slot was not preserved");
+  else
+    check(backups(slot).empty(), "Backup created with history disabled");
+  }
+
 int main() {
   try {
     const auto original = fs::current_path();
@@ -124,6 +162,8 @@ int main() {
       testValidation();
       testRotation("save_slot_0.sav", 12);
       testRotation("save_slot_2.sav", 3);
+      testCommit(false);
+      testCommit(true);
       }
     catch(...) {
       fs::current_path(original);

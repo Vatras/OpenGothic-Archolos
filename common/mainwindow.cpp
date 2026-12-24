@@ -2,7 +2,6 @@
 #ifdef __APPLE__
 #include "utils/savehistory.h"
 #include <cstdio>
-#include <cstdlib>
 #include <unistd.h>
 #endif
 
@@ -1158,17 +1157,13 @@ void MainWindow::saveGame(std::string_view slot, std::string_view name) {
     game->save(s,name,pm);
     }
 #ifdef __APPLE__
-    if(std::getenv("ARCHOLOS_SAVE_HISTORY")!=nullptr) {
-      try {
-        SaveHistory::preserve(slot, path);
-        }
-      catch(const std::exception& e) {
-        Log::e("ARCHWATCH save slot=", slot, " reason=", e.what());
-        throw;
-        }
+    try {
+      SaveHistory::commit(slot, path);
       }
-    if(std::rename(path.c_str(),slot.c_str())!=0)
-      throw std::runtime_error("Cannot commit save slot");
+    catch(const std::exception& e) {
+      Log::e("ARCHWATCH save slot=", slot, " reason=", e.what());
+      throw;
+      }
 #endif
 
     // no print yet, because threading
