@@ -53,17 +53,29 @@ effect expired.
 
 ## Chapter 2 progress
 
-**39 of 52 candidate quests verified (75%)** across local development
-builds. We built this checklist from quest identifiers in the Polish GOG
-2.0.1 scripts. It includes both faction paths and may change as we test
-more quests. All nine main-story and faction entries have passed on at
-least one route. We check the journal after quitting and loading the save
-in a fresh process. Alternate choices and side quests are still in progress.
+**49 of 52 candidate quests verified (94.2%)** across local development
+builds. We checked each completed journal entry again in a fresh process.
+All nine main-story and faction entries passed on at least one route.
+The checklist comes from quest identifiers in the Polish GOG 2.0.1
+scripts. It spans multiple saves and both factions. It measures journal
+coverage. Other choices, timing, combat balance and visuals need more testing.
 
-- **The arena (SQ230)** is still in progress. The first challenger used
-  to stand idle despite a scripted challenge. He now attacks and returns
-  to neutral after a knockout. We used fist controls with player protection
-  for that fight and simulated melee hits in subsequent bouts.
+Three entries remain open. We found no quest start for SQ205 in these
+scripts. Lutz normally appears in Chapter 3 (SQ213). The SQ220 delivery
+changed gold and reputation but produced no journal entry. We kept all
+three in the total.
+
+- **The arena (SQ230)** — The first challenger now attacks and returns
+  to neutral after a knockout. We verified ten wins over eleven opponents,
+  23 journal entries and the axe reward after restarting. The full run used
+  player protection and simulated fist hits. We also won the first bout
+  using the normal fist controls with protection enabled.
+- **The woodcutters (SQ203)** — After three shifts, Edgar accepted the
+  letter at the city gate. Dack took it and paid 50 gold. The city permit
+  stayed in the inventory. We used protection during the wolf patrol.
+- **Ezekiel (SQ227)** — We used the story helper to start Chapter 2 on
+  a save from SQ118. After delivery and a night of sleep, Ezekiel opened
+  his shop. The ten journal entries and 22 shop listings survived a restart.
 - **Nevil (SQ229)** — We recovered the package from Marco and delivered
   it to Nevil. All five journal entries, the recipe and 60 gold persisted
   after a restart. Combat used player protection and simulated spell hits.
