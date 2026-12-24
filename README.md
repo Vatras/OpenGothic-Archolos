@@ -53,10 +53,24 @@ effect expired.
 
 ## Chapter 2 progress
 
-**27 of 52 candidate quests verified (51.9%)** across local development
+**30 of 52 candidate quests verified (57.7%)** across local development
 builds. We built this checklist from quest identifiers in the Polish GOG
 2.0.1 scripts. It includes both faction paths and may change as we test
-more quests. Eight of the nine main-story and faction entries have passed.
+more quests. All nine main-story and faction entries have passed on at
+least one route. We check the journal after quitting and loading the save
+in a fresh process. Alternate choices and side quests are still in progress.
+
+- **The boat to the Haven (Q208)** — We found Hod, retrieved the package
+  from Roy's chest and followed Yannick to his boat. After landing, we
+  spoke with him and skipped ahead to the cave exit. Thiago's conversation
+  opened Chapter 3. A restart confirmed all 15 entries and the reward.
+  We used player protection and extra gear for a fire spell. One swamp
+  bloodfly triggered a movement warning.
+- **Ramha and Figaro (QA202)** — We survived three waves of enemies with
+  player protection and simulated spell hits. Figaro followed us back to
+  Ramha. All ten entries and the 200-gold payout survived a restart.
+- **A light for Nayla (SQ208)** — We handed over one of our two torches.
+  After a restart the quest was complete and one torch remained.
 
 - **Merchant Guild (Q204)** — We took the oath and verified all ten journal
   entries after a restart. We had to equip the guild armor again after waking.
