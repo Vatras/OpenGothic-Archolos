@@ -53,10 +53,18 @@ effect expired.
 
 ## Chapter 2 progress
 
-**14 of 52 candidate quests verified (26.9%)** across local development
+**26 of 52 candidate quests verified (50.0%)** across local development
 builds. We built this checklist from quest identifiers in the Polish GOG
 2.0.1 scripts. It includes both faction paths and may change as we test
-more quests. Six of the nine main-story and faction entries have passed.
+more quests. Seven of the nine main-story and faction entries have passed.
+
+- **Merchant Guild (Q204)** — We took the oath and verified all ten journal
+  entries after a restart. We had to equip the guild armor again after waking.
+- **Sewers (QM203)** — We crafted poison, treated five rat nests and
+  reported back after losing contact with Baluen. A fresh process confirmed
+  all five flags, six journal entries and four reward potions. We supplied
+  ingredients, used player protection and moved the hero near objectives.
+  The alternate route through the laboratory remains unverified.
 
 - **Street cleaning (SQ226)** — Before citizenship we swept all nine spots.
   The completed journal and the 135-gold reward survived a restart.
