@@ -58,6 +58,24 @@ The focus is Archolos 2.0.x. For the original Gothic II campaign, start with
 [upstream OpenGothic](https://github.com/Try/OpenGothic). Use separate save
 directories. Compatibility with original game saves is unverified.
 
+## Chapter 2 checklist and container recovery
+
+**10 of 52 candidate quests confirmed (19%)** across local development
+builds, including 4 of 9 entries in the Q2xx group. The list uses quest
+identifiers from the Polish 2.0.1 scripts and includes both faction paths.
+It is a working estimate. Q205 remains in progress. In the cave, we
+recovered the missing ingredients, cooked the stew and verified that
+looted supplies stayed out of their containers after restarting.
+
+New worlds read item names with spaces around them correctly. Older
+builds skipped some of those entries. To recover them, back up your saves
+and start the game on a copy with `ARCHOLOS_REPAIR_CONTAINERS=1` in the
+environment. Save to a new slot and restart normally. The recovery applies
+to **all affected containers in each loaded world**, including areas
+outside the current quest. A marker in the new save prevents a second
+recovery in that world. Leave the option off for saves from other forks
+or worlds that have already been repaired by other tools.
+
 ## Build instructions
 
 On an Apple Silicon Mac with Xcode Command Line Tools and Homebrew, open the
