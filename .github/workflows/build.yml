@@ -55,6 +55,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025, macos-15]
+        event: ["${{ github.event_name }}"]
+        # Keep Apple Silicon available through Run workflow without queuing it on every PR.
+        exclude:
+          - os: macos-15
+            event: pull_request
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:

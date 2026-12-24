@@ -23,7 +23,23 @@ cmake -S . -B build/dev -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build/dev --config RelWithDebInfo --target Gothic2Notr Spacer --parallel
 ```
 
-See the [README build instructions](README.md#build-instructions) for platform prerequisites. Pull requests to `archolos` run independent checks for source files, secrets, C++ errors and native builds on Apple Silicon, Linux and Windows. Cppcheck reports inherited findings and fails on new errors relative to upstream commit `baa84ec`. Each build tests LeGo string decoding and compiles both targets. Run `python3 scripts/check-source.py` after staging changes. On macOS you can repeat the build with `bash scripts/ci-build.sh` after preparing ZenKit. Linux and MinGW builds also need Ninja.
+See the [README build instructions](README.md#build-instructions) for platform prerequisites. Pull requests to `archolos` run independent checks for source files, secrets, C++ errors and native builds on Linux and Windows. Cppcheck reports inherited findings and fails on new errors relative to upstream commit `baa84ec`. Each build tests LeGo string decoding and compiles both targets. Run `python3 scripts/check-source.py` after staging changes. Linux and MinGW builds also need Ninja.
+
+### Optional Apple Silicon check
+
+For a hosted macOS build, select **Actions → Engine checks → Run workflow** and choose the branch. This runs the full matrix, including `macos-15`.
+
+To check a reviewed PR locally, use a fresh checkout of its head commit on Apple Silicon with the macOS prerequisites installed. Run these commands from the repository root.
+
+```sh
+git rev-parse HEAD
+git submodule update --init --recursive
+bash scripts/prepare-zenkit.sh
+bash scripts/prepare-zenkit.sh
+bash scripts/ci-build.sh
+```
+
+The second preparation verifies that applying the patch again is safe. In a PR comment, label the result **Local macOS check** and include the commit SHA, macOS and compiler versions, test result, and the two architecture checks and SHA-256 hashes printed by the script. The hashes identify that build and can vary across machines. Repeat the check when the PR head changes. Keep raw logs and binaries local.
 
 CI uses synthetic strings and builds from source without launching the game. Keep all proprietary game data and raw test reports outside the checkout.
 
