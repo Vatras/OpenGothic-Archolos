@@ -15,6 +15,7 @@ def git(*args):
 blocked = set(git("ls-files", "-ci", "--exclude-per-directory=.gitignore", "-z").split(b"\0"))
 blocked.discard(b"")
 paths = git("ls-files", "--stage", "-z").split(b"\0")
+blobs = []
 artwork = []
 dependencies = []
 checked = 0
@@ -44,9 +45,24 @@ for record in paths:
     if path in ('icon.ico', 'icon.xcf', 'scr0.png') or (path.startswith('spacer/assets/') and path.endswith('.png')):
         artwork.append(entry)
         continue
-    body = git('cat-file', 'blob', oid)
-    if b'\x00' in body or re.search(rb'(?i)(?:/(?:Users|home)/|[A-Z]:[\\/]Users[\\/])[^/\\\s]+[/\\]', body):
-        blocked.add(name)
+    blobs.append((name, oid))
+
+# Read one response per request to bound memory and avoid filling either pipe.
+with subprocess.Popen(['git', 'cat-file', '--batch'], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as batch:
+    for name, oid in blobs:
+        batch.stdin.write(oid + b'\n')
+        batch.stdin.flush()
+        header = batch.stdout.readline().split()
+        if len(header) != 3 or header[:2] != [oid, b'blob'] or not header[2].isdigit():
+            raise SystemExit(f'Cannot read indexed blob for {name!r}')
+        size = int(header[2])
+        body = batch.stdout.read(size)
+        if len(body) != size or batch.stdout.read(1) != b'\n':
+            raise SystemExit(f'Incomplete indexed blob for {name!r}')
+        if b'\x00' in body or re.search(rb'(?i)(?:/(?:Users|home)/|[A-Z]:[\\/]Users[\\/])[^/\\\s]+[/\\]', body):
+            blocked.add(name)
+if batch.returncode:
+    raise SystemExit('git cat-file --batch failed')
 
 # Pin the reviewed paths and Git blob/commit IDs from OpenGothic baa84ec.
 # This also works in a shallow CI checkout. Review any change before repinning.
