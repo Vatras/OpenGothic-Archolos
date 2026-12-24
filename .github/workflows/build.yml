@@ -1,23 +1,116 @@
-name: Apple Silicon source build
+name: Engine checks
+
 on:
   workflow_dispatch:
   pull_request:
     branches: [archolos]
+
 permissions:
   contents: read
+
+concurrency:
+  group: engine-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  macos:
-    runs-on: macos-15
+  source:
+    name: Source and secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - run: python3 scripts/check-source.py
-      - run: git submodule update --init --recursive
-      - run: brew install glslang
-      - run: ./scripts/prepare-zenkit.sh
-      - run: >-
-          cmake -S . -B build-mac -DCMAKE_BUILD_TYPE=RelWithDebInfo
-          -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-          -DCMAKE_CXX_FLAGS="-Wno-error=nonnull"
-      - run: cmake --build build-mac --target Gothic2Notr --parallel 4
+      - name: Scan fork commits since the upstream base
+        run: |
+          archive=gitleaks_8.30.1_linux_x64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/$archive" -o "$RUNNER_TEMP/$archive"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/$archive" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --ignore-gitleaks-allow --log-opts="baa84ecf9faa069b89453da383d89997753433c0..HEAD" .
+
+  analysis:
+    name: C++ static analysis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y cppcheck
+      - name: Check out the upstream baseline
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: baa84ecf9faa069b89453da383d89997753433c0
+          path: upstream
+          persist-credentials: false
+      - name: Compare Cppcheck errors against upstream
+        run: python3 scripts/check-cpp.py upstream
+
+  build:
+    name: Build and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+        event: ["${{ github.event_name }}"]
+        # Keep Apple Silicon available through Run workflow without queuing it on every PR.
+        exclude:
+          - os: macos-15
+            event: pull_request
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Prepare dependencies
+        run: |
+          git -c core.autocrlf=false submodule update --init --recursive
+          bash scripts/prepare-zenkit.sh
+          bash scripts/prepare-zenkit.sh
+      - name: Install macOS dependencies
+        if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          brew install glslang
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build glslang-tools libasound2-dev libx11-dev libxcursor-dev libvulkan-dev
+          echo "VULKAN_SDK=$GITHUB_WORKSPACE/vulkan-headers" >> "$GITHUB_ENV"
+      - name: Use Vulkan headers matching upstream on Linux
+        if: runner.os == 'Linux'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: KhronosGroup/Vulkan-Headers
+          ref: e3b1eec08173d6b825cd3ac88c885a63b621504a # v1.4.357
+          path: vulkan-headers
+          persist-credentials: false
+      - name: Install Windows dependencies
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
+        with:
+          msystem: MINGW64
+          update: true
+          cache: false
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-glslang
+            mingw-w64-x86_64-vulkan-headers
+            mingw-w64-x86_64-vulkan-loader
+      - name: Test script strings and build the engine
+        if: runner.os != 'Windows'
+        run: bash scripts/ci-build.sh
+      - name: Test script strings and build the engine on Windows
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: bash scripts/ci-build.sh

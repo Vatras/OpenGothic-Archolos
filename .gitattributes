@@ -2,4 +2,5 @@
 * text=auto
 
 # Unified diffs preserve original whitespace in context lines.
-patches/*.patch -whitespace
+patches/*.patch -whitespace eol=lf
+scripts/*.sh eol=lf
