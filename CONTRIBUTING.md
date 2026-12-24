@@ -27,7 +27,7 @@ See the [README build instructions](README.md#build-instructions) for platform p
 
 ### Standalone regression tests
 
-Run the LeGo string and container parsing tests from the repository root with CMake 3.20 or newer and a C++20 compiler. On macOS, the suite also uses a C compiler to build the bundled miniz library and tests save validation, retries and backup rotation in a temporary directory. All tests use synthetic inputs and need no game files or submodules.
+Run the LeGo string and container parsing tests from the repository root with CMake 3.20 or newer and a C++20 compiler. On macOS, the suite also uses a C compiler to build the bundled miniz library and tests save validation, retries, backup rotation and slot replacement in a temporary directory. All tests use synthetic inputs and need no game files or submodules.
 
 ```sh
 cmake -S tests -B build-tests
