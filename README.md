@@ -42,32 +42,36 @@ on the original list, SQ112 and SQ116, need Chapter 2 to finish. Both
 passed there, bringing the quest row to 33/33 across the two chapters.
 The sharpening wheel is the remaining open check.
 
+**Save before talking to Lokvar.** In a separate test, accepting his offer
+immediately started the quest and gave us the broom. Declining first and
+accepting later left us without either. The checklist counts the working
+route once and does not cover every dialogue branch.
+
 In separate equipment tests, starting a conversation could reduce two
 smithing hammers to one, and a weapon slot could be empty after a timed
 effect expired.
 
 ## Chapter 2 progress
 
-**Guard recruitment passed 4 of 4 selected quests (100% of this route).**
-We tested FMQ001, FMQ002, FMQ003 and Q203, including two patrol routes,
-the oath and the first day on duty. The next investigation (Q205) is in
-progress. After the cave ambush and the conversation with Salvi, a fresh
-process restored the ninth journal entry, the sword and the gold.
+**12 of 52 candidate quests verified (23.1%)** across local development
+builds. We built this checklist from quest identifiers in the Polish GOG
+2.0.1 scripts. It includes both faction paths and may change as we test
+more quests. Six of the nine main-story and faction entries have passed.
 
-These results cover one faction path. We do not yet have a percentage for
-all of Chapter 2. Later chapters and a complete campaign remain unverified.
+- **Guard recruitment** — All four selected quests passed (FMQ001, FMQ002,
+  FMQ003 and Q203). We tested both patrol routes, the oath and the first
+  day on duty.
+- **The cave ambush (Q205)** — We cooked the stew, recovered the confiscated
+  gear and reported back. Two restarts confirmed the journal, the sword
+  and the 250-gold reward. If the recovery bag is missing from an older
+  save, load a save from before the ambush.
+- **The vineyard (Q207)** — We delivered two wine crates and ten grapes,
+  followed Gonzalo and spoke to Thiago. The escort used player protection.
+  After a restart without protection, the save opened in Chapter 3 with
+  Q207 complete and all 12 journal entries intact.
 
-**Chapter 2 progress** — We verified 11 of 52 candidate quests (21.2%)
-across development builds, including 5 of 9 main-story and faction
-entries. The checklist covers both factions and may change as testing
-continues.
-
-In the guard route through Q205, we recovered the confiscated equipment,
-reported back and restarted the game. The sword, the 250-gold reward
-and the next active quest were all present. We used travel shortcuts
-and skipped dialogue audio. This test also used the container fix in
-[#4](https://github.com/Vatras/OpenGothic-Archolos/pull/4). If the bag
-is missing from an older save, load a save from before the ambush.
+Some runs use travel shortcuts and skip dialogue audio. Later chapters
+and a complete playthrough remain unverified.
 
 ## Platforms
 
@@ -81,14 +85,7 @@ The focus is Archolos 2.0.x. For the original Gothic II campaign, start with
 [upstream OpenGothic](https://github.com/Try/OpenGothic). Use separate save
 directories. Compatibility with original game saves is unverified.
 
-## Chapter 2 checklist and container recovery
-
-**10 of 52 candidate quests confirmed (19%)** across local development
-builds, including 4 of 9 entries in the Q2xx group. The list uses quest
-identifiers from the Polish 2.0.1 scripts and includes both faction paths.
-It is a working estimate. Q205 remains in progress. In the cave, we
-recovered the missing ingredients, cooked the stew and verified that
-looted supplies stayed out of their containers after restarting.
+## Recovering missing items in older saves
 
 New worlds read item names with spaces around them correctly. Older
 builds skipped some of those entries. To recover them, back up your saves
