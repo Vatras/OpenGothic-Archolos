@@ -1,26 +1,62 @@
-# OpenGothic-Archolos
+# OpenGothic for Archolos
 
-Experimental compatibility work for **The Chronicles of Myrtana: Archolos** on the
-[OpenGothic](https://github.com/Try/OpenGothic) engine. This independent fork is
-unaffiliated with the developers or publishers of Gothic and Archolos.
+**Play The Chronicles of Myrtana: Archolos 2.0 on Apple Silicon.** This
+experimental fork of [OpenGothic](https://github.com/Try/OpenGothic) runs
+natively on macOS with Metal. The Polish edition has been tested with voice
+acting, fullscreen play, a mouse and keyboard, and saves across restarts.
 
-Bring your own legally obtained Gothic II: Night of the Raven and Archolos files.
-This repository contains engine source and build instructions. It does not
-supply an installer, game scripts, voice recordings, assets or saved games.
+[Chapter 1 progress](#chapter-1-progress) · [Platforms](#platforms) ·
+[Build on macOS](#build-instructions) · [Launch](#command-line-arguments)
 
-## Status
+> **Before you start**
+>
+> Bring your own legally obtained copies of Gothic II: Night of the Raven
+> and Archolos. This repository provides engine source. You supply the game
+> files, including scripts, textures and voice recordings. Keep backups and
+> rotate save slots while testing.
 
-The development setup uses an Apple M1 Pro, macOS, Metal and the Polish GOG
-offline release of Archolos 2.0.1 (96192). Testing has focused on selected
-Chapter 1 scenarios, including dialogue with multiple speakers, crafting,
-combat, timed effects and saving across restarts. Some tests used prepared
-inventory and shortened travel. A complete campaign, later chapters, other
-languages and other operating systems remain unverified.
+## Chapter 1 progress
 
-Keep separate backups. Two equipped-tool scenarios still need investigation.
-A dialogue can reduce a stack of two smithing hammers to one. The weapon slot
-can also become empty after a timed effect expires. Do not rely on a single
-save slot. Compatibility with saves from the original engine is unverified.
+**70 of 73 checks confirmed (96%)** across development builds using the
+Polish GOG offline release **2.0.1 (96192)**. The checklist follows Marvin
+from the opening conversation aboard ship through quests around Silbach.
+It also tests whether a newly forged sword stays in your inventory after a
+restart and whether a temporary strength boost still wears off.
+
+| What we tested | Confirmed |
+| --- | ---: |
+| Main and side quest scenarios | 31 / 33 |
+| Combat and creatures | 8 / 8 |
+| World events outside quests | 8 / 8 |
+| Crafting and gathering | 7 / 8 |
+| Interactions with objects | 8 / 8 |
+| Saves and travel between worlds | 8 / 8 |
+
+Each check counts once, even when we tested several choices. The percentage
+applies only to this checklist. Some quest tests used prepared equipment,
+travel shortcuts or damage protection. Fights with damage protection or
+forced hits earned no combat credit.
+
+**Still open** — Two quest scenarios require Chapter 2. The sharpening wheel
+also needs another test. In separate equipment tests, starting a conversation
+could reduce two smithing hammers to one, and a weapon slot could be empty
+after a timed effect expired.
+
+**Chapter 2 and beyond** — The fixes for multi-speaker dialogue, NPC routines
+and persistent script timers should also help later chapters. Testing is
+ongoing. We have yet to verify the later storylines or a full campaign.
+
+## Platforms
+
+| Platform | Status |
+| --- | --- |
+| macOS · M1 Pro | Tested with a native ARM64 build and Metal |
+| macOS · other Apple Silicon Macs | Expected to work with the same ARM64 build instructions. Testing on other chips is welcome. |
+| Linux | May work with Vulkan, as supported by upstream. Untested with Archolos on this fork. |
+
+The focus is Archolos 2.0.x. For the original Gothic II campaign, start with
+[upstream OpenGothic](https://github.com/Try/OpenGothic). Use separate save
+directories. Compatibility with original game saves is unverified.
 
 ## Build instructions
 
@@ -70,6 +106,9 @@ engine revision, platform, chapter and steps to reproduce in English.
 Remove private paths and credentials from logs. Do not attach game files.
 
 ## Credits and contributions
+
+This is an independent community project, unaffiliated with the developers
+or publishers of Gothic and Archolos.
 
 See [component credits](NOTICE.md), the [MIT license](LICENSE),
 [upstream documentation](README.upstream.md) and
