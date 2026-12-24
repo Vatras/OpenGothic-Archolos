@@ -92,6 +92,27 @@ jobs:
       - name: Compare Cppcheck errors against upstream
         run: python3 scripts/check-cpp.py upstream
 
+  sanitizers:
+    name: Standalone tests (ASan and UBSan)
+    needs: changes
+    if: github.event_name != 'push' && needs.changes.outputs.scope == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Run CTest with Clang sanitizers
+        env:
+          CXX: clang++
+          CXXFLAGS: -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+          ASAN_OPTIONS: halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: |
+          cmake -S tests -B build-sanitizers -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build-sanitizers --parallel 2
+          ctest --test-dir build-sanitizers --output-on-failure --no-tests=error
+
   build:
     needs: changes
     if: needs.changes.outputs.scope == 'full'
@@ -185,7 +206,7 @@ jobs:
   gate:
     name: CI gate
     if: always() && github.event_name == 'pull_request'
-    needs: [changes, source, analysis, build]
+    needs: [changes, source, analysis, sanitizers, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -195,9 +216,10 @@ jobs:
           SCOPE: ${{ needs.changes.outputs.scope }}
           SOURCE: ${{ needs.source.result }}
           ANALYSIS: ${{ needs.analysis.result }}
+          SANITIZERS: ${{ needs.sanitizers.result }}
           BUILD: ${{ needs.build.result }}
         run: |
-          echo "Scope: $SCOPE ($CHANGES), source: $SOURCE, Cppcheck: $ANALYSIS, builds: $BUILD"
+          echo "Scope: $SCOPE ($CHANGES), source: $SOURCE, Cppcheck: $ANALYSIS, sanitizers: $SANITIZERS, builds: $BUILD"
           test "$CHANGES" = success
           test "$SOURCE" = success
           case "$SCOPE" in
@@ -206,4 +228,5 @@ jobs:
             *) exit 1 ;;
           esac
           test "$ANALYSIS" = "$expected"
+          test "$SANITIZERS" = "$expected"
           test "$BUILD" = "$expected"
