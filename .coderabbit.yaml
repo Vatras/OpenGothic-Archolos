@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "^archolos$"
+  auto_approvals:
+    enabled: false
+  review_progress: false
+  commit_status: false
+  path_filters:
+    - "!lib/**"
+    - "!README.upstream.md"
+  path_instructions:
+    - path: "{common,game,spacer}/**/*.{cpp,h,hpp}"
+      instructions: |
+        Focus on regressions introduced by this change. Check ownership and
+        lifetimes across callbacks, world changes and container mutations.
+        For shared code, consider both Gothic2Notr and Spacer. Follow the
+        repository's C++ formatting rules and avoid unrelated style changes.
+    - path: "common/{mainwindow.cpp,utils/savehistory.h,game/savegameheader.*}"
+      instructions: |
+        Check that failed writes and invalid archives preserve the previous
+        save. Verify backup rotation, retries and behavior with save history
+        disabled. Suggest synthetic fixtures and a restart check.
+    - path: "common/{game,world}/**"
+      instructions: |
+        For inventory transfers check quantities, slot zero and missing targets.
+        For container repairs check that loading a save or changing worlds
+        cannot duplicate items. Preserve behavior when repair flags are off.
+    - path: "{patches/zenkit-archolos.patch,scripts/prepare-zenkit.sh,.gitmodules,scripts/check-source.py}"
+      instructions: |
+        Check compatibility with the pinned ZenKit revision and reviewed
+        submodule IDs. Verify the patch applies to a clean checkout and that
+        running preparation twice leaves the same result.
+knowledge_base:
+  automatic_linking_mode: disabled
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - AGENTS.md
+      - CONTRIBUTING.md
