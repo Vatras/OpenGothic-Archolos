@@ -25,6 +25,11 @@ static constexpr uint64_t WAIT_TILL_END_MAX = 30000;
 
 static std::string_view humansTorchOverlay = "_TORCH.MDS";
 
+static bool isFollowState(std::string_view state) {
+  return state=="ZS_FOLLOW_PLAYER" || state=="ZS_FOLLOW_PLAYER_ONLYDIALOGUE" ||
+         state=="ZS_FOLLOW_PLAYER_ONLYFIGHT" || state=="ZS_FOLLOW_PLAYER_DOGGO";
+  }
+
 std::string_view Npc::Routine::wayPointName() const {
   return point!=nullptr ? point->name : fallbackName;
   }
@@ -520,6 +525,16 @@ bool Npc::resetPositionToTA() {
   auto at = currentTaPoint();
   if(at==nullptr)
     return false;
+
+  // A time change resets routines, but TOT is not a follower's destination.
+  if(!isDead && at->name=="TOT" && owner.script().hasDma()) {
+    const auto& r = currentRoutine(true);
+    if(r.point==at && r.callback.isValid() && isFollowState(owner.script().aiState(r.callback).name())) {
+      invent.autoEquipWeapons(*this);
+      owner.script().invokeRefreshAtInsert(*this);
+      return true;
+      }
+    }
 
   if(at->isLocked() && !isDead) {
     auto p = owner.findNextPoint(*at);
@@ -2589,7 +2604,8 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
       if(act.point && aiPolicy == NpcProcessPolicy::AiFar2 && owner.script().hasDma() && !isPlayer() && !isTalk() &&
          !isDown() && !isSwim() && !isDive() && !currentTarget && !interactive() && !go2.npc &&
          aiState.funcIni.isValid() && isInRoutine(aiState.funcIni) &&
-         currentRoutine().point==act.point && (act.point->position()-position()).quadLength()>6000.f*6000.f) {
+         currentRoutine().point==act.point && (act.point->position()-position()).quadLength()>6000.f*6000.f &&
+         !(act.point->name=="TOT" && isFollowState(owner.script().aiState(aiState.funcIni).name()))) {
         clearGoTo();
         wayPath.clear();
         attachToPoint(nullptr);
@@ -3088,14 +3104,18 @@ bool Npc::startState(ScriptFn id, std::string_view wp, gtime endTime, bool noFin
       setPerceptionDisable(PercType(i));
   }
 
+  auto& st = owner.script().aiState(id);
   if(wp=="TOT" && aiPolicy!=NpcProcessPolicy::Player && aiPolicy!=NpcProcessPolicy::AiNormal) {
-    // workaround for Pedro removal script
-    auto& point = owner.deadPoint();
-    attachToPoint(nullptr);
-    setPosition(point.position());
+    // Archolos uses TOT as a placeholder when a follower resumes after combat.
+    // Keep the Pedro removal workaround for actual off-map routines.
+    const bool follows = owner.script().hasDma() && isFollowState(st.name());
+    if(!follows) {
+      auto& point = owner.deadPoint();
+      attachToPoint(nullptr);
+      setPosition(point.position());
+      }
     }
 
-  auto& st = owner.script().aiState(id);
   if(isPlayer() && !isPlayerEnabledState(st)) {
     // disable for now, as it causes infinite lock in freeze state
     // https://github.com/Try/OpenGothic/issues/906
