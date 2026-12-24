@@ -11,9 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          submodules: recursive
           persist-credentials: false
       - run: python3 scripts/check-source.py
+      - run: git submodule update --init --recursive
       - run: brew install glslang
       - run: ./scripts/prepare-zenkit.sh
       - run: >-

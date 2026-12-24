@@ -10,6 +10,9 @@
 - [GothicKit/ZenKit](https://github.com/GothicKit/ZenKit/tree/ddf27decd5eeb48ec715e6e66e5f5072c51d88ee)
   is pinned to its upstream revision. The patch adapts deferred script calls,
   runtime NPC fields and archive reading. See [the ZenKit notice](patches/ZenKit-LICENSE.md).
+- The bundled edd-dbg sources are copyright Edd Dawson, 2012 and 2013.
+  See the [Boost Software License 1.0](lib/edd-dbg/LICENSE_1_0.txt).
+- The bundled miniz sources retain their [copyright and license](lib/miniz/LICENSE).
 - Other dependencies retain their respective licenses. See [.gitmodules](.gitmodules)
   and the component directories. Review all linked dependencies and required
   notices before distributing compiled packages.
