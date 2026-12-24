@@ -46,11 +46,17 @@ after a timed effect expired.
 and persistent script timers should also help later chapters. Testing is
 ongoing. We have yet to verify the later storylines or a full campaign.
 
-**Chapter 2 inventory test** — Across development builds, 10 of 52 selected
-Chapter 2 scenarios have passed (19%). The cave ambush is still in progress.
-We verified that the script takes Marvin's gear and places a recovery bag
-in the chest. To test this change, load a save from before the ambush.
-A save made after a failed transfer may already be missing the bag.
+**Chapter 2 progress** — We verified 11 of 52 candidate quests (21.2%)
+across development builds, including 5 of 9 main-story and faction
+entries. The checklist covers both factions and may change as testing
+continues.
+
+In the guard route through Q205, we recovered the confiscated equipment,
+reported back and restarted the game. The sword, the 250-gold reward
+and the next active quest were all present. We used travel shortcuts
+and skipped dialogue audio. This test also used the container fix in
+[#4](https://github.com/Vatras/OpenGothic-Archolos/pull/4). If the bag
+is missing from an older save, load a save from before the ambush.
 
 ## Platforms
 
