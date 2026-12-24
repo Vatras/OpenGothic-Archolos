@@ -5,6 +5,7 @@
 
 #include "graphics/mesh/skeleton.h"
 #include "graphics/visualfx.h"
+#include "game/compatibility/scriptteleport.h"
 #include "game/damagecalculator.h"
 #include "game/serialize.h"
 #include "game/gamescript.h"
@@ -2847,7 +2848,8 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         }
       break;
     case AI_Teleport: {
-      setPosition (act.point->position() );
+      const bool groundPlayer = isPlayer() && owner.script().hasDma();
+      setPosition(groundPlayer ? Compatibility::playerLanding(*act.point,*owner.physic()) : act.point->position());
       setDirection(act.point->direction());
       if(isPlayer()) {
         updateTransform();
