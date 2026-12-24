@@ -53,11 +53,17 @@ effect expired.
 
 ## Chapter 2 progress
 
-**12 of 52 candidate quests verified (23.1%)** across local development
+**14 of 52 candidate quests verified (26.9%)** across local development
 builds. We built this checklist from quest identifiers in the Polish GOG
 2.0.1 scripts. It includes both faction paths and may change as we test
 more quests. Six of the nine main-story and faction entries have passed.
 
+- **Street cleaning (SQ226)** — Before citizenship we swept all nine spots.
+  The completed journal and the 135-gold reward survived a restart.
+- **Vineyard roof (SQ206)** — We repaired the roof both before and after
+  delivering the Q207 wine crates. The repair used five quest planks and
+  left weapon wood untouched. Combat used extra scrolls and player protection.
+  We verified the repaired roof and 125-gold reward after a restart.
 - **Guard recruitment** — All four selected quests passed (FMQ001, FMQ002,
   FMQ003 and Q203). We tested both patrol routes, the oath and the first
   day on duty.
@@ -69,6 +75,11 @@ more quests. Six of the nine main-story and faction entries have passed.
   followed Gonzalo and spoke to Thiago. The escort used player protection.
   After a restart without protection, the save opened in Chapter 3 with
   Q207 complete and all 12 journal entries intact.
+
+In a separate companion test, Garnek rejoined Marvin after a fight at the
+gate and stayed near the inn through a morning rest. A scripted farewell
+still ends the escort. Companions can die in combat. If a follower has
+already disappeared, try a save from before the fight.
 
 Some runs use travel shortcuts and skip dialogue audio. Later chapters
 and a complete playthrough remain unverified.
