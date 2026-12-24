@@ -53,13 +53,53 @@ effect expired.
 
 ## Chapter 2 progress
 
-**30 of 52 candidate quests verified (57.7%)** across local development
-builds. We built this checklist from quest identifiers in the Polish GOG
-2.0.1 scripts. It includes both faction paths and may change as we test
-more quests. All nine main-story and faction entries have passed on at
-least one route. We check the journal after quitting and loading the save
-in a fresh process. Alternate choices and side quests are still in progress.
+**49 of 52 candidate quests verified (94.2%)** across local development
+builds. We checked each completed journal entry again in a fresh process.
+All nine main-story and faction entries passed on at least one route.
+The checklist comes from quest identifiers in the Polish GOG 2.0.1
+scripts. It spans multiple saves and both factions. It measures journal
+coverage. Other choices, timing, combat balance and visuals need more testing.
 
+Three entries remain open. We found no quest start for SQ205 in these
+scripts. Lutz normally appears in Chapter 3 (SQ213). The SQ220 delivery
+changed gold and reputation but produced no journal entry. We kept all
+three in the total.
+
+- **Guard training (FMQ001)** — Falling behind the instructor could
+  leave the player stuck 1.29 m above the road. On the same save, Marvin
+  now lands on the road and can run again, including after a restart.
+  We used assisted following to reach the next training stage. In a
+  separate physics test, a waypoint above shallow water kept its height
+  and a bridge above the same water still provided a landing surface.
+  These checks count toward the same 49 quests.
+- **The arena (SQ230)** — The first challenger now attacks and returns
+  to neutral after a knockout. We verified ten wins over eleven opponents,
+  23 journal entries and the axe reward after restarting. The full run used
+  player protection and simulated fist hits. We also won the first bout
+  using the normal fist controls with protection enabled. NPCs now check
+  that a remembered enemy is still hostile before targeting them again.
+- **The woodcutters (SQ203)** — After three shifts, Edgar accepted the
+  letter at the city gate. Dack took it and paid 50 gold. The city permit
+  stayed in the inventory. We used protection during the wolf patrol.
+- **Ezekiel (SQ227)** — We used the story helper to start Chapter 2 on
+  a save from SQ118. After delivery and a night of sleep, Ezekiel opened
+  his shop. The ten journal entries and 22 shop listings survived a restart.
+- **Nevil (SQ229)** — We recovered the package from Marco and delivered
+  it to Nevil. All five journal entries, the recipe and 60 gold persisted
+  after a restart. Combat used player protection and simulated spell hits.
+- **Luna (SQ207)** — All three errands, nine journal entries and the
+  200-gold reward survived a restart. An older save needed a one-time
+  recovery of missing chest contents in the local test build.
+- **Arwid and Tespi (QM202)** — Arwid walked out of the tavern twice from
+  the same blocked save, once with all combat assists off. We then helped
+  Tespi using player protection and simulated spell hits. All 11 journal
+  entries and the 195-gold reward survived a restart. In a separate replay
+  we loaded a save with Arwid unconscious. He got up at 1 HP and resumed
+  the escort after another restart. Ambient conversations still played.
+- **Weigar (QM201)** — Both outcomes survived separate restarts with seven
+  entries each and payouts of 200 or 250 gold. We count the quest once.
+- **Runar (CQ005)** — With protection and simulated spell hits, we kept
+  Runar alive. The reward of 140 gold and ten scrolls persisted after loading.
 - **The boat to the Haven (Q208)** — We found Hod, retrieved the package
   from Roy's chest and followed Yannick to his boat. After landing, we
   spoke with him and skipped ahead to the cave exit. Thiago's conversation

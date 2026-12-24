@@ -931,6 +931,48 @@ bool MoveAlgo::isBackward(const Tempest::Vec3& dp) const {
   return testMoveDirection(dp,{0,0,-1});
   }
 
+bool MoveAlgo::steerAroundCorner(const Tempest::Vec3& dp, uint64_t dt) {
+  // Only a stalled, nearby scripted walk on an intermediate leg is eligible.
+  auto* wp = npc.go2.wp;
+  if(flags != Run || npc.moveHint() != Npc::GT_Way || wp == nullptr || npc.go2.npc || npc.watchedPoint != wp ||
+     npc.stationaryMs < 2500 || npc.isPlayer() || npc.isAttackAnim() || npc.isCutsceneJump() || !npc.wayPath.first() ||
+     wp->hasLadderConn(npc.wayPath.first())) {
+    return false;
+    }
+
+  const auto pos = npc.position();
+  auto       dir = wp->groundPos - pos;
+  if(std::abs(dir.y) > stepHeight())
+    return false;
+  dir.y = 0.f;
+  if(dir.quadLength() < 80.f * 80.f || dir.quadLength() > 350.f * 350.f)
+    return false;
+
+  // A corner can alternate two collision normals and keep the usual bounce
+  // turning in place. Check both legs before steering for a short stride.
+  const float stride = closeToPointThreshold;
+  dir                = Tempest::Vec3::normalize(dir) * stride;
+  for(int angle:{45,-45,60,-60,75,-75}) {
+    Tempest::Vec3 side = {};
+    applyRotation(side, dir, float(angle * M_PI) / 180.f);
+    const auto to = pos + side;
+    if(!npc.testMove(to))
+      continue;
+    const float h      = stepHeight();
+    const auto  ground = npc.world().physic()->landRay(to + Tempest::Vec3(0, h, 0), 2.f * h);
+    if(!ground.hasCol || ground.movable)
+      continue;
+    DynamicWorld::CollisionTest probe;
+    if(!npc.physic.testMove(wp->groundPos, to, probe))
+      continue;
+    npc.setDirection(side);
+    const auto duration = float(dt) * stride / std::max(dp.length(), 1.f);
+    lastBounce          = npc.world().tickCount() + uint64_t(std::min(duration, 300.f));
+    return true;
+    }
+  return false;
+  }
+
 void MoveAlgo::onMoveFailed(const Tempest::Vec3& dp, const DynamicWorld::CollisionTest& info, uint64_t dt) {
   static float threshold = 0.4f;
   static float speed     = 360.f;
@@ -962,6 +1004,8 @@ void MoveAlgo::onMoveFailed(const Tempest::Vec3& dp, const DynamicWorld::Collisi
     }
 
   if(npc.processPolicy()!=NpcProcessPolicy::Player && bump) {
+    if(forward && info.landCol && !info.preFall && !info.npc && !info.vob && steerAroundCorner(dp, dt))
+      return;
     lastBounce = npc.world().tickCount();
     if(info.npc!=nullptr)
       lastBounce += 800; else
