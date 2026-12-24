@@ -244,3 +244,5 @@ gitleaks git --redact --log-opts='baa84ecf9faa069b89453da383d89997753433c0..HEAD
 A full directory scan with Gitleaks 8.30.1 reported one match in the pixel
 data of the upstream GIMP file `icon.xcf` (Git blob
 `fd02ceee2a3b7e7617b4360318108c86e83fd291`). Recheck any changes to that file.
+
+<!-- Temporary README-only check for the Ubuntu cache measurement in #28. -->
