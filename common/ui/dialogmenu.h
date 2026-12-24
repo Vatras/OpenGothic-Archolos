@@ -8,6 +8,7 @@
 #include <Tempest/SoundDevice>
 
 #include "game/gamescript.h"
+#include "game/progresswatch.h"
 #include "camera.h"
 
 class Npc;
@@ -29,6 +30,7 @@ class DialogMenu : public Tempest::Widget {
     void dialogCamera(Camera& camera);
 
     void openPipe(Npc &player, Npc& npc, AiOuputPipe*& out);
+    void addGuest(Npc& guest);
     bool isNpcInDialog(const Npc* npc) const;
 
     bool isActive() const;
@@ -78,7 +80,8 @@ class DialogMenu : public Tempest::Widget {
     enum class State : uint8_t {
       Idle    =0,
       PreStart=1,
-      Active  =2
+      Active  =2,
+      AwaitScriptCalls=3
       };
 
     struct Entry {
@@ -103,6 +106,8 @@ class DialogMenu : public Tempest::Widget {
     bool onStart(Npc& pl,Npc& other);
     void onEntry(const GameScript::DlgChoice& e);
     void onDoneText();
+    void stopGestures(Npc* except);
+    bool haveToWaitQueues() const;
     void close();
     bool aiOutput  (Npc& npc, std::string_view msg);
     bool aiPrintScr(Npc& npc, int time, std::string_view msg, int x, int y, std::string_view font);
@@ -127,6 +132,11 @@ class DialogMenu : public Tempest::Widget {
     GameScript::DlgChoice               selected;
     Npc*                                pl   =nullptr;
     Npc*                                other=nullptr;
+    Npc*                                speaker=nullptr;
+    std::vector<Npc*>                   guests;
+    ProgressWatch                       dialogWatch;
+    uint64_t                            queueWaitTime=0;
+    static constexpr uint64_t           QUEUE_WAIT_MAX=10000;
     size_t                              dlgSel=0;
     uint32_t                            depth=0;
     std::vector<uint32_t>               except;

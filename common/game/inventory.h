@@ -22,6 +22,7 @@ class Inventory final {
     ~Inventory();
 
     bool         isEmpty() const;
+    void         normalizeArmorFlags(int32_t mask);
 
     void         load(Serialize& s, Npc& owner);
     void         load(Serialize& s, Interactive& owner, World &w);

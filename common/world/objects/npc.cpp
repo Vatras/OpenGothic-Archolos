@@ -21,6 +21,8 @@
 
 using namespace Tempest;
 
+static constexpr uint64_t WAIT_TILL_END_MAX = 30000;
+
 static std::string_view humansTorchOverlay = "_TORCH.MDS";
 
 std::string_view Npc::Routine::wayPointName() const {
@@ -203,6 +205,10 @@ Npc::Npc(World &owner, size_t instance, std::string_view waypoint, NpcProcessPol
   }
 
 Npc::~Npc(){
+  if(hnpc && hnpc->user_ptr==this) {
+    hnpc->compat_home_world=0;
+    hnpc->user_ptr=nullptr;
+    }
   if(currentInteract)
     currentInteract->detach(*this,true);
   }
@@ -426,6 +432,8 @@ bool Npc::performOutput(const AiQueue::AiAction &act) {
     return false;
   if(aiOutputBarrier>owner.tickCount() && act.target==this && !isPlayer())
     return false;
+  if(act.act==AI_Output && act.s0.empty())
+    return true; // TRIA_Start uses a silent marker to order the lines.
   if(act.act==AI_Output           && outputPipe->output   (*this,act.s0))
     return true;
   auto svm = owner.script().messageFromSvm(act.s0,hnpc->voice);
@@ -894,6 +902,16 @@ void Npc::setVisualBody(int32_t headTexNr, int32_t teethTexNr, int32_t bodyTexNr
   vColor  = bodyTexNr;
   bdColor = bodyTexColor;
 
+  // Mirror the same slots when creating a body, changing faces and loading a save.
+  hnpc->compat_body_visual=body;
+  hnpc->compat_head_visual=head;
+  auto pack=[](int32_t& bits, int32_t value, uint32_t mask, unsigned shift) {
+    bits=int32_t((uint32_t(bits)&~mask) | ((uint32_t(value)<<shift)&mask));
+    };
+  pack(hnpc->compat_bitfield[0],vColor,0x3fffc000u,14);
+  pack(hnpc->compat_bitfield[1],vHead, 0xffff0000u,16);
+  pack(hnpc->compat_bitfield[2],vTeeth,0x0000ffffu, 0);
+
   auto  vhead = head.empty() ? MeshObjects::Mesh() : owner.addView(FileExt::addExt(head,".MMB"),vHead,vTeeth,bdColor);
   auto  vbody = body.empty() ? MeshObjects::Mesh() : owner.addView(FileExt::addExt(body,".ASC"),vColor,0,bdColor);
   visual.setVisualBody(*this,std::move(vhead),std::move(vbody),bdColor);
@@ -906,18 +924,19 @@ void Npc::updateArmor() {
   auto  ar = invent.currentArmor();
   auto& w  = owner;
 
-  if(ar==nullptr) {
-    auto  vbody = body.empty() ? MeshObjects::Mesh() : w.addView(FileExt::addExt(body,".ASC"),vColor,0,bdColor);
-    visual.setBody(*this,std::move(vbody),bdColor);
-    } else {
-    auto& itData = ar->handle();
-    auto  flag   = ItmFlags(itData.main_flag);
-    if(flag & ITM_CAT_ARMOR){
-      auto& asc   = itData.visual_change;
-      auto  vbody = asc.empty() ? MeshObjects::Mesh() : w.addView(asc,vColor,0,bdColor);
-      visual.setArmor(*this,std::move(vbody));
+  // Older saves can have a temporary prop in the armor slot.
+  if(ar && (ItmFlags(ar->handle().main_flag) & ITM_CAT_ARMOR)) {
+    const auto& asc = ar->handle().visual_change;
+    if(!asc.empty() && !FileExt::hasExt(asc,"3DS")) {
+      auto mesh = w.addView(asc, vColor, 0, bdColor);
+      if(!mesh.isEmpty()) {
+        visual.setArmor(*this, std::move(mesh));
+        return;
+        }
       }
     }
+  auto base = body.empty() ? MeshObjects::Mesh() : w.addView(FileExt::addExt(body, ".ASC"), vColor, 0, bdColor);
+  visual.setBody(*this, std::move(base), bdColor);
   }
 
 void Npc::setSword(MeshObjects::Mesh&& s) {
@@ -1029,6 +1048,10 @@ bool Npc::stopItemStateAnim() {
   return visual.stopItemStateAnim(*this);
   }
 
+bool Npc::isPlayingAnimation(std::string_view name) const {
+  return !name.empty() && visual.pose().isInAnim(name);
+  }
+
 bool Npc::hasAnim(std::string_view scheme) const {
   return visual.hasAnim(scheme);
   }
@@ -1067,6 +1090,10 @@ bool Npc::isDive() const {
 
 bool Npc::isCasting() const {
   return castLevel!=CS_NoCast;
+  }
+
+bool Npc::isCutsceneJump() const {
+  return jumpUntil>owner.tickCount();
   }
 
 bool Npc::isJumpAnim() const {
@@ -1500,6 +1527,29 @@ bool Npc::implGoTo(uint64_t dt, float destDist) {
   if(isInAir() || interactive()!=nullptr) {
     mvAlgo.tick(dt);
     return true;
+    }
+
+  // As in touch-ui, finish item use before starting a scripted walk.
+  // An active item animation can otherwise suppress all root motion.
+  if((bodyState() & BS_MAX) == (BS_ITEMINTERACT & BS_MAX) && owner.script().hasDma() &&
+     !invent.putState(*this,0,0)) {
+    mvAlgo.tick(dt);
+    return true;
+    }
+
+  // An old save can still contain the walk to the displaced routine, ahead of
+  // B_StartOtherRoutine's StandUp and ContinueRoutine. Let both actions run.
+  if(go2.flag == GT_Way && go2.wp && !go2.npc && aiQueue.size() == 2 && aiQueue.hasAction(AI_StandUp) &&
+     aiQueue.hasAction(AI_ContinueRoutine) && owner.script().hasDma() && !isPlayer() && !isDown() &&
+     !isTalk() && !currentTarget && !isSwim() && !isDive() && aiState.funcIni.isValid()) {
+    const auto* destination = wayPath.last() ? wayPath.last() : go2.wp;
+    const auto& scheduled   = currentRoutine();
+    if(scheduled.point && scheduled.callback.isValid() && scheduled.callback != aiState.funcIni &&
+       scheduled.point!=destination && destination->name==hnpc->wp) {
+      wayPath.clear();
+      clearGoTo();
+      return false;
+      }
     }
 
   auto target = go2.target();
@@ -2052,8 +2102,8 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
   DamageCalculator::Damage dmg={};
   DamageCalculator::Val    hitResult;
   SpellCategory            splCat     = SpellCategory::SPELL_BAD;
-  const bool               dontKill   = ((b==nullptr && splId==0) || (bMask & COLL_DONTKILL)) && !isSwim() &&
-                                         owner.script().canNpcDropUnconscious(*this,other);
+  bool                     dontKill   = ((b == nullptr && splId == 0) || (bMask & COLL_DONTKILL)) && !isSwim() &&
+                                        owner.script().canNpcDropUnconscious(*this, other);
   int32_t                  damageType = DamageCalculator::damageTypeMask(other);
 
   if(isSpell) {
@@ -2065,8 +2115,10 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
         dmg[i] = spl.damage_per_level;
     }
 
-  hitResult = DamageCalculator::damageValue(other,*this,b,isSpell,dmg,bMask);
-  if(!isSpell && !isDown() && hitResult.hasHit)
+  hitResult = owner.script().damageValue(other, *this, b, isSpell, splId, dmg, bMask, dontKill);
+  if(isDown())
+    return;
+  if(!isSpell && hitResult.hasHit)
     owner.addWeaponHitEffect(other,b,*this);
 
   if(hitResult.hasHit) {
@@ -2321,6 +2373,25 @@ void Npc::tick(uint64_t dt) {
 
   assert(go2.flag!=GoToHint::GT_Enemy && go2.flag!=GoToHint::GT_EnemyG);
 
+  // Observe nearby blocked walks. Never teleport a character through a quest gate.
+  if(go2.wp && !go2.npc && !isPlayer() && !isTalk() && owner.script().hasDma() &&
+     (go2.flag==GT_Way || go2.flag==GT_NextFp || go2.flag==GT_Point) &&
+     !isInAir() && !isSwim() && !isDive() && !isDown() && !interactive() && !currentTarget &&
+     waitTime<owner.tickCount() && aniWaitTime<owner.tickCount() && outWaitTime<=owner.tickCount() &&
+     owner.player() && (owner.player()->position()-position()).length()<4000.f) {
+    if(watchedPoint!=go2.wp || (position()-watchedPos).length()>60.f) {
+      watchedPoint=go2.wp;
+      watchedPos=position();
+      stationaryMs=0;
+      } else if(stationaryMs<12000) {
+      stationaryMs+=dt;
+      if(stationaryMs>=12000)
+        Log::i("ARCHWATCH walk actor=",displayName()," wp=",go2.wp->name," queue=",aiQueue.size()," tick=",owner.tickCount());
+      }
+    } else {
+    watchedPoint=nullptr;
+    }
+
   if(!isDead()) {
     tickRegen(hnpc->attribute[ATR_HITPOINTS],hnpc->attribute[ATR_HITPOINTSMAX],
               hnpc->attribute[ATR_REGENERATEHP],dt);
@@ -2405,6 +2476,29 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
   auto act = queue.pop();
   switch(act.act) {
     case AI_None: break;
+    case AI_Synchronize:
+      break; // AiQueue::pop completes the ticket after all preceding commands.
+    case AI_WaitTillEnd:
+      if(act.target!=nullptr && act.target!=this && !act.target->isDown() &&
+         !act.target->aiQueue.isSynchronized(uint32_t(act.i0))) {
+        // a scene must not wait for ever for a character that is stuck (a blocked path, a missing animation): his queue does not
+        // move for a long time. A long talk is not that, the queue goes on with every line.
+        const uint64_t now = owner.tickCount();
+        auto& tg = *act.target;
+        if(tg.aiWatchSize!=tg.aiQueue.size() || tg.aiWatchSync!=tg.aiQueue.syncDone() || tg.aiWatchTime==0) {
+          tg.aiWatchSize = tg.aiQueue.size();
+          tg.aiWatchSync = tg.aiQueue.syncDone();
+          tg.aiWatchTime = now;
+          }
+        if(now-tg.aiWatchTime>WAIT_TILL_END_MAX) {
+          tg.aiWatchTime = now;
+          Log::e("[",displayName().data(),"] AI_WaitTillEnd: [",act.target->displayName().data(),
+                 "] has not finished for ",WAIT_TILL_END_MAX/1000," seconds: ",tg.aiQueue.size()," pending");
+          break;
+          }
+        queue.pushFront(std::move(act));
+        }
+      break;
     case AI_LookAtNpc:{
       currentLookAt=nullptr;
       currentLookAtNpc=act.target;
@@ -2479,6 +2573,21 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         queue.pushFront(std::move(act));
         break;
         }
+      // Off-screen actors can be assigned a routine on another, disconnected
+      // part of the waynet. Only complete a walk to their own scheduled point.
+      if(act.point && aiPolicy == NpcProcessPolicy::AiFar2 && owner.script().hasDma() && !isPlayer() && !isTalk() &&
+         !isDown() && !isSwim() && !isDive() && !currentTarget && !interactive() && !go2.npc &&
+         aiState.funcIni.isValid() && isInRoutine(aiState.funcIni) &&
+         currentRoutine().point==act.point && (act.point->position()-position()).quadLength()>6000.f*6000.f) {
+        clearGoTo();
+        wayPath.clear();
+        attachToPoint(nullptr);
+        setPosition(act.point->groundPos);
+        setDirection(act.point->direction());
+        attachToPoint(act.point);
+        updateTransform();
+        break;
+        }
       if(wayPath.last()!=act.point) {
         wayPath     = owner.wayTo(*this,*act.point);
         auto wpoint = wayPath.pop();
@@ -2486,6 +2595,11 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         if(wpoint!=nullptr) {
           go2.set(wpoint);
           attachToPoint(wpoint);
+          } else if(owner.script().hasDma() && !MoveAlgo::isClose(*this,*act.point) &&
+                    (act.point->position()-position()).length()<4000.f) {
+          // Local scene points can lack a waynet link. Keep collision and movement active.
+          go2.set(act.point);
+          attachToPoint(act.point);
           } else {
           attachToPoint(act.point);
           clearGoTo();
@@ -2509,19 +2623,49 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
           }
         }
       break;
-    case AI_StartState:
+    case AI_StartState: {
       // NOTE: a new state can be stater within a daly routiine, such as TA_Sleep, with: ZS_GotoBed -> ZS_Sleep.
       // In such cases it's important to preserve aiState.eTime.
+      const bool keep = &queue==&aiQueue && queue.size()>0 && owner.script().hasDma();
+      AiQueue::Saved saved;
+      if(keep)
+        saved = queue.take();
       if(startState(act.func,act.s0,aiState.eTime,act.i0==0)) {
         setOther(act.target);
         setVictim(act.victim);
         }
+      if(keep)
+        queue.restore(std::move(saved));
       break;
+      }
+    case AI_ForceFall: {
+      // touch-ui 8eb9b4a: the plank can block the root motion of the jump.
+      // Ignore stale actions after a reload and actors already in the water.
+      if(isCutsceneJump() && !isDown() && !isSwim() && !isDive() && (position()-jumpFrom).length()<150.f) {
+        const float r = rotationRad();
+        const Vec3 fwd(std::cos(r),0.f,std::sin(r));
+        Log::i("Cutscene jump blocked at edge: ",displayName());
+        setPosition(position()+fwd*400.f);
+        }
+      break;
+      }
     case AI_PlayAnim:{
       owner.script().eventPlayAni(*this, act.s0);
+      const bool sceneJump = act.s0.compare(0,14,"T_CUTSCENEJUMP")==0 && owner.script().hasDma();
+      if(sceneJump && currentInteract && !setInteraction(nullptr,true)) {
+        queue.pushFront(std::move(act));
+        break;
+        }
       if(auto sq = playAnimByName(act.s0,BS_NONE)) {
         implAniWait(uint64_t(sq->totalTime()));
         implFaiWait(uint64_t(sq->totalTime()));
+        if(sceneJump) {
+          jumpFrom  = position();
+          jumpUntil = owner.tickCount()+uint64_t(sq->totalTime())+2000;
+          AiQueue::AiAction fall;
+          fall.act = AI_ForceFall;
+          queue.pushFront(std::move(fall));
+          }
         } else {
         if(visual.hasAnim(act.s0))
           queue.pushFront(std::move(act));
@@ -2766,6 +2910,11 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
       }
       break;
     case AI_StopProcessInfo:
+      if(currentOther && currentOther!=this && currentOther->outputPipe==outputPipe &&
+         outputPipe!=owner.script().openAiOuput() && currentOther->aiOutputOrderId()<act.i0) {
+        queue.pushFront(std::move(act));
+        break;
+        }
       if(outputPipe->close()) {
         outputPipe = owner.script().openAiOuput();
         if(currentOther!=nullptr)
@@ -2829,9 +2978,31 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
       break;
       }
     case AI_TakeItem:{
+      if(act.item==nullptr && act.i0>0) {
+        float nearest = 200.f;
+        for(uint32_t i=0;;++i) {
+          auto* candidate = owner.itmById(i);
+          if(!candidate)
+            break;
+          if(candidate->handle().symbol_index() != uint32_t(act.i0))
+            continue;
+          const float d = (candidate->position() - position()).length();
+          if(d<nearest) {
+            nearest  = d;
+            act.item = candidate;
+            }
+          }
+        if(std::getenv("ARCHOLOS_TEST"))
+          Log::i("PICKUP actor=", displayName(), " symbol=", act.i0, " found=", int(act.item != nullptr),
+                 " distance=", nearest);
+        act.i0 = 0;
+        }
       if(act.item==nullptr)
         break;
-      if(takeItem(*act.item)==nullptr)
+      // A completed transfer can merge into another stack or consume the
+      // item. Never retry a pointer that is no longer owned by the world.
+      const auto item = act.item->handlePtr();
+      if(!takeItem(*act.item) && owner.itmId(item.get()) != uint32_t(-1))
         queue.pushFront(std::move(act));
       break;
       }
@@ -2935,8 +3106,14 @@ bool Npc::startState(ScriptFn id, std::string_view wp, gtime endTime, bool noFin
 
 void Npc::clearState(bool noFinalize) {
   if(aiState.funcIni.isValid() && aiState.started) {
-    if(!noFinalize)
-      owner.script().invokeState(this,currentOther,currentVictim,aiState.funcEnd);  // cleanup
+    if(!noFinalize && !stateEnding) {
+      struct EndGuard {
+        bool& ending;
+        ~EndGuard() { ending=false; }
+        } guard{stateEnding};
+      stateEnding=true;
+      owner.script().invokeState(this,currentOther,currentVictim,aiState.funcEnd);
+      }
     aiPrevState = aiState.funcIni;
     invent.putState(*this,0,0);
     visual.stopItemStateAnim(*this);
@@ -3343,6 +3520,13 @@ void Npc::setToFistMode() {
   hnpc->weapon  = 1;
   }
 
+void Npc::aiWaitTillEnd(Npc& other) {
+  if(&other==this)
+    return;
+  const uint32_t ticket = other.aiQueue.synchronize();
+  aiPush(AiQueue::aiWaitTillEnd(other,ticket));
+  }
+
 void Npc::aiPush(AiQueue::AiAction&& a) {
   if(a.act==AI_OutputSvmOverlay)
     aiQueueOverlay.pushBack(std::move(a)); else
@@ -3358,50 +3542,57 @@ void Npc::resumeAiRoutine() {
     }
   }
 
+Item* Npc::notifyItemTaken(Item* item) {
+  if(!item || !isPlayer() || !owner.script().hasDma())
+    return item;
+  const auto cls = item->clsId();
+  owner.script().dmaItemTaken(*item);
+  // A script may consume the item during insertion.
+  return invent.getItem(cls);
+  }
+
 Item* Npc::addItem(const size_t item, size_t count) {
-  return invent.addItem(item,count,owner);
+  return notifyItemTaken(invent.addItem(item, count, owner));
   }
 
 Item* Npc::addItem(std::unique_ptr<Item>&& i) {
-  return invent.addItem(std::move(i));
+  return notifyItemTaken(invent.addItem(std::move(i)));
   }
 
-Item* Npc::takeItem(Item& item) {
+bool Npc::takeItem(Item& item) {
   if(interactive()!=nullptr)
-    return nullptr;
+    return false;
   if(item.isTorchBurn() && (isUsingTorch() || weaponState()!=WeaponState::NoWeapon))
-    return nullptr;
+    return false;
 
   auto state = bodyStateMasked();
   if(state!=BS_STAND && state!=BS_SNEAK && state!=BS_SWIM && state!=BS_DIVE) {
-    return nullptr;
+    return false;
     }
 
   const auto  dpos = item.midPosition()-centerPosition();
   const auto* sq   = setAnimAngGet(Npc::Anim::ItmGet, Pose::calcAniCombVert(dpos));
   if(sq==nullptr)
-    return nullptr;
+    return false;
 
   std::unique_ptr<Item> ptr = owner.takeItem(item);
-  if(ptr!=nullptr && ptr->isTorchBurn()) {
-   if(!toggleTorch())
-     return nullptr;
-    size_t torchId = owner.script().findSymbolIndex("ItLsTorch");
+  if(!ptr)
+    return false;
+  if(ptr->isTorchBurn()) {
+    if(!toggleTorch())
+      return false;
+    const size_t torchId = owner.script().findSymbolIndex("ItLsTorch");
     if(torchId!=size_t(-1))
-      return nullptr;
+      return true;
     ptr.reset(new Item(owner,torchId,Item::T_Inventory));
     }
 
-  auto it = ptr.get();
-  if(it==nullptr)
-    return nullptr;
-
-  it = addItem(std::move(ptr));
+  auto* it = addItem(std::move(ptr));
   if(isPlayer() && it!=nullptr)
     owner.sendPassivePerc(*this,*this,*it,PERC_ASSESSTHEFT);
 
   implAniWait(uint64_t(sq->totalTime()));
-  return it;
+  return true;
   }
 
 void Npc::onWldItemRemoved(const Item& itm) {
@@ -3410,11 +3601,17 @@ void Npc::onWldItemRemoved(const Item& itm) {
   }
 
 void Npc::addItem(size_t id, Interactive &chest, size_t count) {
+  const auto before = invent.itemCount(id);
   Inventory::transfer(invent,chest.inventory(),nullptr,id,count,owner);
+  if(invent.itemCount(id) > before)
+    notifyItemTaken(invent.getItem(id));
   }
 
 void Npc::addItem(size_t id, Npc &from, size_t count) {
+  const auto before = invent.itemCount(id);
   Inventory::transfer(invent,from.invent,&from,id,count,owner);
+  if(invent.itemCount(id) > before)
+    notifyItemTaken(invent.getItem(id));
   }
 
 void Npc::moveItem(size_t id, Interactive &to, size_t count) {
@@ -3442,7 +3639,10 @@ void Npc::buyItem(size_t id, Npc &from, size_t count) {
     return;
     }
 
+  const auto before = invent.itemCount(id);
   Inventory::transfer(invent,from.invent,nullptr,id,count,owner);
+  if(invent.itemCount(id) > before)
+    notifyItemTaken(invent.getItem(id));
   if(price>=0)
     invent.delItem(owner.script().goldId()->index(),size_t( price)*count,*this); else
     invent.addItem(owner.script().goldId()->index(),size_t(-price)*count,owner);
@@ -4326,9 +4526,21 @@ void Npc::addRoutine(gtime s, gtime e, uint32_t callback, std::string_view point
   }
 
 void Npc::excRoutine(size_t callback) {
+  // Adapted from touch-ui 8eb9b4a. End only the displaced scheduled state.
+  const bool scheduled = aiState.funcIni.isValid() && isInRoutine(aiState.funcIni);
+  const auto oldState = aiState.funcIni;
   routines.clear();
   owner.script().invokeState(this,currentOther,currentVictim,callback);
-  // aiState.eTime = gtime();
+  if(isPlayer() || !owner.script().hasDma())
+    return;
+  if(scheduled && aiState.funcIni==oldState && !stateEnding && !isTalk() && !isDown() && !currentTarget) {
+    clearGoTo();
+    wayPath.clear();
+    clearState(false); // Preserve scripted actions queued after the routine change.
+    }
+  const auto wp=currentRoutine().wayPointName();
+  if(!wp.empty())
+    hnpc->wp=wp;
   }
 
 void Npc::multSpeed(float s) {
@@ -4487,6 +4699,16 @@ std::vector<GameScript::DlgChoice> Npc::dialogChoices(Npc& player,const std::vec
   return owner.script().dialogChoices(player.hnpc,this->hnpc,except,includeImp);
   }
 
+bool Npc::scheduledWait() const {
+  auto now=owner.tickCount();
+  if(waitTime > now || aniWaitTime > now || outWaitTime > now || !go2.empty())
+    return true;
+  // A cutscene speaker can use global output outside the dialogue menu.
+  // Only observe the current ticket, never recurse through circular waits.
+  auto* speaker = aiQueue.waitingFor();
+  return speaker != nullptr && speaker->outWaitTime > now;
+  }
+
 bool Npc::isAiQueueEmpty() const {
   return aiQueue.size()==0 &&
          go2.empty() &&
@@ -4517,6 +4739,30 @@ void Npc::clearAiQueue() {
 void Npc::attachToPoint(const WayPoint *p) {
   currentFp     = p;
   currentFpLock = FpLock(currentFp);
+  }
+
+void Npc::interruptRoutineWalk() {
+  if(!aiState.funcIni.isValid() || !isInRoutine(aiState.funcIni) || isDown())
+    return;
+  // A perception can leave a neutral target selected during an ordinary
+  // return walk. Preserve combat and any path unrelated to the routine.
+  if(currentTarget) {
+    const auto* destination = wayPath.last() ? wayPath.last() : go2.wp;
+    if(go2.flag != GT_Way || !destination || destination != currentRoutine().point || go2.npc ||
+       weaponState() != WeaponState::NoWeapon || isAttack() || isAttackAnim() || isEnemy(*currentTarget))
+      return;
+    }
+  // The return walk may still be queued on the very frame ZS_TALK arrives.
+  // Only discard the command to the active routine's own waypoint.
+  if(aiQueue.size()==1) {
+    auto action = aiQueue.pop();
+    if(action.act!=AI_GoToPoint || !action.point || action.point!=currentRoutine().point)
+      aiQueue.pushFront(std::move(action));
+    }
+  if(go2.flag==GT_Way && go2.wp && aiQueue.size()==0) {
+    wayPath.clear();
+    clearGoTo();
+    }
   }
 
 void Npc::clearGoTo() {

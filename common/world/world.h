@@ -5,6 +5,8 @@
 #include <Tempest/Matrix4x4>
 #include <string>
 #include <functional>
+#include <map>
+#include <unordered_map>
 
 #include <zenkit/World.hh>
 
@@ -43,6 +45,8 @@ class World final {
 
     void                 load(Serialize& fin );
     void                 save(Serialize& fout);
+    size_t               setMobFocusName(std::string_view name, std::string_view symbol);
+    size_t               setVobVisual(std::string_view name, bool show, bool collide);
 
     uint32_t             npcId(const Npc* ptr) const;
     Npc*                 npcById(uint32_t id);
@@ -158,6 +162,7 @@ class World final {
     Npc*                 addNpc     (size_t npcInstance,    const Tempest::Vec3& at);
     void                 removeNpc  (Npc& npc);
 
+    Vob*                 addObject(std::string_view visual, std::string_view at);
     Item*                addItem    (size_t itemInstance,   std::string_view     at);
     Item*                addItem    (const zenkit::VItem& vob);
     Item*                addItem    (size_t itemInstance, const Tempest::Vec3&      pos);
@@ -226,6 +231,12 @@ class World final {
     std::unique_ptr<WorldView>            wview;
     std::unique_ptr<GlobalEffects>        globFx;
     WorldSound                            wsound;
+    friend class Vob;
+    void                                       indexVob(std::string_view name, Vob* vob);
+    bool                                       collectingVobs = false;
+    std::unordered_multimap<std::string, Vob*> namedVobs;
+    std::map<std::string, uint8_t>             vobStates;
+
     WorldObjects                          wobj;
     std::unique_ptr<Npc>                  lvlInspector;
 

@@ -44,6 +44,8 @@ Vob::Vob(Vob* parent, World& owner, const zenkit::VirtualObject& vob, Flags flag
     local = m;
     }
 
+  if(!vob.vob_name.empty())
+    owner.indexVob(vob.vob_name, this);
   for(auto& i:vob.children) {
     auto p = Vob::load(this,owner,*i,flags);
     if(p!=nullptr)

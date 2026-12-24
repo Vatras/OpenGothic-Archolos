@@ -209,7 +209,7 @@ bool MoveAlgo::implTick(uint64_t dt, MvFlags moveFlg) {
   const auto bs    = npc.bodyStateMasked();
   const auto pos0  = npc.position();
   const auto dp    = (!grav && state!=Slide) ? npcMoveSpeed(dt,moveFlg) : npcFallSpeed(dt);
-  const bool walk  = bool(npc.wlkMode & WalkBit::WM_Walk) && (state==Run);
+  const bool walk  = bool(npc.wlkMode & WalkBit::WM_Walk) && (state==Run) && !npc.isCutsceneJump();
 
   DynamicWorld::CollisionTest info;
   if(!tryMove(dp,info)) {

@@ -25,6 +25,7 @@ class ObjVisual {
     void setSlotItem(MeshObjects::Mesh&& itm, std::string_view slot);
 
     void setInteractive(Interactive* it);
+    bool setShown(bool show, bool collide, World& world, const Tempest::Matrix4x4& obj);
 
     const Animation::Sequence* startAnimAndGet(std::string_view name, uint64_t tickCount, bool force = false);
     bool hasAnim(std::string_view name) const;
@@ -48,12 +49,17 @@ class ObjVisual {
     struct Mdl {
       PhysicMesh       physic;
       MdlVisual        view;
+      bool             shown      = false;
+      bool             staticMesh = false;
       const ProtoMesh* proto = nullptr;
       };
 
     struct Mesh {
       PhysicMesh        physic;
       MeshObjects::Mesh view;
+      bool                  staticDraw = false;
+      zenkit::AnimationType wind       = zenkit::AnimationType::NONE;
+      float                 strength   = 0.f;
       const ProtoMesh*  proto = nullptr;
       };
 

@@ -33,6 +33,8 @@ class MoveTrigger : public AbstractTrigger {
       uint64_t ticks = 0;
       };
 
+    bool     hidden = false;
+    bool     setVobVisual(bool show, bool collide) override;
     void     moveEvent() override;
     void     preProcessTrigger(State prev = Idle);
     void     postProcessTrigger();

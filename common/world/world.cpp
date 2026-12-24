@@ -111,8 +111,11 @@ World::World(GameSession& game, std::string_view file, bool startup, std::functi
 
     globFx.reset(new GlobalEffects(*this));
     wmatrix.reset(new WayMatrix(*this, *world.way_net));
+    // Only the ZEN tree lives as long as wobj. Temporary item bundles must not enter the index.
+    collectingVobs = script().hasSymbolName("CHANGEVOBCOLLISION") || script().hasSymbolName("MOB_CHANGEFOCUSNAME");
     for(auto& vob:world.world_vobs)
       wobj.addRoot(vob,startup);
+    collectingVobs = false;
 
     wmatrix->buildIndex();
     loadProgress(100);
@@ -184,6 +187,20 @@ void World::load(Serialize &fin) {
 
   wobj.load(fin);
   npcPlayer = wobj.findHero();
+  if(fin.setEntry("worlds/",wname,"/vob-states")) {
+    uint32_t count = 0;
+    fin.read(count);
+    if(count > 65536)
+      throw std::runtime_error("Invalid VOB state count");
+    for(uint32_t i=0; i<count; ++i) {
+      std::string name;
+      uint8_t     bits = 0;
+      fin.read(name, bits);
+      if(bits > 3 || name.empty())
+        throw std::runtime_error("Invalid VOB state");
+      setVobVisual(name, (bits & 1) != 0, (bits & 2) != 0);
+      }
+    }
   }
 
 void World::save(Serialize &fout) {
@@ -196,6 +213,52 @@ void World::save(Serialize &fout) {
     }
 
   wobj.save(fout);
+  // Store changes alongside this world's NPCs, including in visited-world archives.
+  if(!vobStates.empty()) {
+    fout.setEntry("worlds/", wname, "/vob-states");
+    fout.write(uint32_t(vobStates.size()));
+    for(auto& [key, bits] : vobStates)
+      fout.write(key, bits);
+    }
+  }
+
+static std::string vobKey(std::string_view name) {
+  std::string key(name);
+  for(auto& c : key)
+    c = char(std::toupper(static_cast<unsigned char>(c)));
+  return key;
+  }
+
+void World::indexVob(std::string_view name, Vob* vob) {
+  if(collectingVobs)
+    namedVobs.emplace(vobKey(name), vob);
+  }
+
+// Include every matching interactive, even when a mover shares its name.
+size_t World::setMobFocusName(std::string_view name,std::string_view symbol) {
+  const auto range   = namedVobs.equal_range(vobKey(name));
+  size_t     changed = 0;
+  for(auto it=range.first;it!=range.second;++it) {
+    if(auto* mob=dynamic_cast<Interactive*>(it->second)) {
+      mob->setFocusName(symbol);
+      ++changed;
+      }
+    }
+  return changed;
+  }
+
+size_t World::setVobVisual(std::string_view name, bool show, bool collide) {
+  const auto key     = vobKey(name);
+  const auto range   = namedVobs.equal_range(key);
+  size_t     changed = 0;
+  for(auto i = range.first; i != range.second; ++i)
+    if(i->second->setVobVisual(show, collide))
+      ++changed;
+  if(changed > 0)
+    vobStates[key] = uint8_t((show ? 1 : 0) | (collide ? 2 : 0));
+  else
+    Tempest::Log::i("VOB unresolved world=", wname, " name=", key);
+  return changed;
   }
 
 uint32_t World::npcId(const Npc *ptr) const {
@@ -625,6 +688,20 @@ Npc* World::addNpc(size_t npcInstance, const Tempest::Vec3& at) {
 
 void World::removeNpc(Npc& npc) {
   return wobj.removeNpc(npc);
+  }
+
+Vob* World::addObject(std::string_view visual, std::string_view at) {
+  const auto* point = findPoint(at, false);
+  if(point==nullptr) {
+    Tempest::Log::e("Wld_InsertObject: spawn point not found: ", at);
+    return nullptr;
+    }
+  Tempest::Matrix4x4 transform;
+  transform.identity();
+  transform.translate(point->position());
+  const auto dir = point->direction();
+  transform.rotateOY(float(std::atan2(dir.x, dir.z) * 180.0 / M_PI));
+  return wobj.addScriptObject(visual, transform);
   }
 
 Item *World::addItem(size_t itemInstance, std::string_view at) {

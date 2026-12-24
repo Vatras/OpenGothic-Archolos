@@ -45,6 +45,8 @@ AbstractTrigger::AbstractTrigger(Vob* parent, World &world, const zenkit::Virtua
     respondToNpc       = trigger.respond_to_npc;
     respondToPlayer    = trigger.respond_to_pc;
     respondToObject    = trigger.respond_to_object;
+    if(data.type != VirtualObjectType::zCMover && world.script().hasSymbolName("CHANGEVOBCOLLISION"))
+      touchEnabled = data.cd_dynamic;
     }
 
   world.addTrigger(this);
@@ -80,8 +82,8 @@ void AbstractTrigger::processEvent(const TriggerEvent& evt) {
     return;
     }
   if(fireDelay>0) {
-    TriggerEvent ex(evt.target, evt.emitter, world.tickCount() + fireDelay, evt.type);
-    delayedEvent = std::move(ex);
+    delayedEvent = evt;
+    delayedEvent.timeBarrier = world.tickCount() + fireDelay;
     world.enableDefTrigger(*this);
     return;
     }
@@ -147,7 +149,14 @@ bool AbstractTrigger::hasTicksEnabled() const {
   return ticksEnabled;
   }
 
+bool AbstractTrigger::setVobVisual(bool, bool collide) {
+  touchEnabled = collide;
+  return true;
+  }
+
 void AbstractTrigger::onIntersect(Npc& n) {
+  if(!touchEnabled)
+    return;
   if(vobType==zenkit::VirtualObjectType::zCMover || vobType==zenkit::VirtualObjectType::zCCSCamera)
     return;
   if((n.isPlayer() ? !respondToPlayer : !respondToNpc) || !reactToOnTouch)
@@ -215,7 +224,7 @@ const std::vector<Npc*>& AbstractTrigger::intersections() const {
   }
 
 void AbstractTrigger::Cb::onCollide(DynamicWorld::BulletBody& b) {
-  if(!tg->respondToObject || !tg->reactToOnTouch)
+  if(!tg->touchEnabled || !tg->respondToObject || !tg->reactToOnTouch)
     return;
   if(b.isSpell())
     return;

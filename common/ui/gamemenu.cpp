@@ -298,7 +298,8 @@ GameMenu::GameMenu(MenuRoot &owner, KeyCodec& keyCodec, zenkit::DaedalusVm& vm, 
     }
   setPosition(int(infoX*float(w())),int(infoY*float(h())));
 
-  setSelection(Gothic::inst().isInGameAndAlive() ? menu->default_ingame : menu->default_outgame);
+  const int initial = Gothic::inst().isInGameAndAlive() ? menu->default_ingame : menu->default_outgame;
+  setSelection(std::max(0,initial));
   updateValues();
   slider = Resources::loadTexture("MENU_SLIDER_POS.TGA");
 
@@ -1290,7 +1291,9 @@ void GameMenu::updateValues() {
   set("MENU_ITEM_LEVEL","0");
   set("MENUITEM_AUDIO_PROVIDER_CHOICE", "OpenGothic|GothicKit");
   for(auto& i:hItems) {
-    if(i.name=="MENU_ITEM_CONTENT_VIEWER") {
+    // Archolos puts two additional full-page detail panels over the quest list.
+    if(i.name=="MENU_ITEM_CONTENT_VIEWER" || i.name.starts_with("MENU_ITEM_BESTIARY_") ||
+       i.name.starts_with("MENU_ITEM_BOUNTYLOG_")) {
       i.visible=false;
       }
     if(i.name=="MENU_ITEM_DAY") {

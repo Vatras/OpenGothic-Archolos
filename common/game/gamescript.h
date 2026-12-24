@@ -17,6 +17,7 @@
 #include "game/aiouputpipe.h"
 #include "game/asyncspeech.h"
 #include "game/constants.h"
+#include "game/damagecalculator.h"
 #include "game/aistate.h"
 #include "game/questlog.h"
 
@@ -74,10 +75,13 @@ class GameScript final {
     void         loadQuests(Serialize& fin);
     void         saveVar(Serialize& fout);
     void         loadVar(Serialize& fin);
+    void         restoreLeGo(Serialize& fin);
     void         savePerc(Serialize& fout);
     void         loadPerc(Serialize& fin);
 
     inline auto& getVm() { return vm; }
+    void         setInfoTold(int info, bool told);
+    void         logMoveToTop(std::string_view topic);
     auto         questLog() const -> const QuestLog&;
 
     const World& world() const;
@@ -92,6 +96,12 @@ class GameScript final {
     void         setInstanceItem(Npc& holder, size_t itemId);
 
     AiOuputPipe* openAiOuput();
+    bool hasDma() const { return dma!=nullptr; }
+    void             dmaItemTaken(Item& item);
+    int32_t dmaWorldPointer() const;
+    bool dmaTrialogFinishPending() const;
+    auto damageValue(Npc& attacker, Npc& victim, const Bullet* bullet, bool spell, int32_t spellId,
+                     DamageCalculator::Damage& damage, CollideMask mask, bool& dontKill) -> DamageCalculator::Val;
     AiOuputPipe* openDlgOuput(Npc &player, Npc &npc);
 
     auto*            goldId() const { return itMi_Gold; }
@@ -135,7 +145,7 @@ class GameScript final {
 
     void invokeState(const std::shared_ptr<zenkit::INpc>& hnpc, const std::shared_ptr<zenkit::INpc>& hother, const char* name);
     int  invokeState(Npc* npc, Npc* other, Npc *victim, ScriptFn fn);
-    void invokeItem (Npc* npc, ScriptFn fn);
+    void invokeItem(Npc& npc, Item& item, ScriptFn fn);
     int  invokeMana (Npc& npc, Npc* target, int mana);
     int  invokeManaRelease (Npc& npc, Npc* target, int mana);
     void invokeSpell(Npc& npc, Npc *target, Item&  fn);
@@ -216,6 +226,7 @@ class GameScript final {
     Item* findItemById(size_t id);
     Item* findItemById(const std::shared_ptr<zenkit::DaedalusInstance>& handle);
     Npc*  findNpc(zenkit::DaedalusSymbol* s);
+    Npc*  findNpcRaw(const std::shared_ptr<zenkit::INpc>& handle);
     Npc*  findNpc(zenkit::INpc*           handle);
     Npc*  findNpc(const std::shared_ptr<zenkit::INpc>& handle);
     Npc*  findNpcById (const std::shared_ptr<zenkit::DaedalusInstance>& handle);
@@ -242,6 +253,7 @@ class GameScript final {
     int  hlp_getinstanceid   (std::shared_ptr<zenkit::DaedalusInstance> instance);
     auto hlp_getnpc          (int instanceSymbol) -> std::shared_ptr<zenkit::INpc>;
 
+    void wld_insertobject(std::string_view visual, std::string_view spawnpoint);
     void wld_insertitem      (int itemInstance, std::string_view spawnpoint);
     void wld_insertnpc       (int npcInstance, std::string_view spawnpoint);
     void wld_removenpc       (int npcInstance);
@@ -390,6 +402,7 @@ class GameScript final {
     void ai_startstate       (std::shared_ptr<zenkit::INpc> selfRef, int func, int state, std::string_view wp);
     void ai_playani          (std::shared_ptr<zenkit::INpc> npcRef, std::string_view name);
     void ai_setwalkmode      (std::shared_ptr<zenkit::INpc> npcRef, int modeBits);
+    void ai_waittillend      (std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> otherRef);
     void ai_wait             (std::shared_ptr<zenkit::INpc> npcRef, float ms);
     void ai_waitms           (std::shared_ptr<zenkit::INpc> npcRef, int ms);
     void ai_aligntowp        (std::shared_ptr<zenkit::INpc> npcRef);

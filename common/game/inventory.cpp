@@ -9,8 +9,16 @@
 #include "game/gamescript.h"
 #include "serialize.h"
 #include "gothic.h"
+#include "utils/fileext.h"
 
 using namespace Tempest;
+
+// Some scripts use AI_EquipArmor for a temporary tool. A static model
+// without a separate worn mesh must not replace the skinned torso.
+static bool isStaticProp(const zenkit::IItem& item) {
+  constexpr int wearHead = 2;
+  return item.wear == wearHead && item.visual == item.visual_change && FileExt::hasExt(item.visual, "3DS");
+  }
 
 const Item& Inventory::Iterator::operator*() const {
   return *owner->items[at];
@@ -87,6 +95,15 @@ Inventory::Inventory() {
   }
 
 Inventory::~Inventory() {
+  }
+
+void Inventory::normalizeArmorFlags(int32_t mask) {
+  // GOG 2.0.1 UNFUCKITEMFLAGS_HOOK visits each actual stack, including equipped items.
+  for(auto& obj:items) {
+    auto& item=obj->handle();
+    if(item.main_flag!=mask)
+      item.flags=zenkit::ItemFlag(uint32_t(item.flags)&~uint32_t(mask));
+    }
   }
 
 bool Inventory::isEmpty() const {
@@ -297,6 +314,7 @@ void Inventory::delItem(Item *it, size_t count, Npc& owner) {
   // clear slots
   for(size_t i=0;i<mdlSlots.size();)
     if(mdlSlots[i].item==it) {
+      owner.clearSlotItem(mdlSlots[i].slot);
       mdlSlots[i] = std::move(mdlSlots.back());
       mdlSlots.pop_back();
       } else {
@@ -413,7 +431,8 @@ bool Inventory::setSlot(Item *&slot, Item* next, Npc& owner, bool force) {
     }
 
   if(slot!=nullptr) {
-    auto& itData   = slot->handle();
+    auto& previous = *slot;
+    auto& itData   = previous.handle();
     auto  mainFlag = ItmFlags(itData.main_flag);
     auto  flag     = ItmFlags(itData.flags);
 
@@ -436,7 +455,7 @@ bool Inventory::setSlot(Item *&slot, Item* next, Npc& owner, bool force) {
     else if(mainFlag & ITM_CAT_FF){
       owner.setRangedWeapon(MeshObjects::Mesh());
       }
-    vm.invokeItem(&owner,uint32_t(itData.on_unequip));
+    vm.invokeItem(owner, previous, uint32_t(itData.on_unequip));
     }
 
   if(next==nullptr)
@@ -456,7 +475,7 @@ bool Inventory::setSlot(Item *&slot, Item* next, Npc& owner, bool force) {
     updateRuneView  (owner);
     applyWeaponStats(owner,*slot,1);
     }
-  vm.invokeItem(&owner,uint32_t(itData.on_equip));
+  vm.invokeItem(owner, *next, uint32_t(itData.on_equip));
   return true;
   }
 
@@ -863,8 +882,13 @@ bool Inventory::use(size_t cls, Npc &owner, uint8_t slotHint, bool force) {
     return equipNumSlot(it,slotHint,owner,force);
     }
 
-  if(mainflag & ITM_CAT_ARMOR)
+  if(mainflag & ITM_CAT_ARMOR) {
+    if(isStaticProp(itData)) {
+      putToSlot(owner, cls, "ZS_RIGHTHAND");
+      return true;
+      }
     return setSlot(armor,it,owner,force);
+    }
 
   if(flag & ITM_BELT)
     return setSlot(belt,it,owner,force);
@@ -898,7 +922,7 @@ bool Inventory::use(size_t cls, Npc &owner, uint8_t slotHint, bool force) {
   setCurrentItem(it->clsId());
   if(itData.on_state[0]!=0){
     auto& vm = owner.world().script();
-    vm.invokeItem(&owner,uint32_t(itData.on_state[0]));
+    vm.invokeItem(owner, *it, uint32_t(itData.on_state[0]));
     }
 
   if(deleteLater)
@@ -993,6 +1017,8 @@ Item* Inventory::bestItem(Npc &owner, ItmFlags f) {
     auto& itData = i->handle();
     auto  flag   = ItmFlags(itData.main_flag);
     if((flag & f)==0)
+      continue;
+    if(f == ITM_CAT_ARMOR && isStaticProp(itData))
       continue;
     if(!i->checkCond(owner))
       continue;

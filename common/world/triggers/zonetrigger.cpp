@@ -12,6 +12,10 @@ ZoneTrigger::ZoneTrigger(Vob* parent, World &world, const zenkit::VTriggerChange
   }
 
 void ZoneTrigger::onIntersect(Npc &n) {
+  if(n.isPlayer() && n.isTransformedBySpell()) {
+    n.transformBack();
+    return;
+    }
   onTrigger(TriggerEvent());
   if(n.isPlayer())
     world.triggerChangeWorld(levelName, startVobName);

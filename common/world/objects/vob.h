@@ -38,6 +38,7 @@ class Vob {
     void          setLocalTransform(const Tempest::Matrix4x4& p);
     virtual bool  setMobState(std::string_view scheme, int32_t st);
 
+    virtual bool  setVobVisual(bool, bool) { return false; }
     virtual bool  isDynamic() const;
     virtual float extendedSearchRadius() const;
 

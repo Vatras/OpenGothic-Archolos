@@ -3,9 +3,11 @@
 #include <zenkit/DaedalusScript.hh>
 
 #include "game/gamescript.h"
+#include "game/progresswatch.h"
 
 #include "cpu32.h"
 #include "mem32.h"
+#include "instancehandles.h"
 
 class DirectMemory {
   public:
@@ -19,8 +21,15 @@ class DirectMemory {
     auto        menuMain() const -> std::string_view;
 
     // hooks
+    void        eventItemTaken(Item& item);
+    int32_t     worldPointer() const { return int32_t(memGame._ZCSESSION_WORLD); }
     void        tick(uint64_t dt);
-    void        eventPlayAni(std::string_view ani);
+    void        eventPlayAni(Npc& npc, std::string_view ani);
+    void        archiveLeGo(Serialize& file, bool reading);
+    Npc*        triaRedirect(Npc* npc);
+    bool        trialogFinishPending() const;
+    auto damageValue(Npc& attacker, Npc& victim, const Bullet* bullet, bool spell, int32_t spellId,
+                     DamageCalculator::Damage& damage, CollideMask mask, bool& dontKill) -> DamageCalculator::Val;
 
   private:
     using ptr32_t      = Mem32::ptr32_t;
@@ -54,6 +63,15 @@ class DirectMemory {
     zenkit::DaedalusVm& vm;
     Mem32               mem32;
     Cpu32               cpu;
+    InstanceHandles     handles{mem32};
+    Npc*                triaOriginal = nullptr;
+    Npc*                triaCurrent = nullptr;
+    bool                triaFinishing = false;
+    std::function<void()> finishTrialog;
+    void        setupTrialogFunctions();
+    void        observeScenes(uint64_t dt);
+    uint64_t    watchMs=0;
+    ProgressWatch fadeWatch, eventWatch, triaWatch, sceneWatch[8];
 
     uint32_t    versionHint     = 504628679; // G2
     //int32_t     invMaxItems     = 9;
@@ -69,6 +87,15 @@ class DirectMemory {
     ptr32_t     focusList[6]    = {};
 
     ptr32_t     scriptVariables = 0;
+    struct ArrayCell {
+      uint32_t symbol;
+      uint16_t element;
+      };
+    std::vector<ArrayCell>                                       arrayCells;
+    std::unordered_map<uint32_t, ptr32_t>                        arrayBases;
+    std::unordered_map<uint32_t, std::shared_ptr<zenkit::IItem>> previewItems;
+    void                                                         setupNumericArrays();
+    int32_t                                                      previewItem(int32_t id);
     ptr32_t     scriptSymbols   = 0;
 
     void        setupFunctionTable();
@@ -162,6 +189,12 @@ class DirectMemory {
     void        setupWinapiFunctions();
     void        setupUtilityFunctions();
     void        setupHookEngine();
+    zenkit::DaedalusSymbol*              itemTaken       = nullptr;
+    bool                                 dispatchingItem = false;
+    bool                                 registerDamageHook(int address, const zenkit::DaedalusSymbol& fn);
+    enum DamagePhase : uint8_t { BeforeDamage, AfterDamage };
+    std::array<std::vector<uint32_t>, 2> damageHooks;
+    void                                 fireDamage(DamagePhase phase, ptr32_t victim, ptr32_t stack);
     void        setupzCParserFunctions();
     void        setupInitFileFunctions();
     // gothic-ui
@@ -170,5 +203,6 @@ class DirectMemory {
     void        tickUi(uint64_t dt);
     //
     void        setupNpcFunctions();
+    void        restorePersistentStrings();
     void        setupWorldFunctions();
   };

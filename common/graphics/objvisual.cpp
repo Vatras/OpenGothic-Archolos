@@ -145,6 +145,9 @@ void ObjVisual::setVisual(const zenkit::VirtualObject& vob, World& world, bool s
         return;
       setType(M_Mesh);
       mesh.proto = view;
+      mesh.staticDraw = staticDraw;
+      mesh.wind       = vob.anim_mode;
+      mesh.strength   = vob.anim_strength;
       if(vob.show_visual) {
         mesh.view = world.addStaticView(view,staticDraw);
         mesh.view.setWind(vob.anim_mode,vob.anim_strength);
@@ -167,11 +170,13 @@ void ObjVisual::setVisual(const zenkit::VirtualObject& vob, World& world, bool s
         return;
       setType(M_Mdl);
       mdl.proto = view;
+      mdl.shown      = vob.show_visual;
+      mdl.staticMesh = (view->skeleton == nullptr || view->skeleton->animation() == nullptr) && enableCollision;
       mdl.view.setYTranslationEnable(false);
       mdl.view.setVisual(view->skeleton.get());
 
       if(vob.show_visual) {
-        if((view->skeleton==nullptr || view->skeleton->animation()==nullptr) && enableCollision)
+        if(mdl.staticMesh)
           mdl.view.setVisualBody(world,world.addStaticView(view,true)); else
           mdl.view.setVisualBody(world,world.addView(view));
         }
@@ -234,6 +239,46 @@ void ObjVisual::setObjMatrix(const Tempest::Matrix4x4& obj) {
 void ObjVisual::setSlotItem(MeshObjects::Mesh&& itm, std::string_view slot) {
   if(type==M_Mdl)
     mdl.view.setSlotItem(std::move(itm), slot);
+  }
+
+bool ObjVisual::setShown(bool show, bool collide, World& world, const Tempest::Matrix4x4& obj) {
+  if(type==M_Mesh && mesh.proto!=nullptr) {
+    if(!show) {
+      mesh.view = MeshObjects::Mesh();
+      } else if(mesh.view.isEmpty()) {
+      mesh.view = world.addStaticView(mesh.proto, mesh.staticDraw);
+      mesh.view.setWind(mesh.wind, mesh.strength);
+      mesh.view.setObjMatrix(obj);
+      }
+    if(!collide) {
+      mesh.physic = PhysicMesh();
+      } else if(mesh.physic.isEmpty()) {
+      mesh.physic = PhysicMesh(*mesh.proto, *world.physic(), false);
+      mesh.physic.setObjMatrix(obj);
+      }
+    return true;
+    }
+  if(type==M_Mdl && mdl.proto!=nullptr) {
+    if(!show && mdl.shown) {
+      mdl.view.setVisualBody(world, MeshObjects::Mesh());
+      } else if(show && !mdl.shown) {
+      if(mdl.staticMesh)
+        mdl.view.setVisualBody(world, world.addStaticView(mdl.proto, true));
+      else
+        mdl.view.setVisualBody(world, world.addView(mdl.proto));
+      mdl.view.setObjMatrix(obj, true);
+      }
+    mdl.shown = show;
+    if(!collide) {
+      mdl.physic = PhysicMesh();
+      } else if(mdl.physic.isEmpty()) {
+      mdl.physic = PhysicMesh(*mdl.proto, *world.physic(), true);
+      mdl.physic.setSkeleton(mdl.proto->skeleton.get());
+      mdl.physic.setObjMatrix(obj);
+      }
+    return true;
+    }
+  return false;
   }
 
 void ObjVisual::setInteractive(Interactive* it) {

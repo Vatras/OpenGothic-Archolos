@@ -316,7 +316,9 @@ void Camera::setPosition(const Tempest::Vec3& pos) {
   }
 
 void Camera::setDialogDistance(float d) {
-  dlgRange = d;
+  // Two actors standing shoulder to shoulder can be closer than the
+  // collision threshold. Keep the shot outside their idle animation.
+  dlgRange = std::max(d, 150.f);
   }
 
 void Camera::onRotateMouse(const PointF& dpos) {
@@ -848,6 +850,23 @@ void Camera::tickThirdPerson(float dtF) {
     auto rotation = calcLookAtAngles(inter.target + dir*range, inter.target, inter.rotOffset, state.spin);
     // testd in marvin: collision is calculated from offseted 'target', not from npc
     range = calcCameraColision(inter.target, dir, rotation, range);
+    // A wall behind a speaker can force an abrupt overhead shot. Try
+    // adjacent horizontal viewpoints before the normal vertical fallback.
+    if(camMod == Dialog && range < 80.f) {
+      for(float yaw : {-45.f,45.f,-90.f,90.f}) {
+        auto spin = state.spin;
+        spin.y += yaw;
+        auto side = Vec3{0,0,1};
+        mkRotMatrix(spin).project(side);
+        const auto look  = calcLookAtAngles(inter.target + side * dlgRange, inter.target, inter.rotOffset, spin);
+        const auto space = calcCameraColision(inter.target, side, look, dlgRange);
+        if(space >= 90.f) {
+          dir   = side;
+          range = space;
+          break;
+          }
+        }
+      }
     // NOTE: with range < 80, camera gradually moves up in vanilla
     if(range<80.f) {
       range      = 150; // also collision?!

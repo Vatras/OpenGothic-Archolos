@@ -1,6 +1,8 @@
 #include "aiqueue.h"
 
+#include <algorithm>
 #include <limits>
+#include <string>
 #include "game/serialize.h"
 
 AiQueue::AiQueue() {
@@ -15,6 +17,7 @@ void AiQueue::save(Serialize& fout) const {
     if(i.act==AI_PrintScreen)
       fout.write(i.i2,i.s1);
     }
+  fout.write(syncIssued,syncCompleted);
   }
 
 void AiQueue::load(Serialize& fin) {
@@ -28,10 +31,15 @@ void AiQueue::load(Serialize& fin) {
     if(i.act==AI_PrintScreen)
       fin.read(i.i2,i.s1);
     }
+  syncIssued = syncCompleted = 0;
+  if(fin.version()>=56)
+    fin.read(syncIssued,syncCompleted);
   }
 
 void AiQueue::clear() {
   aiActions.clear();
+  // Cancelling a queue also releases characters waiting for its old commands.
+  syncCompleted = syncIssued;
   }
 
 void AiQueue::pushBack(AiAction&& a) {
@@ -55,7 +63,59 @@ void AiQueue::pushFront(AiQueue::AiAction&& a) {
 AiQueue::AiAction AiQueue::pop() {
   auto act = std::move(aiActions.front());
   aiActions.pop_front();
+  if(act.act==AI_Synchronize)
+    syncCompleted = uint32_t(act.i0);
   return act;
+  }
+
+uint32_t AiQueue::synchronize() {
+  AiAction a;
+  a.act = AI_Synchronize;
+  a.i0  = int32_t(++syncIssued);
+  pushBack(std::move(a));
+  return syncIssued;
+  }
+
+auto AiQueue::take() -> Saved {
+  Saved s;
+  s.actions   = std::move(aiActions);
+  s.completed = syncCompleted;
+  aiActions.clear();
+  return s;
+  }
+
+void AiQueue::restore(Saved&& s) {
+  for(auto& i:aiActions)
+    s.actions.push_back(std::move(i));
+  aiActions     = std::move(s.actions);
+  syncCompleted = s.completed;
+  }
+
+bool AiQueue::isSynchronized(uint32_t ticket) const {
+  return int32_t(syncCompleted-ticket)>=0;
+  }
+
+bool AiQueue::hasAction(Action act) const {
+  for(const auto& action : aiActions)
+    if(action.act==act)
+      return true;
+  return false;
+  }
+
+void AiQueue::deferDialogClose() {
+  // A close at the front would retry forever while the hero waits for a
+  // ticket behind it. Move only existing closes, preserving all other order.
+  if(hasAction(AI_StopProcessInfo))
+    std::stable_partition(aiActions.begin(),aiActions.end(),[](const AiAction& a) {
+      return a.act!=AI_StopProcessInfo;
+      });
+  }
+
+bool AiQueue::hasScriptCall() const {
+  for(const auto& action : aiActions)
+    if(action.act==AI_PlayAnim && action.s0.compare(0,5,"CALL ")==0)
+      return true;
+  return false;
   }
 
 int AiQueue::aiOutputOrderId() const {
@@ -163,6 +223,14 @@ AiQueue::AiAction AiQueue::aiWait(uint64_t dt) {
   AiAction a;
   a.act  = AI_Wait;
   a.i0   = int(dt);
+  return a;
+  }
+
+AiQueue::AiAction AiQueue::aiWaitTillEnd(Npc& other, uint32_t ticket) {
+  AiAction a;
+  a.act    = AI_WaitTillEnd;
+  a.target = &other;
+  a.i0     = int32_t(ticket);
   return a;
   }
 
