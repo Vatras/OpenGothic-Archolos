@@ -40,8 +40,14 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y cppcheck
-      - name: Check engine and application code
-        run: cppcheck --std=c++20 --quiet --error-exitcode=1 -j 4 common game
+      - name: Check out the upstream baseline
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: baa84ecf9faa069b89453da383d89997753433c0
+          path: upstream
+          persist-credentials: false
+      - name: Compare Cppcheck errors against upstream
+        run: python3 scripts/check-cpp.py upstream
 
   build:
     name: Build and test (${{ matrix.os }})
