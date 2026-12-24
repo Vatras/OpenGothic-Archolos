@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Check every outgoing commit, including pushes of multiple refs."""
+from pathlib import Path
+import os
+import subprocess
+import sys
+import tempfile
+
+UPSTREAM = 'baa84ecf9faa069b89453da383d89997753433c0'
+
+
+def git(*args):
+    return subprocess.check_output(['git', *args], text=True).strip()
+
+
+def scan(remote, updates):
+    checked = set()
+    with tempfile.TemporaryDirectory() as temp:
+        env = dict(os.environ, GIT_WORK_TREE=temp, GIT_INDEX_FILE=str(Path(temp) / 'index'))
+        for line in updates:
+            _, local, _, old = line.split()
+            if not int(local, 16):  # ref deletion
+                continue
+            tip = git('rev-parse', '--verify', local + '^{commit}')
+            if not int(old, 16):
+                # New branch. Prefer the remote base, even when pushing a different HEAD.
+                base = f'refs/remotes/{remote}/archolos'
+                if subprocess.call(['git', 'show-ref', '--verify', '--quiet', base]):
+                    base = UPSTREAM
+                old = git('merge-base', base, tip)
+            commits = git('rev-list', f'{old}..{tip}').splitlines()
+            if not commits:
+                continue
+            subprocess.run(['gitleaks', 'git', '--redact', '--ignore-gitleaks-allow',
+                            f'--log-opts=--diff-merges=first-parent {old}..{tip}', '.'], check=True)
+            for commit in commits:
+                if commit in checked:
+                    continue
+                print(f'Checking {commit[:12]}', flush=True)
+                subprocess.run(['git', 'read-tree', commit], env=env, check=True)
+                # ls-files reads ignore rules from the worktree even with a temporary index.
+                rules = subprocess.check_output(['git', 'show', f'{commit}:.gitignore'])
+                Path(temp, '.gitignore').write_bytes(rules)
+                subprocess.run([sys.executable, 'scripts/check-source.py'], env=env, check=True)
+                checked.add(commit)
+
+
+if __name__ == '__main__':
+    try:
+        scan(sys.argv[1], sys.stdin)
+    except subprocess.CalledProcessError as error:
+        sys.exit(f'Push blocked by {error.cmd[0]}. See the output above.')
+    except FileNotFoundError as error:
+        sys.exit(f'Push blocked. Install {error.filename} and try again.')
