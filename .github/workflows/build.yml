@@ -2,7 +2,7 @@ name: Engine checks
 
 on:
   workflow_dispatch:
-  # Refresh the Windows cache on the base branch so new PRs can restore it.
+  # Refresh compiler caches on the base branch so new PRs can restore them.
   push:
     branches: [archolos]
   pull_request:
@@ -128,8 +128,6 @@ jobs:
             event: pull_request
           - os: macos-15
             event: push
-          - os: ubuntu-24.04
-            event: push
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -153,7 +151,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build glslang-tools libasound2-dev libx11-dev libxcursor-dev libvulkan-dev
+          sudo apt-get install -y ccache ninja-build glslang-tools libasound2-dev libx11-dev libxcursor-dev libvulkan-dev
           echo "VULKAN_SDK=$GITHUB_WORKSPACE/vulkan-headers" >> "$GITHUB_ENV"
       - name: Use Vulkan headers matching upstream on Linux
         if: runner.os == 'Linux'
@@ -178,9 +176,40 @@ jobs:
             mingw-w64-x86_64-glslang
             mingw-w64-x86_64-vulkan-headers
             mingw-w64-x86_64-vulkan-loader
-      - name: Test script strings and build the engine
-        if: runner.os != 'Windows'
+      - name: Test and build on macOS
+        if: runner.os == 'macOS'
         run: bash scripts/ci-build.sh
+      - name: Identify Linux compiler cache
+        if: runner.os == 'Linux'
+        id: linux-key
+        run: echo "prefix=ubuntu-24.04-${{ runner.arch }}-gcc-$(gcc -dumpfullversion)-RelWithDebInfo-v1-" >> "$GITHUB_OUTPUT"
+      - name: Restore Linux compiler cache
+        if: runner.os == 'Linux'
+        id: linux-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ runner.temp }}/opengothic-ccache
+          key: ${{ steps.linux-key.outputs.prefix }}${{ github.sha }}
+          restore-keys: ${{ steps.linux-key.outputs.prefix }}
+      - name: Test and build on Linux
+        if: runner.os == 'Linux'
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/opengothic-ccache
+          CCACHE_MAXSIZE: 1G
+          CCACHE_COMPILERCHECK: content
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        run: |
+          ccache --zero-stats
+          time bash scripts/ci-build.sh
+          ccache --show-stats
+          du -sh "$CCACHE_DIR"
+      - name: Save Linux compiler cache
+        if: runner.os == 'Linux' && github.event_name == 'push' && github.ref == 'refs/heads/archolos' && steps.linux-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ runner.temp }}/opengothic-ccache
+          key: ${{ steps.linux-cache.outputs.cache-primary-key }}
       - name: Restore Windows compiler cache
         if: runner.os == 'Windows'
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
