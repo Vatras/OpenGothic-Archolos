@@ -1,17 +1,20 @@
 ---
 name: Bug report
-about: Create a report to help us improve
+about: Report a problem in OpenGothic for Archolos
 title: ''
 labels: bug
 assignees: ''
 
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**What happened?**
+Describe what you expected and what you saw instead.
 
-**Save-game/Log-file/Screenshots/Video**
-If applicable, add screenshots or save-game file to help explain your problem.
+**Environment**
+Include the engine commit, operating system, Archolos version, language and relevant flags.
 
-**Application log**
-If relevant attach `log.txt` file or, in case of game-crash, `crash.log`
+**Steps to reproduce**
+List the steps, chapter and quest if relevant. Does it still happen after restarting the game?
+
+**Diagnostics**
+Do not attach saves, game files or raw logs. If needed, paste only a short log excerpt with personal paths, account details and secrets removed.

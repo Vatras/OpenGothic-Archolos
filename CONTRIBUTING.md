@@ -103,6 +103,8 @@ Testing and instrumenting the original game through mods is welcome. Use zSpy, a
 
 ## Issues and feature requests
 
-Use the [issue templates](https://github.com/Try/OpenGothic/issues/new/choose) to report bugs, mod issues, and feature requests. For bugs, include the OpenGothic build or commit, platform, steps to reproduce, and expected and actual behavior. For rendering issues, include the GPU and graphics backend. Attach a save, `log.txt`, `crash.log`, or screenshots if they help reproduce the issue.
+For Archolos reports, include the engine commit, platform, game version, steps to reproduce, and expected and actual behavior. For rendering issues, include the GPU and graphics backend. For gameplay issues, include the chapter, quest and result after a restart.
+
+Do not attach saves, game files or raw logs. If a log helps, paste only a short excerpt with personal paths, account details and secrets removed.
 
 The wiki also has a [feature list](https://github.com/Try/OpenGothic/wiki/Feature-list) and [Daedalus script API notes](https://github.com/Try/OpenGothic/wiki/Daedalus-scripts).
