@@ -142,9 +142,11 @@ bool Bullet::onCollide(Npc& npc) {
     return false;
 
   if(ow!=nullptr) {
-    // no damage between ally npc's, only emit pfx effect
+    // Scripts can order a ranged attack between allies. Keep bystanders,
+    // the player and spell effects under the usual friendly fire rules.
+    const bool directed = wrld->script().hasDma() && !isSpell() && !npc.isPlayer() && ow->target()==&npc;
     const bool friendlyFire = wrld->script().isFriendlyFire(*ow, npc);
-    if(!friendlyFire) {
+    if(!friendlyFire || directed) {
       if(isSpell())
         npc.takeDamage(*ow,this,vfx.handle(),spellId()); else
         npc.takeDamage(*ow,this);
