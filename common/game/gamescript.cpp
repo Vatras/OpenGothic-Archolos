@@ -1510,13 +1510,15 @@ Attitude GameScript::personAttitude(const Npc &p0, const Npc &p1) const {
   if(!p0.isPlayer() && !p1.isPlayer())
     return guildAttitude(p0,p1);
 
-  Attitude att=ATT_NULL;
   const Npc& npc = p0.isPlayer() ? p1 : p0;
-  att = npc.attitude();
+  // Archolos starts and ends scripted fights by changing the temporary
+  // attitude toward the player. Keep guild relations between NPCs intact.
+  if(dma && npc.tempAttitude()!=ATT_NULL)
+    return npc.tempAttitude();
+  const auto att = npc.attitude();
   if(att!=ATT_NULL)
     return att;
-  att = guildAttitude(p0,p1);
-  return att;
+  return guildAttitude(p0,p1);
   }
 
 bool GameScript::isFriendlyFire(const Npc& src, const Npc& dst) const {
@@ -2825,10 +2827,8 @@ int GameScript::npc_getattitude(std::shared_ptr<zenkit::INpc> aRef, std::shared_
   auto a = findNpc(aRef);
   auto b = findNpc(bRef);
 
-  if(a!=nullptr && b!=nullptr){
-    auto att=personAttitude(*a,*b);
-    return att; //TODO: temp attitudes
-    }
+  if(a!=nullptr && b!=nullptr)
+    return personAttitude(*a,*b);
   return ATT_NEUTRAL;
   }
 
@@ -2836,11 +2836,14 @@ int GameScript::npc_getpermattitude(std::shared_ptr<zenkit::INpc> aRef, std::sha
   auto a = findNpc(aRef);
   auto b = findNpc(bRef);
 
-  if(a!=nullptr && b!=nullptr){
-    auto att=personAttitude(*a,*b);
-    return att;
+  if(a==nullptr || b==nullptr)
+    return ATT_NEUTRAL;
+  if(a->isPlayer() || b->isPlayer()) {
+    const auto att = (a->isPlayer() ? b : a)->attitude();
+    if(att!=ATT_NULL)
+      return att;
     }
-  return ATT_NEUTRAL;
+  return guildAttitude(*a,*b);
   }
 
 void GameScript::npc_setattitude(std::shared_ptr<zenkit::INpc> npcRef, int att) {
