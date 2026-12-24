@@ -276,7 +276,7 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
     auto& npc = *static_cast<Npc*>(data->user_ptr);
     // Teleport replaces the current walk, but keep the queued scene actions.
     npc.clearGoTo();
-    npc.setPosition(npc.isPlayer() ? playerLanding(*wp,*gameScript.world().physic()) : wp->position());
+    npc.setPosition(npc.isPlayer() ? playerLanding(*wp, *gameScript.world().physic()) : wp->position());
     npc.setDirection(wp->direction());
     // World::findFreePoint reuses a reserved FP without a distance check.
     // After a script teleport this could send the NPC back across the map.
