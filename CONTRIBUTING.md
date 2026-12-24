@@ -41,8 +41,10 @@ Record what you tested in the [PR checklist](.github/pull_request_template.md). 
 
 Every pull request to `archolos` runs source and secret checks. The **CI gate** reports whether all checks required for the change passed.
 
-- Changes confined to `README.md`, `README.upstream.md`, `CONTRIBUTING.md` and `NOTICE.md` at the repository root skip Cppcheck and compilation. Merging these changes also skips the Windows cache refresh.
+- Changes confined to `README.md`, `README.upstream.md`, `CONTRIBUTING.md` and `NOTICE.md` at the repository root skip Cppcheck, sanitizers and compilation. Merging these changes also skips the Windows cache refresh.
 - All other changes run Cppcheck and native builds on Linux and Windows. Cppcheck reports inherited findings and fails on new errors relative to upstream commit `baa84ec`. Each build tests LeGo string decoding and container parsing before compiling both targets.
+
+A separate Ubuntu job runs the standalone tests with Clang AddressSanitizer and UndefinedBehaviorSanitizer. A sanitizer finding fails the CI gate. This job does not build the engine or fetch submodules.
 
 If the gate fails, check the individual jobs and the scope in **Classify changes**. Moving a file counts as a deletion and an addition, so both paths must qualify for the documentation shortcut.
 
