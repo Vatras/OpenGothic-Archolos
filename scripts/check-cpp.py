@@ -7,9 +7,12 @@ import xml.etree.ElementTree as ET
 
 
 def scan(root):
+    paths = ['common', 'game', 'spacer']
+    if (root / 'tests').is_dir():
+        paths.append('tests')
     result = subprocess.run(
         ['cppcheck', '--std=c++20', '--quiet', '--xml', '--xml-version=2',
-         '-j', '4', 'common', 'game'],
+         '-j', '4', *paths],
         cwd=root, stderr=subprocess.PIPE, check=True)
     for error in ET.fromstring(result.stderr).findall('./errors/error'):
         if error.get('severity') != 'error':
