@@ -18,11 +18,12 @@ Initialize dependencies in an existing checkout, then configure and build from t
 
 ```sh
 git submodule update --init --recursive
+./scripts/prepare-zenkit.sh
 cmake -S . -B build/dev -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build/dev --config RelWithDebInfo --target Gothic2Notr Spacer --parallel
 ```
 
-See the [README build instructions](README.md#build-instructions) for platform prerequisites. For the Windows setup used in CI, see the [build workflow](.github/workflows/build.yml), which uses MSYS2 MINGW64, Ninja, glslang, and the Vulkan SDK. Use `-G Ninja` on the configure command when following that setup.
+See the [README build instructions](README.md#build-instructions) for platform prerequisites. This branch checks the macOS ARM64 build in CI. Keep all proprietary game data and raw test reports outside the checkout.
 
 Compilation does not require the original Gothic game files. To verify gameplay in OpenGothic, use a local Gothic installation and pass its path with `-g` if needed. See the [command-line arguments](README.md#command-line-arguments) for options such as selecting a world, loading a save, or forcing DirectX 12 on Windows.
 
