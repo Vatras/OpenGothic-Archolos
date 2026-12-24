@@ -53,13 +53,23 @@ effect expired.
 
 ## Chapter 2 progress
 
-**37 of 52 candidate quests verified (71.2%)** across local development
+**39 of 52 candidate quests verified (75%)** across local development
 builds. We built this checklist from quest identifiers in the Polish GOG
 2.0.1 scripts. It includes both faction paths and may change as we test
 more quests. All nine main-story and faction entries have passed on at
 least one route. We check the journal after quitting and loading the save
 in a fresh process. Alternate choices and side quests are still in progress.
 
+- **The arena (SQ230)** is still in progress. The first challenger used
+  to stand idle despite a scripted challenge. He now attacks and returns
+  to neutral after a knockout. We used fist controls with player protection
+  for that fight and simulated melee hits in subsequent bouts.
+- **Nevil (SQ229)** — We recovered the package from Marco and delivered
+  it to Nevil. All five journal entries, the recipe and 60 gold persisted
+  after a restart. Combat used player protection and simulated spell hits.
+- **Luna (SQ207)** — All three errands, nine journal entries and the
+  200-gold reward survived a restart. An older save needed a one-time
+  recovery of missing chest contents in the local test build.
 - **Arwid and Tespi (QM202)** — Arwid walked out of the tavern twice from
   the same blocked save, once with all combat assists off. We then helped
   Tespi using player protection and simulated spell hits. All 11 journal
