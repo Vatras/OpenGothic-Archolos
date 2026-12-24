@@ -53,13 +53,17 @@ effect expired.
 
 ## Chapter 2 progress
 
-**26 of 52 candidate quests verified (50.0%)** across local development
+**27 of 52 candidate quests verified (51.9%)** across local development
 builds. We built this checklist from quest identifiers in the Polish GOG
 2.0.1 scripts. It includes both faction paths and may change as we test
-more quests. Seven of the nine main-story and faction entries have passed.
+more quests. Eight of the nine main-story and faction entries have passed.
 
 - **Merchant Guild (Q204)** — We took the oath and verified all ten journal
   entries after a restart. We had to equip the guild armor again after waking.
+- **Harbor escort (Q206)** — We spared Pablo and followed him to the beach.
+  He reached the scene twice after the movement fix. The fights used player
+  protection and simulated spell hits. A fresh process without those aids
+  confirmed 29 journal entries, the 200-gold reward and an active Q208.
 - **Sewers (QM203)** — We crafted poison, treated five rat nests and
   reported back after losing contact with Baluen. A fresh process confirmed
   all five flags, six journal entries and four reward potions. We supplied
