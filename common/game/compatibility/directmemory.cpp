@@ -732,6 +732,11 @@ void DirectMemory::setupEngineMemory() {
   mem32.pin(ContentParserAddress, sizeof(zCParser), Mem32::Type::zCParser);
   mem32.pin(&focusList, OCNPCFOCUS__FOCUSLIST_G2, sizeof(focusList), "OCNPCFOCUS__FOCUSLIST_G2");
 
+  // DIACAM_DISABLE patches StartDialogCam to return immediately (ret 4).
+  // Observe the script's write in virtual memory and let DIACAM_ENABLE undo it.
+  if(vm.find_symbol_by_name("DIACAM_DISABLE") && vm.find_symbol_by_name("DIACAM_ENABLE"))
+    mem32.pin(&dialogCameraEntry, 0x4B20F0, sizeof(dialogCameraEntry), "zCAICamera::StartDialogCam");
+
   const ptr32_t INGAME_MENU_INSTANCE = 8980576;
   mem32.pin(menuName, INGAME_MENU_INSTANCE, sizeof(menuName)-1, "MENU_NAME");
   std::strncpy(menuName, ::menuMain.data(), std::min(sizeof(menuName), ::menuMain.size()));
