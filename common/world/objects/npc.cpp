@@ -2981,9 +2981,19 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         queue.pushFront(std::move(act));
         }
       break;
-    case AI_ContinueRoutine:
+    case AI_ContinueRoutine: {
+      // Like AI_StartState, resuming a routine can clear the queue. A DMA
+      // script may already have queued synchronized dialogue after this
+      // action. Keep those commands ahead of work added by the new routine.
+      if(&queue==&aiQueue && queue.size()>0 && owner.script().hasDma()) {
+        auto pending = queue.take();
+        resumeAiRoutine();
+        queue.restore(std::move(pending));
+        break;
+        }
       resumeAiRoutine();
       break;
+      }
     case AI_AlignToWp:
     case AI_AlignToFp:{
       if(auto fp = currentFp){
