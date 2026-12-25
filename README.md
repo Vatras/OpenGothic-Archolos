@@ -151,18 +151,26 @@ already disappeared, try a save from before the fight.
 
 ## Chapter 3 progress
 
-**6 of 36 candidate quests verified (16.7%)** across separate saves in
-Polish GOG 2.0.1. The checklist covers main, side and faction quests with
-3xx identifiers. Each result includes a save and reload in a fresh process.
+**30 of 36 quests verified (83.3%)** on our Chapter 3 checklist for
+Polish GOG 2.0.1. We verified at least one outcome for each of the 11 main
+quests, 13 side quests and six faction quests. Each check includes a save,
+a restart and a comparison of the reloaded quest state.
 
-- We completed the investigation into Stan's death (Q303), returned
-  cargo to Cortez (Q305), recovered Larry's purse (SQ303) and bought
-  a sting from Carden for Oscar (SQ315).
-- We paid the full tournament fee (Q302) and confirmed that losing to
-  Larry advances the story (Q306). A tournament win still needs testing.
-- On the Guild route (Q304), three swimmers stalled above a waypoint
-  roughly 12 m below them. They can now pass that point and continue
-  toward the cave. This ongoing test is separate from the six completions.
+These results span separate saves and development builds. Some checks use
+changes under review for [trap damage](https://github.com/Vatras/OpenGothic-Archolos/pull/32),
+[dialogue cameras](https://github.com/Vatras/OpenGothic-Archolos/pull/33)
+and [NPC sleep schedules](https://github.com/Vatras/OpenGothic-Archolos/pull/34).
+
+- **Crossbow training (QM301)** — A raised target still registered hits at
+  its original position underground. The same shot now scores when the
+  bolt strikes the raised target. The full quest is still under test.
+- **Guard training (QM305)** — Winstan accepted the copy bought from
+  Ingor. We confirmed the quest result and payment after restarting.
+- **The night shift (SQ311)** — Lewko left his bed when his shift changed
+  and joined the three-way conversation. Roderich paid 500 gold.
+- **Main story** — We completed the trial, spoke with Ivy and Volker
+  and loaded a Chapter 4 save. Losing to Larry advanced the story.
+  A tournament win and other trial outcomes still need testing.
 
 Some runs use travel shortcuts, dialogue skipping, extra supplies, player
 protection or simulated hits. Other branches, later chapters and a complete
