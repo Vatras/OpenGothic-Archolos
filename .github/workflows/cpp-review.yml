@@ -1,0 +1,60 @@
+name: C++ review
+
+on:
+  pull_request:
+    branches: [archolos]
+    paths:
+      - 'common/**/*.h'
+      - 'game/**/*.h'
+      - 'spacer/**/*.h'
+      - 'tests/**/*.h'
+      - 'common/**/*.cpp'
+      - 'game/**/*.cpp'
+      - 'spacer/**/*.cpp'
+      - 'tests/**/*.cpp'
+      - 'common/**/*.hpp'
+      - 'game/**/*.hpp'
+      - 'spacer/**/*.hpp'
+      - 'tests/**/*.hpp'
+      - '.clang-format'
+      - '.clang-tidy'
+      - 'scripts/review-cpp.py'
+      - 'tests/test_review_cpp.py'
+      - '.github/actions/linux-build/**'
+      - '.github/workflows/cpp-review.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cpp-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Clang on changed lines (advisory)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Prepare dependencies
+        run: |
+          git submodule update --init --recursive
+          bash scripts/prepare-zenkit.sh
+      # actionlint 1.7.12 requires the checkout-relative syntax.
+      - uses: ./.github/actions/linux-build  # zizmor: ignore[self-repository]
+      - name: Install Clang tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/clang"
+          "$RUNNER_TEMP/clang/bin/pip" install --only-binary=:all: clang-format==21.1.8 clang-tidy==21.1.6
+          echo "$RUNNER_TEMP/clang/bin" >> "$GITHUB_PATH"
+      - name: Test changed-line filtering
+        run: python3 tests/test_review_cpp.py
+      - name: Preview formatting and report diagnostics
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/review-cpp.py "$BASE_SHA"
