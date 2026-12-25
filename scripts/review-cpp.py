@@ -62,9 +62,18 @@ def preview(path, spans):
     args = [f'--lines={first}:{last}' for first, last in spans]
     original = path.read_text().splitlines()
     formatted = output('clang-format', '--style=file', *args, path).splitlines()
-    # Clang can reflow surrounding lines. Only suggest edits inside the diff.
-    for kind, i, j, a, b in difflib.SequenceMatcher(None, original, formatted).get_opcodes():
-        if kind == 'equal' or not any(lo <= i + 1 and max(i + 1, j) <= hi for lo, hi in spans):
+    # Match the code before comparing indentation. Repeated closing braces
+    # otherwise make a reindented block look like a move across functions.
+    matcher = difflib.SequenceMatcher(None, [s.strip() for s in original], [s.strip() for s in formatted])
+    for kind, i, j, a, b in matcher.get_opcodes():
+        if kind == 'equal':
+            for n in range(i, j):
+                line = formatted[a + n - i]
+                if original[n] != line and any(lo <= n + 1 <= hi for lo, hi in spans):
+                    yield annotation(path, n + 1, 1, f'clang-format indentation:\n{line}')
+            continue
+        # Clang can reflow surrounding lines. Only suggest edits inside the diff.
+        if not any(lo <= i + 1 and max(i + 1, j) <= hi for lo, hi in spans):
             continue
         suggestion = '\n'.join(formatted[a:b]) if a < b else '(remove)'
         yield annotation(path, i + 1, 1, f'clang-format {kind} lines {i + 1}–{max(i + 1, j)}:\n{suggestion}')
