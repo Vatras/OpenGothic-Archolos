@@ -7,6 +7,7 @@
 
 #include "bullet.h"
 #include "spaceindex.h"
+#include "triggerticks.h"
 #include "game/gametime.h"
 #include "game/perceptionmsg.h"
 #include "game/constants.h"
@@ -184,7 +185,7 @@ class WorldObjects final {
     std::vector<Npc*>                  npcNear;
 
     std::vector<AbstractTrigger*>      triggers;
-    std::vector<AbstractTrigger*>      triggersTk;
+    TriggerTicks<AbstractTrigger>      triggersTk;
     std::vector<AbstractTrigger*>      triggersDef;
     std::vector<PerceptionMsg>         sndPerc;
     std::vector<TriggerEvent>          triggerEvents;

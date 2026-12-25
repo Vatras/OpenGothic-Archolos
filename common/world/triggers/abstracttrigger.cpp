@@ -26,6 +26,9 @@ AbstractTrigger::AbstractTrigger(Vob* parent, World &world, const zenkit::Virtua
 
   using zenkit::VirtualObjectType;
 
+  if(data.type == VirtualObjectType::oCTouchDamage && world.script().hasSymbolName("CHANGEVOBCOLLISION"))
+    touchEnabled = data.cd_dynamic;
+
   if(data.type == VirtualObjectType::zCTrigger            || data.type == VirtualObjectType::zCTriggerList ||
      data.type == VirtualObjectType::oCTriggerScript      || data.type == VirtualObjectType::zCMover ||
      data.type == VirtualObjectType::oCTriggerChangeLevel || data.type == VirtualObjectType::oCCSTrigger) {
@@ -142,7 +145,9 @@ void AbstractTrigger::onGotoMsg(const TriggerEvent&) {
   }
 
 void AbstractTrigger::moveEvent() {
-  boxNpc.setPosition(position()+bboxOrigin);
+  const auto center = position() + bboxOrigin;
+  boxNpc.setPosition(center);
+  box.setPosition(center);
   }
 
 bool AbstractTrigger::hasTicksEnabled() const {
@@ -155,13 +160,11 @@ bool AbstractTrigger::setVobVisual(bool, bool collide) {
   }
 
 void AbstractTrigger::onIntersect(Npc& n) {
-  if(!touchEnabled)
+  if(!acceptsTouch())
     return;
   if(vobType==zenkit::VirtualObjectType::zCMover || vobType==zenkit::VirtualObjectType::zCCSCamera)
     return;
   if((n.isPlayer() ? !respondToPlayer : !respondToNpc) || !reactToOnTouch)
-    return;
-  if(!isEnabled())
     return;
   if(boxNpc.intersections().size()>0) {
     // enableTicks();
@@ -223,11 +226,11 @@ const std::vector<Npc*>& AbstractTrigger::intersections() const {
   return boxNpc.intersections();
   }
 
-void AbstractTrigger::Cb::onCollide(DynamicWorld::BulletBody& b) {
-  if(!tg->touchEnabled || !tg->respondToObject || !tg->reactToOnTouch)
-    return;
-  if(b.isSpell())
-    return;
+bool AbstractTrigger::Cb::acceptsProjectile(const DynamicWorld::BulletBody& b) const {
+  return tg->touchEnabled && tg->respondToObject && tg->reactToOnTouch && !b.isSpell();
+  }
+
+void AbstractTrigger::Cb::onCollide(DynamicWorld::BulletBody&) {
   TriggerEvent ex(tg->target,tg->vobName,tg->world.tickCount(),TriggerEvent::T_Touch);
   tg->processEvent(ex);
   }
