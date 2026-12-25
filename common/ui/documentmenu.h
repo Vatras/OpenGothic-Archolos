@@ -33,11 +33,15 @@ class DocumentMenu : public Tempest::Widget {
       std::string       img;
       // map
       bool              showPlayer=false;
+      bool              spriteMap=false;
+      bool              rotateMap=false;
       Tempest::Rect     wbounds;
       };
 
     void show(const Show& doc);
     bool isActive() const { return active; }
+    bool isSpriteMap() const { return active && document.spriteMap; }
+    void closeSpriteMap();
     void close();
     void tick(uint64_t dt);
 
