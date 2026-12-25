@@ -9,6 +9,7 @@
 #include "game/compatibility/directmemory.h"
 #include "game/definitions/spelldefinitions.h"
 #include "game/serialize.h"
+#include "game/scriptinventory.h"
 #include "utils/string_frm.h"
 #include "world/objects/npc.h"
 #include "world/objects/item.h"
@@ -2288,13 +2289,8 @@ int GameScript::npc_getinvitembyslot(std::shared_ptr<zenkit::INpc> npcRef, int c
     return 0;
     }
 
-  // Gothic II scripts can enumerate the entire inventory with a zero-based
-  // index. A bulk transfer repeatedly reads slot zero until it is empty.
-  if(cat==0 && owner.version().game==2) {
-    auto* itm = slotnr<0 ? nullptr : npc->inventory().itemAt(size_t(slotnr));
-    storeItem(itm);
-    return itm!=nullptr ? int(itm->count()) : 0;
-    }
+  if(cat==0 && owner.version().game==2)
+    return ScriptInventory::readSlot(npc->inventory(), slotnr, [this](Item* item) { storeItem(item); });
 
   // The category flag names were global, but for the scripts, only npc_getinvitembyslot
   // ever used them, so as long as nobody implements the Gothic 1 inventory, they can
@@ -3450,25 +3446,7 @@ int GameScript::ai_printscreen(std::string_view msg, int posx, int posy, std::st
   }
 
 void GameScript::mob_createitems(std::string_view tag, int item, int amount) {
-  if(tag.empty() || item<=0 || amount<=0)
-    return;
-  auto* sym = vm.find_symbol_by_index(uint32_t(item));
-  // First insertion may precede the creation of a live instance.
-  if(sym==nullptr || sym->type()!=zenkit::DaedalusDataType::INSTANCE)
-    return;
-  for(size_t depth=0; sym!=nullptr && depth<vm.size(); ++depth) {
-    if(sym->type()==zenkit::DaedalusDataType::CLASS)
-      break;
-    sym = vm.find_symbol_by_index(sym->parent());
-    }
-  if(sym==nullptr || sym->name()!="C_ITEM")
-    return;
-  for(uint32_t i=0; auto* obj=world().mobsiById(i); ++i) {
-    if(obj->isContainer() && obj->tag()==tag) {
-      obj->inventory().addItem(size_t(item),size_t(amount),world());
-      return;
-      }
-    }
+  ScriptInventory::createItems(vm, tag, item, amount, [this]() -> World& { return world(); });
   }
 
 int GameScript::mob_hasitems(std::string_view tag, int item) {

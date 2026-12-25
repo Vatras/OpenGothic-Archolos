@@ -1,9 +1,8 @@
-from pathlib import Path
 import struct
 import tempfile
+from pathlib import Path
 
 from gi.repository import Gimp, Gio
-
 
 SIZES = (16, 24, 32, 48, 256)
 MODE = Gimp.RunMode.NONINTERACTIVE
