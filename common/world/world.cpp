@@ -5,8 +5,6 @@
 #include <cctype>
 #include <cstdlib>
 
-#include "game/containercontents.h"
-
 #include <Tempest/Log>
 #include <Tempest/Painter>
 
@@ -116,13 +114,11 @@ World::World(GameSession& game, std::string_view file, bool startup, std::functi
     wmatrix.reset(new WayMatrix(*this, *world.way_net));
     // Only the ZEN tree lives as long as wobj. Temporary item bundles must not enter the index.
     collectingVobs = script().hasSymbolName("CHANGEVOBCOLLISION") || script().hasSymbolName("MOB_CHANGEFOCUSNAME");
-    parsedContainers = startup;
-    auto repair = std::getenv("ARCHOLOS_REPAIR_CONTAINERS");
-    collectContainerRepair = !startup && repair && std::string_view(repair)=="1" && script().hasDma();
+    containerRepair.begin(startup, std::getenv("ARCHOLOS_REPAIR_CONTAINERS"), script().hasDma());
     for(auto& vob:world.world_vobs)
       wobj.addRoot(vob,startup);
     collectingVobs = false;
-    collectContainerRepair = false;
+    containerRepair.finish();
 
     wmatrix->buildIndex();
     loadProgress(100);
@@ -179,8 +175,7 @@ void World::postInit() {
   }
 
 void World::deferContainerRepair(Interactive& obj, std::string_view contents) {
-  if(collectContainerRepair && contents.find_first_of(" \t\r\n")!=std::string_view::npos)
-    pendingContainers.emplace_back(&obj,contents);
+  containerRepair.defer(obj, contents);
   }
 
 void World::load(Serialize &fin) {
@@ -199,24 +194,8 @@ void World::load(Serialize &fin) {
 
   wobj.load(fin);
   npcPlayer = wobj.findHero();
-  // The old parser looked up untrimmed names. Only recover those it
-  // could never resolve, and only on explicit request for a legacy save.
-  parsedContainers = fin.setEntry("worlds/",wname,"/container-names-v1");
-  if(!parsedContainers && !pendingContainers.empty()) {
-    size_t restored = 0;
-    for(auto& [obj,contents]:pendingContainers) {
-      ContainerContents::parse(contents,[&](auto name, int32_t count, auto raw) {
-        if(raw==name || script().findSymbolIndex(raw)!=size_t(-1))
-          return;
-        auto id = script().findSymbolIndex(name);
-        if(id!=size_t(-1) && obj->inventory().itemCount(id)==0 && obj->inventory().addItem(id,size_t(count),*this))
-          ++restored;
-        });
-      }
-    Tempest::Log::i("Restored omitted container entries in ",wname,": ",restored);
-    parsedContainers = true;
-    }
-  pendingContainers.clear();
+  if(auto restored = containerRepair.load(fin, wname, *this))
+    Tempest::Log::i("Restored omitted container entries in ", wname, ": ", *restored);
   if(fin.setEntry("worlds/",wname,"/vob-states")) {
     uint32_t count = 0;
     fin.read(count);
@@ -243,10 +222,7 @@ void World::save(Serialize &fout) {
     }
 
   wobj.save(fout);
-  if(parsedContainers) {
-    fout.setEntry("worlds/",wname,"/container-names-v1");
-    fout.write(uint8_t(1));
-    }
+  containerRepair.save(fout, wname);
   // Store changes alongside this world's NPCs, including in visited-world archives.
   if(!vobStates.empty()) {
     fout.setEntry("worlds/", wname, "/vob-states");
