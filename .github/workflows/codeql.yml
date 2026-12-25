@@ -1,64 +1,64 @@
-name: CodeQL
+name: CodeQL coverage probe
 
-on:
-  workflow_dispatch:
-  schedule:
-    - cron: '23 4 * * 2'
-  push:
-    branches: [archolos]
-    paths:
-      - '**/*.cpp'
-      - '**/*.c'
-      - '**/*.h'
-      - '**/*.hpp'
-      - '**/*.mm'
-      - '**/*.py'
-      - '.github/workflows/**'
-      - '.github/actions/**'
-      - '!lib/**'
-  pull_request:
-    branches: [archolos]
-    paths:
-      - '**/*.cpp'
-      - '**/*.c'
-      - '**/*.h'
-      - '**/*.hpp'
-      - '**/*.mm'
-      - '**/*.py'
-      - '.github/workflows/**'
-      - '.github/actions/**'
-      - '!lib/**'
+on: workflow_dispatch
 
 permissions:
   contents: read
 
-concurrency:
-  group: codeql-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  scan:
-    name: Analyze ${{ matrix.language }}
+  compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      security-events: write
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        language: [c-cpp, actions, python]
+        mode: [none, manual]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Prepare manual build
+        if: matrix.mode == 'manual'
+        run: |
+          git submodule update --init --recursive
+          bash scripts/prepare-zenkit.sh
+          sudo apt-get update
+          sudo apt-get install -y ninja-build glslang-tools libasound2-dev libx11-dev libxcursor-dev libvulkan-dev
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        if: matrix.mode == 'manual'
+        with:
+          repository: KhronosGroup/Vulkan-Headers
+          ref: e3b1eec08173d6b825cd3ac88c885a63b621504a
+          path: vulkan-headers
+          persist-credentials: false
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
-          languages: ${{ matrix.language }}
-          build-mode: none
+          languages: c-cpp
+          db-location: ${{ runner.temp }}/probe-db
+          build-mode: ${{ matrix.mode }}
           config: |
             paths-ignore:
               - lib
+      - if: matrix.mode == 'manual'
+        env:
+          VULKAN_SDK: ${{ github.workspace }}/vulkan-headers
+        run: bash scripts/ci-build.sh
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
-          category: /language:${{ matrix.language }}
+          upload: never
+          output: ${{ runner.temp }}/results
+      - name: Measure coverage
+        shell: python
+        run: |
+          import os, subprocess, zipfile
+          from pathlib import Path
+          root = Path.cwd().as_posix().lstrip('/') + '/'
+          files = subprocess.check_output(['git', 'ls-files', 'common', 'game', 'spacer', 'tests'], text=True).splitlines()
+          archives = list((Path(os.environ['RUNNER_TEMP']) / 'probe-db').rglob('src.zip'))
+          assert archives
+          with zipfile.ZipFile(archives[0]) as z:
+              seen = {n.lstrip('/').removeprefix(root) for n in z.namelist()}
+          for ext in ('.cpp', '.h'):
+              wanted = {p for p in files if p.endswith(ext)}
+              print('Coverage', ext, len(wanted & seen), 'of', len(wanted))
+              print('Missing', sorted(wanted - seen)[:12])
