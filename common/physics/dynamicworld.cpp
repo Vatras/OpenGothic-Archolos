@@ -523,7 +523,7 @@ struct DynamicWorld::BBoxList final {
       }
     }
 
-  BBoxBody* rayTest(const btVector3& s, const btVector3& e) {
+  BBoxBody* rayTest(const btVector3& s, const btVector3& e, const BulletBody& bullet) {
     struct CallBack:btCollisionWorld::ClosestRayResultCallback {
       using ClosestRayResultCallback::ClosestRayResultCallback;
       };
@@ -534,9 +534,13 @@ struct DynamicWorld::BBoxList final {
     rayFromTrans.setOrigin(s);
     rayToTrans.setIdentity();
     rayToTrans.setOrigin(e);
-    for(auto& i:body)
+    for(auto* i:body) {
+      // A rejected hit would still set hasHit() on the shared ray callback.
+      if(i->cb==nullptr || !i->cb->acceptsProjectile(bullet))
+        continue;
       if(rayTestSingle(rayFromTrans, rayToTrans, *i, callback))
         return i;
+      }
     return nullptr;
     }
 
@@ -956,11 +960,8 @@ void DynamicWorld::moveBullet(BulletBody &b, const Tempest::Vec3& dir, uint64_t 
   CallBack callback{s,e};
   callback.m_flags = btTriangleRaycastCallback::kF_KeepUnflippedNormal | btTriangleRaycastCallback::kF_FilterBackfaces;
 
-  if(auto ptr = bboxList->rayTest(s,e)) {
-    if(ptr->cb!=nullptr) {
-      ptr->cb->onCollide(b);
-      }
-    }
+  if(auto ptr = bboxList->rayTest(s,e,b))
+    ptr->cb->onCollide(b);
 
   world->rayCast(pos, to, callback);
 
