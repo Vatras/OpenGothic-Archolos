@@ -1,9 +1,9 @@
 """Report upstream diagnostics and fail on new Cppcheck errors in the fork."""
-from collections import Counter
-from pathlib import Path
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from collections import Counter
+from pathlib import Path
 
 
 def scan(root):
