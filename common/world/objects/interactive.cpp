@@ -650,6 +650,12 @@ void Interactive::autoDetachNpc() {
       }
   }
 
+// Lighting a torch removes it from the inventory. The burning item exists
+// only in the hand until the player drops it.
+static bool usesHeldTorch(Npc& npc, size_t item) {
+  return item != size_t(-1) && npc.isUsingTorch() && item == npc.world().script().findSymbolIndex("ItLsTorchburning");
+  }
+
 bool Interactive::checkUseConditions(Npc& npc) {
   const bool isPlayer = npc.isPlayer();
 
@@ -693,7 +699,7 @@ bool Interactive::checkUseConditions(Npc& npc) {
 
     if(!useWithItem.empty()) {
       size_t it = sc.findSymbolIndex(useWithItem);
-      if(it!=size_t(-1) && npc.itemCount(it)==0) {
+      if(it != size_t(-1) && npc.itemCount(it) == 0 && !usesHeldTorch(npc, it)) {
         sc.printMobMissingItem(npc);
         return false;
         }
@@ -782,7 +788,9 @@ bool Interactive::attach(Npc& npc, Interactive::Pos& to) {
 
   if(!useWithItem.empty()) {
     size_t it = world.script().findSymbolIndex(useWithItem);
-    npc.setCurrentItem(it);
+    // Let the held torch supply the visual. A slot event would otherwise
+    // create a second copy of the burning item in the inventory.
+    npc.setCurrentItem(usesHeldTorch(npc, it) ? 0 : it);
     }
 
   if(!setPos(npc,mv))
