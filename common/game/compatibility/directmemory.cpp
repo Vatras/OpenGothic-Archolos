@@ -135,8 +135,30 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
               }
           });
       }
-    if(vm.find_symbol_by_name("ITM_GETPTR") && vm.find_symbol_by_name("KM_PERFRAME"))
+    if(vm.find_symbol_by_name("ITM_GETPTR") && vm.find_symbol_by_name("KM_PERFRAME")) {
       vm.override_function("ITM_GETPTR", [this](int32_t id) { return previewItem(id); });
+
+      // The script writes the member array address into each ingredient
+      // group's HP. Hlp_GetInstanceID and ITM_GetPtr must see the same item,
+      // including after a level change clears the VM's instance bindings.
+      using Type = zenkit::DaedalusDataType;
+      auto* init = vm.find_symbol_by_name("INIT_ITEMGROUPS_MEAT");
+      if(init && init->type()==Type::FUNCTION && init->is_const() && !init->is_external() &&
+         init->rtype()==Type::VOID && init->count()==0 && vm.find_symbol_by_name("HLP_ISITEMGROUP")) {
+        std::vector<zenkit::DaedalusSymbol*> groups;
+        for(auto& sym : vm.symbols()) {
+          if(sym.type()==Type::INSTANCE && sym.is_const() && sym.name().compare(0,5,"ITGR_")==0)
+            groups.push_back(vm.find_symbol_by_index(sym.index()));
+          }
+        vm.override_function("INIT_ITEMGROUPS_MEAT", [this,init,groups=std::move(groups)]() {
+          for(auto* sym : groups) {
+            if(previewItem(int32_t(sym->index()))!=0)
+              sym->set_instance(previewItems.at(sym->index()));
+            }
+          this->vm.unsafe_call(init);
+          });
+        }
+      }
     setupTrialogFunctions();
     }
 

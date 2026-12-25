@@ -26,7 +26,7 @@ branch may behave differently.
 | 1 | 72 / 73 | 98.6% | Quests and gameplay mechanics |
 | 2 | 50 / 52 | 96.2% | Quest endings |
 | 3 | 36 / 36 | 100% | Quest endings |
-| 4 | 29 / 40 | 72.5% | Quest endings, testing in progress |
+| 4 | 29 / 40 | 72.5% | Quest endings and a separate cooking check |
 | 5–6 | — | — | No coverage figures yet |
 
 **How to read these numbers.** Chapter 1 had 70 of 73 checks confirmed
@@ -38,6 +38,11 @@ journal entries across a save, quit and restart. We use separate saves for
 different routes. Some tests use travel shortcuts, extra supplies, damage
 protection or simulated hits. Even at 100%, other choices, optional events
 and uninterrupted playthroughs still need testing.
+
+We also tested a recipe that accepts any vegetable. After a restart, the
+game recognized a carrot, used it for one serving and kept the reusable
+salt. We used a chapter shortcut for this check, so it adds no quest to
+the table.
 
 **Save tip.** Keep several manual saves. We have seen some dialogue choices
 fail to start a quest on a second attempt. Save before important decisions
