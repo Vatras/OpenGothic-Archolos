@@ -1301,6 +1301,11 @@ void GameScript::invokePickLock(Npc& npc, int bSuccess, int bBrokenOpen) {
   vm.call_function<void>(fn, bSuccess, bBrokenOpen);
   }
 
+void GameScript::musicZoneChanged(std::string_view theme) {
+  if(dma)
+    dma->musicZoneChanged(theme);
+  }
+
 void GameScript::dmaItemTaken(Item& item) {
   if(dma)
     dma->eventItemTaken(item);

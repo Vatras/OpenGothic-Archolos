@@ -8,6 +8,7 @@
 #include <zenkit/vobs/Sound.hh>
 
 #include <mutex>
+#include <string>
 
 #include "gamemusic.h"
 
@@ -68,11 +69,10 @@ class WorldSound final {
 
     using PEffect = std::shared_ptr<Effect>;
 
-    void    tickSoundZone(Npc& player);
+    void    tickSoundZone(Npc& player, std::string& changedTheme);
     void    tickSlot(std::vector<PEffect>& eff);
     void    tickSlot(Effect& slot);
     void    initSlot(Effect& slot);
-    bool    setMusic(std::string_view zone, GameMusic::Tags tags);
 
     Sound   implAddSound(const SoundFx& s, const Tempest::Vec3& pos, float rangeMax);
     Sound   implAddSound(Tempest::SoundEffect&& s, const Tempest::Vec3& pos, float rangeMax);
@@ -85,6 +85,7 @@ class WorldSound final {
 
     uint64_t                                nextSoundUpdate=0;
     Zone*                                   currentZone = nullptr;
+    std::string                             currentTheme;
     GameMusic::Tags                         currentTags = GameMusic::Tags::Std;
 
     Tempest::Vec3                           plPos;

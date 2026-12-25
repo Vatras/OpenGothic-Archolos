@@ -98,6 +98,7 @@ class GameScript final {
     AiOuputPipe* openAiOuput();
     bool hasDma() const { return dma!=nullptr; }
     void             dmaItemTaken(Item& item);
+    void             musicZoneChanged(std::string_view theme);
     int32_t dmaWorldPointer() const;
     bool dmaTrialogFinishPending() const;
     auto damageValue(Npc& attacker, Npc& victim, const Bullet* bullet, bool spell, int32_t spellId,

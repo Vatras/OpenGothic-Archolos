@@ -22,6 +22,7 @@ class DirectMemory {
 
     // hooks
     void        eventItemTaken(Item& item);
+    void        musicZoneChanged(std::string_view theme);
     int32_t     worldPointer() const { return int32_t(memGame._ZCSESSION_WORLD); }
     void        tick(uint64_t dt);
     void        eventPlayAni(Npc& npc, std::string_view ani);
@@ -190,6 +191,7 @@ class DirectMemory {
     void        setupWinapiFunctions();
     void        setupUtilityFunctions();
     void        setupHookEngine();
+    zenkit::DaedalusSymbol*              zoneHook        = nullptr;
     zenkit::DaedalusSymbol*              itemTaken       = nullptr;
     bool                                 dispatchingItem = false;
     bool                                 registerDamageHook(int address, const zenkit::DaedalusSymbol& fn);

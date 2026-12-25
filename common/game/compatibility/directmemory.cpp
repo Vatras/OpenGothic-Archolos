@@ -1742,6 +1742,14 @@ void DirectMemory::setupStringsFunctions() {
       cursor.set_int(pos+n);
       return std::string(src,size_t(n));
       });
+    // The script's byte comparison uses x86 instructions unavailable in
+    // the VM. Compare the original bytes, including case and empty prefixes.
+    if(auto* f=vm.find_symbol_by_name("STR_STARTSWITH"); f && f->count()==2 &&
+       f->type()==zenkit::DaedalusDataType::FUNCTION && f->rtype()==zenkit::DaedalusDataType::INT) {
+      vm.override_function("STR_STARTSWITH",[](std::string_view text,std::string_view prefix) -> int {
+        return text.substr(0,prefix.size())==prefix;
+        });
+      }
     vm.override_function("STR_COMPARE",[](std::string_view a,std::string_view b){
       return a<b ? -1 : a>b ? 1 : 0;
       });
@@ -1953,6 +1961,40 @@ void DirectMemory::setupUtilityFunctions() {
     });
   }
 
+void DirectMemory::musicZoneChanged(std::string_view theme) {
+  if(!zoneHook || theme.empty() || theme.size()>4096)
+    return;
+  auto* edx = vm.find_symbol_by_name("EDX");
+  if(!edx || edx->type()!=zenkit::DaedalusDataType::INT || edx->is_member())
+    return;
+
+  // The script reads the selected music theme as a temporary zSTRING via EDX.
+  const auto self  = vm.global_self()->get_instance();
+  const auto other = vm.global_other()->get_instance();
+  const auto item  = vm.global_item()->get_instance();
+  const auto prev  = edx->get_int();
+  const auto size  = uint32_t(sizeof(zString)+theme.size()+1);
+  const auto addr  = mem32.alloc(size);
+  auto* str = static_cast<zString*>(mem32.derefv(addr,size));
+  *str = {};
+  str->ptr = addr + uint32_t(sizeof(zString));
+  str->len = int32_t(theme.size());
+  auto* data = reinterpret_cast<char*>(str+1);
+  std::memcpy(data,theme.data(),theme.size());
+  data[theme.size()] = 0;
+  edx->set_int(int32_t(addr));
+  try {
+    vm.invoke_queued(zoneHook, [] {});
+    } catch(const std::exception& e) {
+    Log::e("Music zone hook failed: ", e.what());
+    }
+  edx->set_int(prev);
+  mem32.free(addr);
+  vm.global_item()->set_instance(item);
+  vm.global_other()->set_instance(other);
+  vm.global_self()->set_instance(self);
+  }
+
 void DirectMemory::eventItemTaken(Item& item) {
   if(!itemTaken || dispatchingItem)
     return;
@@ -1982,6 +2024,11 @@ void DirectMemory::eventItemTaken(Item& item) {
 void DirectMemory::setupHookEngine() {
   vm.override_function("HookEngineI", [this](int address, int, zenkit::DaedalusFunction function) {
     auto sym = function.value;
+    if(address==0x6407C2 && sym && sym->name()=="ONZONEMUSICCHANGEDHOOK" &&
+       sym->type()==zenkit::DaedalusDataType::FUNCTION && sym->count()==0) {
+      zoneHook = sym;
+      return;
+      }
     // CoM checks player ownership and unpacking before passing the C_ITEM.
     if(address==0x70C8A8 && sym && sym->name()=="OCNPCINVENTORY__INSERT_HOOK") {
       auto* fn = vm.find_symbol_by_name("B_ONITEMTAKEN");
