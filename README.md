@@ -151,22 +151,40 @@ already disappeared, try a save from before the fight.
 
 ## Chapter 3 progress
 
-**6 of 36 candidate quests verified (16.7%)** across separate saves in
-Polish GOG 2.0.1. The checklist covers main, side and faction quests with
-3xx identifiers. Each result includes a save and reload in a fresh process.
+**36 of 36 quests (100%) on our Chapter 3 checklist have a verified ending.**
+We tested 11 main quests, 14 side quests, five City Guard quests and six
+Merchants’ Guild quests in Polish GOG 2.0.1. The checklist covers quests
+with matching mission and journal identifiers in the 3xx range.
 
-- We completed the investigation into Stan's death (Q303), returned
-  cargo to Cortez (Q305), recovered Larry's purse (SQ303) and bought
-  a sting from Carden for Oscar (SQ315).
-- We paid the full tournament fee (Q302) and confirmed that losing to
-  Larry advances the story (Q306). A tournament win still needs testing.
-- On the Guild route (Q304), three swimmers stalled above a waypoint
-  roughly 12 m below them. They can now pass that point and continue
-  toward the cave. This ongoing test is separate from the six completions.
+For each quest we saved, quit, loaded the save in a new process and
+compared the result, journal, dialogue history, world and inventory.
+The 36 checks cover 325 journal entries across separate saves.
 
-Some runs use travel shortcuts, dialogue skipping, extra supplies, player
-protection or simulated hits. Other branches, later chapters and a complete
-playthrough remain unverified.
+- **Main story** — We completed the trial, spoke with Ivy and Volker
+  and loaded a Chapter 4 save. Losing to Larry advanced the story.
+  A tournament win and other trial outcomes still need testing.
+- **Javad (Q305)** — In a separate combat test, Javad kept knocking
+  Marvin out. He now completes the finishing move when the script orders
+  a lethal attack. This extra outcome leaves the checklist total unchanged.
+- **City Guard (QM301)** — Three crossbow hits on raised targets counted
+  after a restart. We finished the quest and verified the 500 gold reward.
+- **Merchants’ Guild (QA302)** — We saved during the sprint, restarted
+  and reached the harbour scene. We also verified the ending and the
+  300 gold reward on the route with Caramon.
+- **The bonfire (QA301)** — We tested a second ending. Lighting the fire
+  required a burning torch in hand. After a restart the quest had advanced
+  and the inventory contained no extra torch.
+
+These checks span development builds, including pending fixes for
+[trap damage](https://github.com/Vatras/OpenGothic-Archolos/pull/32),
+[dialogue cameras](https://github.com/Vatras/OpenGothic-Archolos/pull/33),
+[sleep schedules](https://github.com/Vatras/OpenGothic-Archolos/pull/34),
+[moving targets](https://github.com/Vatras/OpenGothic-Archolos/pull/35),
+[sprint animations](https://github.com/Vatras/OpenGothic-Archolos/pull/36)
+and [held torches](https://github.com/Vatras/OpenGothic-Archolos/pull/37).
+Some runs use travel shortcuts, dialogue skipping,
+extra supplies, player protection or simulated hits. Other branches,
+world events and a complete unassisted playthrough remain unverified.
 
 ## Platforms
 

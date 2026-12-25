@@ -3025,7 +3025,8 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         clearGoTo();
         queue.pushFront(std::move(act));
         }
-      else if(!implTurnTo(*act.target,dt)) {
+      // As in AI_TurnToNpc, a true result means the turn is still in progress.
+      else if(!isRotationAllowed() || implTurnTo(*act.target,dt)) {
         queue.pushFront(std::move(act));
         }
       else if(canFinish(*act.target)){
