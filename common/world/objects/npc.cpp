@@ -4589,8 +4589,14 @@ void Npc::addRoutine(gtime s, gtime e, uint32_t callback, std::string_view point
 
 void Npc::excRoutine(size_t callback) {
   // Adapted from touch-ui 8eb9b4a. End only the displaced scheduled state.
-  const bool scheduled = aiState.funcIni.isValid() && isInRoutine(aiState.funcIni);
   const auto oldState = aiState.funcIni;
+  // TA_Sleep starts ZS_GotoBed, which hands control to ZS_Sleep.
+  // A save can already contain a replacement schedule, so check the
+  // recorded transition before the new routine sends the NPC elsewhere.
+  const bool sleeping = oldState.isValid() && aiPrevState.isValid() && owner.script().hasDma() &&
+                        std::string_view(owner.script().aiState(oldState).name()) == "ZS_SLEEP" &&
+                        std::string_view(owner.script().aiState(aiPrevState).name()) == "ZS_GOTOBED";
+  const bool scheduled = oldState.isValid() && (isInRoutine(oldState) || sleeping);
   routines.clear();
   owner.script().invokeState(this,currentOther,currentVictim,callback);
   if(isPlayer() || !owner.script().hasDma())
