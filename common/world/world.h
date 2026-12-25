@@ -15,6 +15,7 @@
 #include "graphics/lightgroup.h"
 #include "graphics/meshobjects.h"
 #include "game/gamescript.h"
+#include "game/containerrepair.h"
 #include "physics/dynamicworld.h"
 #include "worldobjects.h"
 #include "worldsound.h"
@@ -211,9 +212,7 @@ class World final {
 
   private:
     const zenkit::IFocus& searchPolicy(const Npc& pl, TargetCollect& collAlgo, TargetType& collType, WorldObjects::SearchFlg& opt) const;
-    bool                                  collectContainerRepair = false;
-    bool                                  parsedContainers = false;
-    std::vector<std::pair<Interactive*,std::string>> pendingContainers;
+    ContainerRepair<Interactive>          containerRepair;
     std::string                           wname;
     GameSession&                          game;
 
