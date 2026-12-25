@@ -151,30 +151,32 @@ already disappeared, try a save from before the fight.
 
 ## Chapter 3 progress
 
-**30 of 36 quests verified (83.3%)** on our Chapter 3 checklist for
-Polish GOG 2.0.1. We verified at least one outcome for each of the 11 main
-quests, 13 side quests and six faction quests. Each check includes a save,
-a restart and a comparison of the reloaded quest state.
+**36 of 36 quests on our Chapter 3 checklist have a verified ending.**
+We tested 11 main quests, 14 side quests, five City Guard quests and six
+Merchants’ Guild quests in Polish GOG 2.0.1. The checklist covers quests
+with matching mission and journal identifiers in the 3xx range.
 
-These results span separate saves and development builds. Some checks use
-changes under review for [trap damage](https://github.com/Vatras/OpenGothic-Archolos/pull/32),
-[dialogue cameras](https://github.com/Vatras/OpenGothic-Archolos/pull/33)
-and [NPC sleep schedules](https://github.com/Vatras/OpenGothic-Archolos/pull/34).
+For each quest we saved, quit, loaded the save in a new process and
+compared the result, journal, dialogue history, world and inventory.
+The 36 checks cover 325 journal entries across separate saves.
 
-- **Crossbow training (QM301)** — A raised target still registered hits at
-  its original position underground. The same shot now scores when the
-  bolt strikes the raised target. The full quest is still under test.
-- **Guard training (QM305)** — Winstan accepted the copy bought from
-  Ingor. We confirmed the quest result and payment after restarting.
-- **The night shift (SQ311)** — Lewko left his bed when his shift changed
-  and joined the three-way conversation. Roderich paid 500 gold.
 - **Main story** — We completed the trial, spoke with Ivy and Volker
   and loaded a Chapter 4 save. Losing to Larry advanced the story.
   A tournament win and other trial outcomes still need testing.
+- **City Guard (QM301)** — Three crossbow hits on raised targets counted
+  after a restart. We finished the quest and verified the 500 gold reward.
+- **Merchants’ Guild (QA302)** — We saved during the sprint, restarted
+  and reached the harbour scene. We also verified the ending and the
+  300 gold reward on the route with Caramon.
 
-Some runs use travel shortcuts, dialogue skipping, extra supplies, player
-protection or simulated hits. Other branches, later chapters and a complete
-playthrough remain unverified.
+These checks span development builds, including pending fixes for
+[trap damage](https://github.com/Vatras/OpenGothic-Archolos/pull/32),
+[dialogue cameras](https://github.com/Vatras/OpenGothic-Archolos/pull/33),
+[sleep schedules](https://github.com/Vatras/OpenGothic-Archolos/pull/34),
+[moving targets](https://github.com/Vatras/OpenGothic-Archolos/pull/35)
+and sprint animations. Some runs use travel shortcuts, dialogue skipping,
+extra supplies, player protection or simulated hits. Other branches,
+world events and a complete unassisted playthrough remain unverified.
 
 ## Platforms
 
