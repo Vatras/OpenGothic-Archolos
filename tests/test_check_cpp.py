@@ -1,12 +1,22 @@
 """Regression tests for the upstream comparison. Requires cppcheck on PATH."""
-from pathlib import Path
+import os
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 CHECK = Path(__file__).resolve().parents[1] / 'scripts/check-cpp.py'
+
+
+class Annotations(unittest.TestCase):
+    def test_command_characters(self):
+        annotation = runpy.run_path(str(CHECK))['annotation']
+        self.assertEqual(
+            annotation('a%,:\r\n.cpp', 7, 'id', 'x%0A\r\n::warning::oops'),
+            '::error file=a%25%2C%3A%0D%0A.cpp,line=7::[id] x%250A%0D%0A::warning::oops')
 
 
 @unittest.skipUnless(shutil.which('cppcheck'), 'requires cppcheck on PATH')
@@ -23,10 +33,14 @@ class CppcheckComparison(unittest.TestCase):
         (self.root / 'tests').mkdir()
 
     def compare(self, status, summary):
-        result = subprocess.run([sys.executable, CHECK, self.base], cwd=self.root,
-                                capture_output=True, text=True)
+        result = subprocess.run([sys.executable, CHECK, self.base], cwd=self.root, check=False,
+                                capture_output=True, text=True, env=dict(os.environ, GITHUB_ACTIONS='true'))
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         self.assertIn(summary, result.stdout)
+        messages = result.stdout.splitlines()[:-1]
+        self.assertEqual(len(messages), status)
+        if status:
+            self.assertRegex(messages[0], r'^::error file=(spacer|tests)/probe\.cpp,line=\d+::\[zerodiv\]')
 
     def test_spacer_counts_duplicates_after_line_shifts(self):
         error = 'int first() {\n  return 1 / 0;\n}\n'
