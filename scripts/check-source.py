@@ -1,9 +1,9 @@
 """Check the Git index, including files added with git add --force."""
-from pathlib import Path
 import hashlib
 import os
 import re
 import subprocess
+from pathlib import Path
 
 os.chdir(Path(__file__).resolve().parents[1])
 

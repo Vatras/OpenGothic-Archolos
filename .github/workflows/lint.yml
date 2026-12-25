@@ -1,0 +1,56 @@
+name: Automation lint
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [archolos]
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
+      - 'scripts/**/*.sh'
+      - 'scripts/**/*.py'
+      - '.github/scripts/**/*.py'
+      - '.shellcheckrc'
+      - '.github/actionlint.yaml'
+      - 'zizmor.yml'
+      - '.github/zizmor.yml'
+      - 'ruff.toml'
+      - '.ruff.toml'
+      - 'pyproject.toml'
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Workflows and scripts (advisory)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install lint tools
+        run: |
+          archive=actionlint_1.7.12_linux_amd64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/rhysd/actionlint/releases/download/v1.7.12/$archive" -o "$RUNNER_TEMP/$archive"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/$archive" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install --only-binary=:all: zizmor==1.33.1 ruff==0.17.8 shellcheck-py==0.12.0.1
+          echo "$RUNNER_TEMP/lint/bin" >> "$GITHUB_PATH"
+      - name: Check GitHub Actions
+        run: '"$RUNNER_TEMP/actionlint"'
+      - name: Audit workflow permissions and actions
+        if: ${{ !cancelled() }}
+        run: |
+          paths=(.github/workflows)
+          if [[ -d .github/actions ]]; then paths+=(.github/actions); fi
+          zizmor --offline --format=github "${paths[@]}"
+      - name: Check shell scripts
+        if: ${{ !cancelled() }}
+        run: git ls-files -z 'scripts/*.sh' | xargs -0 -r shellcheck
+      - name: Check Python scripts
+        if: ${{ !cancelled() }}
+        run: ruff check --output-format=github scripts .github/scripts
