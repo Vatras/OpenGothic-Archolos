@@ -2680,7 +2680,7 @@ bool GameScript::npc_checkinfo(std::shared_ptr<zenkit::INpc> npcRef, int imp) {
   // before it clears the player's dialogue flag. Keep ongoing exchanges intact.
   // Scripts that suppress the dialogue camera can rely on a greeting to
   // advance the cutscene itself.
-  if(dma && imp != 0 && hero->isPlayer() && world().currentCs() != nullptr && !dma->dialogCameraDisabled() &&
+  if(dma && imp != 0 && hero->isPlayer() && world().currentCs() != nullptr && dma->dialogCameraEnabled() &&
      !owner.isInDialog() && !n->isTalk())
     return false;
 

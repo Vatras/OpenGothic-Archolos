@@ -734,7 +734,8 @@ void DirectMemory::setupEngineMemory() {
 
   // DIACAM_DISABLE patches StartDialogCam to return immediately (ret 4).
   // Observe the script's write in virtual memory and let DIACAM_ENABLE undo it.
-  if(vm.find_symbol_by_name("DIACAM_DISABLE") && vm.find_symbol_by_name("DIACAM_ENABLE"))
+  observesDialogCamera = vm.find_symbol_by_name("DIACAM_DISABLE") && vm.find_symbol_by_name("DIACAM_ENABLE");
+  if(observesDialogCamera)
     mem32.pin(&dialogCameraEntry, 0x4B20F0, sizeof(dialogCameraEntry), "zCAICamera::StartDialogCam");
 
   const ptr32_t INGAME_MENU_INSTANCE = 8980576;

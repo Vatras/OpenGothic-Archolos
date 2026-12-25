@@ -28,7 +28,7 @@ class DirectMemory {
     void        archiveLeGo(Serialize& file, bool reading);
     Npc*        triaRedirect(Npc* npc);
     bool        trialogFinishPending() const;
-    bool        dialogCameraDisabled() const { return dialogCameraEntry == 0x100004C2u; }
+    bool        dialogCameraEnabled() const { return observesDialogCamera && dialogCameraEntry != 0x100004C2u; }
     auto damageValue(Npc& attacker, Npc& victim, const Bullet* bullet, bool spell, int32_t spellId,
                      DamageCalculator::Damage& damage, CollideMask mask, bool& dontKill) -> DamageCalculator::Val;
 
@@ -207,5 +207,6 @@ class DirectMemory {
     void        restorePersistentStrings();
     void        setupWorldFunctions();
 
-    uint32_t dialogCameraEntry = 0;
+    bool     observesDialogCamera = false;
+    uint32_t dialogCameraEntry    = 0;
   };
