@@ -142,7 +142,9 @@ void AbstractTrigger::onGotoMsg(const TriggerEvent&) {
   }
 
 void AbstractTrigger::moveEvent() {
-  boxNpc.setPosition(position()+bboxOrigin);
+  const auto center = position() + bboxOrigin;
+  boxNpc.setPosition(center);
+  box.setPosition(center);
   }
 
 bool AbstractTrigger::hasTicksEnabled() const {

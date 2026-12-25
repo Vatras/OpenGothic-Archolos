@@ -245,6 +245,7 @@ class DynamicWorld final {
         ~BBoxBody();
 
         BBoxBody& operator=(BBoxBody&& other);
+        void      setPosition(const Tempest::Vec3& pos);
 
       private:
         DynamicWorld*       owner = nullptr;

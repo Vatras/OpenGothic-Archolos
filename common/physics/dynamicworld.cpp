@@ -1508,6 +1508,11 @@ DynamicWorld::BBoxBody& DynamicWorld::BBoxBody::operator=(BBoxBody&& other) {
   return *this;
   }
 
+void DynamicWorld::BBoxBody::setPosition(const Tempest::Vec3& pos) {
+  if(obj != nullptr)
+    obj->getWorldTransform().setOrigin(CollisionWorld::toMeters(pos));
+  }
+
 DynamicWorld::BBoxBody::~BBoxBody() {
   if(owner==nullptr)
     return;
