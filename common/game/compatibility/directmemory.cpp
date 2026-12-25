@@ -212,29 +212,41 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
       return fn.value ? int32_t(fn.value->index()) : 0;
       });
 
-  // A journal request from a frame callback may have no speaker. AI_LogEntry
-  // queues B_LogEntry on SELF, so borrow the hero only for this invocation.
-  auto* logEntry = vm.find_symbol_by_name("AI_LOGENTRY");
-  if(logEntry && logEntry->type() == zenkit::DaedalusDataType::FUNCTION && !logEntry->is_external() &&
-     logEntry->count()==2 && vm.find_symbol_by_name("KM_PERFRAME") && vm.find_symbol_by_name("AI_FUNCTION_SS")) {
-    auto queueEntry = [this,logEntry](zenkit::DaedalusVm& machine) -> zenkit::DaedalusNakedCall {
-      auto* self = machine.global_self();
-      auto* hero = gameScript.world().player();
-      if(self && !self->get_instance() && hero) {
-        struct ResetSelf {
-          zenkit::DaedalusSymbol& symbol;
-          ~ResetSelf() { symbol.set_instance(nullptr); }
-          } reset{*self};
-        self->set_instance(hero->handlePtr());
-        if(std::getenv("ARCHOLOS_TEST"))
-          Log::i("JOURNAL fallback=hero");
-        machine.unsafe_call(logEntry);
-        } else {
-        machine.unsafe_call(logEntry);
-        }
-      return {};
-    };
-    vm.override_function("AI_LOGENTRY", queueEntry);
+  // Frame callbacks can queue journal notifications without a speaker.
+  // LOG_SETSTATUS only queues them during dialogue. Keep its immediate HUD
+  // path unchanged, and never replace a speaker supplied by the script.
+  if(vm.find_symbol_by_name("KM_PERFRAME")) {
+    using Type = zenkit::DaedalusDataType;
+    auto bindJournal = [this,&vm](const char* name, bool status) {
+      auto* fn = vm.find_symbol_by_name(name);
+      if(!fn || fn->type()!=Type::FUNCTION || fn->is_external() || fn->rtype()!=Type::VOID ||
+         fn->count()!=(status ? 3 : 2) || !vm.find_symbol_by_name(status ? "AI_PRINTS_EXT_QUEST" : "AI_FUNCTION_SS"))
+        return;
+      auto params = vm.find_parameters_for_function(fn);
+      if(params[0].type()!=(status ? Type::INT : Type::STRING) || params[1].type()!=Type::STRING ||
+         (status && params[2].type()!=Type::INT))
+        return;
+      vm.override_function(name, [this,fn,status](zenkit::DaedalusVm& machine) -> zenkit::DaedalusNakedCall {
+        auto* self = machine.global_self();
+        auto& world = gameScript.world();
+        auto* hero = world.player();
+        if(self && !self->get_instance() && hero && (!status || world.isInDialog())) {
+          struct ResetSelf {
+            zenkit::DaedalusSymbol& symbol;
+            ~ResetSelf() { symbol.set_instance(nullptr); }
+            } reset{*self};
+          self->set_instance(hero->handlePtr());
+          if(std::getenv("ARCHOLOS_TEST"))
+            Log::i(status ? "JOURNAL status=hero" : "JOURNAL fallback=hero");
+          machine.unsafe_call(fn);
+          } else {
+          machine.unsafe_call(fn);
+          }
+        return {};
+        });
+      };
+    bindJournal("AI_LOGENTRY",false);
+    bindJournal("LOG_SETSTATUS",true);
     }
 
   // Adapted from touch-ui 8eb9b4a. Interactive already persists its focus symbol.

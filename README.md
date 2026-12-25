@@ -6,7 +6,7 @@ natively on macOS with Metal. The Polish edition has been tested with voice
 acting, fullscreen play, a mouse and keyboard, and saves across restarts.
 
 [Chapter 1](#chapter-1-progress) · [Chapter 2](#chapter-2-progress) · [Chapter 3](#chapter-3-progress) ·
-[Platforms](#platforms) ·
+[Chapter 4](#chapter-4-progress) · [Platforms](#platforms) ·
 [Build on macOS](#build-instructions) · [Launch](#command-line-arguments)
 
 > **Before you start**
@@ -167,6 +167,22 @@ Polish GOG 2.0.1. The checklist covers main, side and faction quests with
 Some runs use travel shortcuts, dialogue skipping, extra supplies, player
 protection or simulated hits. Other branches, later chapters and a complete
 playthrough remain unverified.
+
+## Chapter 4 progress
+
+**5 of 40 quests (12.5%) on our Chapter 4 checklist have a verified ending.**
+The checklist includes matching mission and journal IDs in the 4xx range
+across both factions. These results come from local development builds
+with Polish GOG 2.0.1. Some fixes are still under review.
+
+- After Q400 and Q401, we helped Baes fight the orcs in Q403. The next
+  quest now shows its notification while the conversation is still open.
+  After restarting, the journal and the mine permit both carried over.
+- We spared the last creature in SQ409 and bought a house in SQ411.
+  Separate restarts confirmed the scroll reward and the house key.
+
+These tests use separate saves, travel shortcuts, player protection,
+extra gold or simulated spell hits. They cover one ending per quest.
 
 ## Platforms
 
