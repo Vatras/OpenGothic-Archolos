@@ -233,6 +233,7 @@ class DynamicWorld final {
     struct BBoxCallback {
       BBoxCallback() = default;
       virtual ~BBoxCallback()=default;
+      virtual bool acceptsProjectile(const BulletBody&) const { return true; }
       virtual void onCollide(BulletBody& other){(void)other;}
       };
 
@@ -245,6 +246,7 @@ class DynamicWorld final {
         ~BBoxBody();
 
         BBoxBody& operator=(BBoxBody&& other);
+        void      setPosition(const Tempest::Vec3& pos);
 
       private:
         DynamicWorld*       owner = nullptr;
