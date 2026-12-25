@@ -151,7 +151,7 @@ already disappeared, try a save from before the fight.
 
 ## Chapter 3 progress
 
-**6 of 36 candidate quests verified (16.7%)** across separate saves in
+**10 of 36 candidate quests verified (27.8%)** across separate saves in
 Polish GOG 2.0.1. The checklist covers main, side and faction quests with
 3xx identifiers. Each result includes a save and reload in a fresh process.
 
@@ -160,9 +160,14 @@ Polish GOG 2.0.1. The checklist covers main, side and faction quests with
   a sting from Carden for Oscar (SQ315).
 - We paid the full tournament fee (Q302) and confirmed that losing to
   Larry advances the story (Q306). A tournament win still needs testing.
-- On the Guild route (Q304), three swimmers stalled above a waypoint
-  roughly 12 m below them. They can now pass that point and continue
-  toward the cave. This ongoing test is separate from the six completions.
+- On the Guard route, we questioned Ben and gave him the antidote (Q307),
+  spoke with Ivy (Q301), and reported to Roderich (Q312). The reward
+  and the start of the next investigation survived a restart.
+- On the Guild route (Q304), all three swimmers reached the cave.
+  The spike trap now damages the guards and the scene continues. We
+  confirmed the ending where the smuggler escapes, with player protection
+  during the fight. The old save needed [container recovery](#recovering-missing-items-in-older-saves)
+  to collect enough leaves for the trap.
 
 Some runs use travel shortcuts, dialogue skipping, extra supplies, player
 protection or simulated hits. Other branches, later chapters and a complete
