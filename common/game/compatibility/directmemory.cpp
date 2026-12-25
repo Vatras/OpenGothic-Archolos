@@ -586,11 +586,11 @@ void DirectMemory::setupIkarusLoops() {
     count->set_access_trap_enable(true);
     }
   vm.register_access_trap([this, names, count](zenkit::DaedalusSymbol& i) {
-    if(&i == names || &i == count)
-      vm.push_int(readActiveOverlays(&i == count));
-    else
-      loop_trap(&i);
-    });
+        if(&i == names || &i == count)
+          vm.push_int(readActiveOverlays(&i == count));
+        else
+          loop_trap(&i);
+      });
 
   for(auto& i:vm.symbols()) {
     if(i.type()!=zenkit::DaedalusDataType::FUNCTION)
@@ -940,9 +940,11 @@ int32_t DirectMemory::readActiveOverlays(bool count) {
     size += uint32_t(len + 1);
     }
   if(size>overlayCapacity) {
-    auto ptr = mem32.realloc(overlayBuffer, size);
+    // Every byte is rebuilt below. Keep the last valid buffer on failure.
+    auto ptr = mem32.alloc(size, "Active overlay names");
     if(!ptr)
       return 0;
+    mem32.free(overlayBuffer);
     overlayBuffer   = ptr;
     overlayCapacity = size;
     }
