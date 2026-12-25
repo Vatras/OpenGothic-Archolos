@@ -151,26 +151,27 @@ already disappeared, try a save from before the fight.
 
 ## Chapter 3 progress
 
-**15 of 36 candidate quests verified (41.7%)** across development builds
-of the engine with Polish GOG 2.0.1, including the [trap fix](https://github.com/Vatras/OpenGothic-Archolos/pull/32).
-The checklist covers 3xx main, side and faction quests. Each result includes
-a save and reload in a fresh process.
+**30 of 36 quests verified (83.3%)** on our Chapter 3 checklist for
+Polish GOG 2.0.1. We verified at least one outcome for each of the 11 main
+quests, 13 side quests and six faction quests. Each check includes a save,
+a restart and a comparison of the reloaded quest state.
 
-- All 11 main quests on the checklist have at least one verified outcome
-  across separate Guard and Guild saves. We completed the trial, spoke
-  with Ivy and Volker, and confirmed the 800 gold reward after restarting
-  in Chapter 4.
-- During the funeral, a greeting could interrupt the camera sequence
-  and prevent later conversations. With the fix, Mailor waited until
-  the camera finished and we could question Trimegisto and Sachs.
-- On the Guild route (Q304), three swimmers reached the cave and the
-  trap hit the guards. The smuggler escaped. We used player protection
-  and [container recovery](#recovering-missing-items-in-older-saves) on an older save.
-- We completed four side quests, including the mine report to Roderich
-  (SQ301). The fight used simulated spell hits. We also recovered Larry's
-  purse (SQ303) and bought a sting for Oscar (SQ315).
-- Losing to Larry advanced the story. A tournament win and other
-  outcomes of the trial still need testing.
+These results span separate saves and development builds. Some checks use
+changes under review for [trap damage](https://github.com/Vatras/OpenGothic-Archolos/pull/32),
+[dialogue cameras](https://github.com/Vatras/OpenGothic-Archolos/pull/33)
+and [NPC sleep schedules](https://github.com/Vatras/OpenGothic-Archolos/pull/34).
+
+- **Camera scenes (Q309 and CQ005)** — Mailor waits until the funeral
+  ends to approach the player. During Runar's ritual, the ambush dialogue
+  still starts on cue and the camera returns to the player. We also
+  verified the route where Runar survives.
+- **Guard training (QM305)** — Winstan accepted the copy bought from
+  Ingor. We confirmed the quest result and payment after restarting.
+- **The night shift (SQ311)** — Lewko left his bed when his shift changed
+  and joined the three-way conversation. Roderich paid 500 gold.
+- **Main story** — We completed the trial, spoke with Ivy and Volker
+  and loaded a Chapter 4 save. Losing to Larry advanced the story.
+  A tournament win and other trial outcomes still need testing.
 
 Some runs use travel shortcuts, dialogue skipping, extra supplies, player
 protection or simulated hits. Other branches, later chapters and a complete
