@@ -1,7 +1,7 @@
 #!/bin/sh
 # Apply only to the upstream revision used by this branch.
 set -eu
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root/lib/ZenKit"
 patch="$root/patches/zenkit-archolos.patch"
 if [ "$(git rev-parse --verify HEAD)" != ddf27decd5eeb48ec715e6e66e5f5072c51d88ee ]; then

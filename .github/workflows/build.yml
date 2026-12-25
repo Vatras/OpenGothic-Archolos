@@ -147,20 +147,6 @@ jobs:
         run: |
           test "$(uname -m)" = arm64
           brew install glslang
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ccache ninja-build glslang-tools libasound2-dev libx11-dev libxcursor-dev libvulkan-dev
-          echo "VULKAN_SDK=$GITHUB_WORKSPACE/vulkan-headers" >> "$GITHUB_ENV"
-      - name: Use Vulkan headers matching upstream on Linux
-        if: runner.os == 'Linux'
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: KhronosGroup/Vulkan-Headers
-          ref: e3b1eec08173d6b825cd3ac88c885a63b621504a # v1.4.357
-          path: vulkan-headers
-          persist-credentials: false
       - name: Install Windows dependencies
         if: runner.os == 'Windows'
         uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
@@ -179,37 +165,17 @@ jobs:
       - name: Test and build on macOS
         if: runner.os == 'macOS'
         run: bash scripts/ci-build.sh
-      - name: Identify Linux compiler cache
-        if: runner.os == 'Linux'
-        id: linux-key
-        run: echo "prefix=ubuntu-24.04-${{ runner.arch }}-gcc-$(gcc -dumpfullversion)-RelWithDebInfo-v1-" >> "$GITHUB_OUTPUT"
-      - name: Restore Linux compiler cache
-        if: runner.os == 'Linux'
-        id: linux-cache
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: ${{ runner.temp }}/opengothic-ccache
-          key: ${{ steps.linux-key.outputs.prefix }}${{ github.sha }}
-          restore-keys: ${{ steps.linux-key.outputs.prefix }}
       - name: Test and build on Linux
         if: runner.os == 'Linux'
-        env:
-          CCACHE_DIR: ${{ runner.temp }}/opengothic-ccache
-          CCACHE_MAXSIZE: 1G
-          CCACHE_COMPILERCHECK: content
-          CMAKE_C_COMPILER_LAUNCHER: ccache
-          CMAKE_CXX_COMPILER_LAUNCHER: ccache
-        run: |
-          ccache --zero-stats
-          time bash scripts/ci-build.sh
-          ccache --show-stats
-          du -sh "$CCACHE_DIR"
+        id: linux
+        # actionlint 1.7.12 requires the checkout-relative syntax.
+        uses: ./.github/actions/linux-build  # zizmor: ignore[self-repository]
       - name: Save Linux compiler cache
-        if: runner.os == 'Linux' && github.event_name == 'push' && github.ref == 'refs/heads/archolos' && steps.linux-cache.outputs.cache-hit != 'true'
+        if: runner.os == 'Linux' && github.event_name == 'push' && github.ref == 'refs/heads/archolos' && steps.linux.outputs.hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ${{ runner.temp }}/opengothic-ccache
-          key: ${{ steps.linux-cache.outputs.cache-primary-key }}
+          key: ${{ steps.linux.outputs.key }}
       - name: Restore Windows compiler cache
         if: runner.os == 'Windows'
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
