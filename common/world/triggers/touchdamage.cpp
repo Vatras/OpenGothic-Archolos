@@ -29,7 +29,12 @@ void TouchDamage::onIntersect(Npc& n) {
 void TouchDamage::tick(uint64_t dt) {
   AbstractTrigger::tick(dt);
 
-  if(world.tickCount()<=repeatTimeout)
+  if(intersections().empty()) {
+    disableTicks();
+    return;
+    }
+  // A script can toggle collision while the same NPC remains inside.
+  if(!acceptsTouch() || world.tickCount() <= repeatTimeout)
     return;
 
   for(auto npc:intersections()) {
@@ -52,13 +57,10 @@ void TouchDamage::tick(uint64_t dt) {
     }
 
   repeatTimeout = world.tickCount() + uint64_t(repeatDelaySec*1000);
-
-  if(intersections().empty())
-    disableTicks();
   }
 
 void TouchDamage::takeDamage(Npc& npc, int32_t val, int32_t prot) {
-  if(prot<0) // Filter immune
+  if(prot < 0 || val <= prot)
     return;
-  npc.changeHitpoints(std::max(val-prot,0));
+  npc.changeHitpoints(prot - val);
   }

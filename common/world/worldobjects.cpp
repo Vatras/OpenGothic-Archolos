@@ -272,8 +272,7 @@ void WorldObjects::tick(uint64_t dt, uint64_t dtPlayer) {
   for(auto& i:interactiveObj)
     i->tick(dt);
 
-  for(auto i:triggersTk)
-    i->tick(dt);
+  triggersTk.tick(dt);
 
   tickTriggers(dt);
 
@@ -622,19 +621,11 @@ bool WorldObjects::triggerOnStart(bool firstTime) {
   }
 
 void WorldObjects::enableTicks(AbstractTrigger& t) {
-  for(auto& i:triggersTk)
-    if(i==&t)
-      return;
-  triggersTk.push_back(&t);
+  triggersTk.enable(t);
   }
 
 void WorldObjects::disableTicks(AbstractTrigger& t) {
-  for(auto& i:triggersTk)
-    if(i==&t) {
-      i = triggersTk.back();
-      triggersTk.pop_back();
-      return;
-      }
+  triggersTk.disable(t);
   }
 
 void WorldObjects::setCurrentCs(CsCamera* cs) {

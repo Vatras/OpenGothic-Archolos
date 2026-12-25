@@ -80,6 +80,7 @@ class AbstractTrigger : public Vob {
     void                         moveEvent() override;
 
     bool                         hasTicksEnabled() const;
+    bool                         acceptsTouch() const { return touchEnabled && isEnabled(); }
     void                         enableTicks();
     void                         disableTicks();
     const std::vector<Npc*>&     intersections() const;

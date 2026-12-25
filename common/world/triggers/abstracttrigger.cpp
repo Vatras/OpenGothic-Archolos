@@ -26,6 +26,9 @@ AbstractTrigger::AbstractTrigger(Vob* parent, World &world, const zenkit::Virtua
 
   using zenkit::VirtualObjectType;
 
+  if(data.type == VirtualObjectType::oCTouchDamage && world.script().hasSymbolName("CHANGEVOBCOLLISION"))
+    touchEnabled = data.cd_dynamic;
+
   if(data.type == VirtualObjectType::zCTrigger            || data.type == VirtualObjectType::zCTriggerList ||
      data.type == VirtualObjectType::oCTriggerScript      || data.type == VirtualObjectType::zCMover ||
      data.type == VirtualObjectType::oCTriggerChangeLevel || data.type == VirtualObjectType::oCCSTrigger) {
@@ -157,13 +160,11 @@ bool AbstractTrigger::setVobVisual(bool, bool collide) {
   }
 
 void AbstractTrigger::onIntersect(Npc& n) {
-  if(!touchEnabled)
+  if(!acceptsTouch())
     return;
   if(vobType==zenkit::VirtualObjectType::zCMover || vobType==zenkit::VirtualObjectType::zCCSCamera)
     return;
   if((n.isPlayer() ? !respondToPlayer : !respondToNpc) || !reactToOnTouch)
-    return;
-  if(!isEnabled())
     return;
   if(boxNpc.intersections().size()>0) {
     // enableTicks();
