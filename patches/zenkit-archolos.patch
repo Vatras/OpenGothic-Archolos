@@ -14,10 +14,10 @@ index 17a81ee..eebb09a 100644
  		ZKAPI std::shared_ptr<DaedalusInstance> unsafe_get_gi();
  		ZKAPI void unsafe_set_gi(std::shared_ptr<DaedalusInstance> i);
 diff --git a/include/zenkit/addon/daedalus.hh b/include/zenkit/addon/daedalus.hh
-index 0773c39..7282809 100644
+index 0773c39..3c716fe 100644
 --- a/include/zenkit/addon/daedalus.hh
 +++ b/include/zenkit/addon/daedalus.hh
-@@ -209,6 +209,13 @@ namespace zenkit {
+@@ -209,6 +209,15 @@ namespace zenkit {
  		var int32_t senses_range;
  		var int32_t aivar[aivar_count];
  		var string wp;
@@ -28,6 +28,8 @@ index 0773c39..7282809 100644
 +		string compat_body_visual;
 +		string compat_head_visual;
 +		int32_t compat_home_world = 0;
++		int32_t compat_focus_vob = 0;
++		int32_t compat_interact_mob = 0;
  		var int32_t exp;
  		var int32_t exp_next;
  		var int32_t lp;

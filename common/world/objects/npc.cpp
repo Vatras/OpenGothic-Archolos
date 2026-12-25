@@ -3417,7 +3417,7 @@ void Npc::commitSpell() {
       }
     }
 
-  if(active->isSpell()) {
+  if(active->isSpell() && !(isPlayer() && owner.script().keepSpellScroll(splId))) {
     size_t cnt = active->count();
     invent.delItem(active->clsId(),1,*this);
     if(cnt<=1) {

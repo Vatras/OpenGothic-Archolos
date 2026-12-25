@@ -67,6 +67,10 @@ class Interactive : public Vob {
     bool                isLadder() const;
     std::string_view    pickLockCode() const { return pickLockStr; }
     void                setAsCracked(bool c) { isLockCracked = c; }
+    bool                isLocked() const { return (isContainer() || isDoor()) && locked && !isLockCracked; }
+    std::string_view    keyName() const { return keyInstance; }
+    uint32_t            lockProgress() const { return spellProgress; }
+    void                setLockProgress(uint32_t n) { spellProgress = n<=pickLockStr.size() ? n : 0; }
     bool                isCracked() const { return isLockCracked; }
     bool                needToLockpick(const Npc& pl) const;
 
@@ -169,6 +173,7 @@ class Interactive : public Vob {
     int32_t             state         = -1;
     bool                reverseState  = false;
     bool                loopState     = false;
+    uint32_t            spellProgress = 0;
     bool                isLockCracked = false;
 
     uint64_t            waitAnim      = 0;

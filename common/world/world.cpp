@@ -515,6 +515,21 @@ Focus World::findFocus(const Npc &pl, const Focus& def) {
     optNpc.rangeMax = std::max(optNpc.rangeMax, policy.npc_longrange);
     }
 
+  // Use the active spell's parameters for interactive-only magic. Normal
+  // mage focus can have a negative mob priority and would discard the target.
+  if(collType==TARGET_TYPE_MOB && script().hasDma()) {
+    if(auto weapon=pl.inventory().activeWeapon()) {
+      auto& spell = script().spellDesc(weapon->spellId());
+      optMob.rangeMin = 0.f;
+      optMob.rangeMax = float(spell.target_collect_range);
+      optMob.azi      = float(spell.target_collect_azi);
+      optMob.collectType = collType;
+      if(auto mob=wobj.findInteractive(pl,def.interactive,optMob))
+        return Focus(*mob);
+      }
+    return Focus();
+    }
+
   auto n     = policy.npc_prio <0 ? nullptr : wobj.findNpcNear    (pl,def.npc,        optNpc);
   auto it    = policy.item_prio<0 ? nullptr : wobj.findItem       (pl,def.item,       optItm);
   auto inter = policy.mob_prio <0 ? nullptr : wobj.findInteractive(pl,def.interactive,optMob);

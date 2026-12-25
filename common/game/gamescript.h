@@ -97,6 +97,7 @@ class GameScript final {
 
     AiOuputPipe* openAiOuput();
     bool hasDma() const { return dma!=nullptr; }
+    bool             keepSpellScroll(int32_t spellId) const;
     void             dmaItemTaken(Item& item);
     int32_t dmaWorldPointer() const;
     bool dmaTrialogFinishPending() const;
