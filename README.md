@@ -27,7 +27,7 @@ branch may behave differently.
 | 2 | 50 / 52 | 96.2% | Quest endings |
 | 3 | 36 / 36 | 100% | Quest endings |
 | 4 | 29 / 40 | 72.5% | Quest endings, testing in progress |
-| 5 | 1 / 23 | 4.3% | Quest endings, testing in progress |
+| 5 | 12 / 23 | 52.2% | Quest endings, testing in progress |
 | 6 | — | — | No coverage figures yet |
 
 **How to read these numbers.** Chapter 1 had 70 of 73 checks confirmed
