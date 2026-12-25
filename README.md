@@ -27,13 +27,14 @@ branch may behave differently.
 | 2 | 50 / 52 | 96.2% | Quest endings |
 | 3 | 36 / 36 | 100% | Quest endings |
 | 4 | 29 / 40 | 72.5% | Quest endings and a separate cooking check |
-| 5–6 | — | — | No coverage figures yet |
+| 5 | 12 / 23 | 52.2% | Quest endings, testing in progress |
+| 6 | — | — | No coverage figures yet |
 
 **How to read these numbers.** Chapter 1 had 70 of 73 checks confirmed
 within the chapter. Two more passed later. Chapter 2 had 49 of 52 confirmed
 within the chapter and one more later.
 
-For Chapters 2–4 we count a quest once after verifying one ending and its
+For Chapters 2–5 we count a quest once after verifying one ending and its
 journal entries across a save, quit and restart. We use separate saves for
 different routes. Some tests use travel shortcuts, extra supplies, damage
 protection or simulated hits. Even at 100%, other choices, optional events
