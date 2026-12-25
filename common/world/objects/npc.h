@@ -144,6 +144,7 @@ class Npc final {
     void       setVisual    (const Skeleton*  visual);
     bool       hasOverlay   (std::string_view sk) const;
     bool       hasOverlay   (const Skeleton*  sk) const;
+    auto       activeOverlays() const { return visual.activeOverlays(); }
     void       addOverlay   (std::string_view sk, uint64_t time);
     void       addOverlay   (const Skeleton*  sk, uint64_t time);
     void       delOverlay   (std::string_view sk);
