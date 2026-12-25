@@ -6,7 +6,7 @@ natively on macOS with Metal. The Polish edition has been tested with voice
 acting, fullscreen play, a mouse and keyboard, and saves across restarts.
 
 [Chapter 1](#chapter-1-progress) · [Chapter 2](#chapter-2-progress) · [Chapter 3](#chapter-3-progress) ·
-[Platforms](#platforms) ·
+[Chapter 4](#chapter-4-progress) · [Platforms](#platforms) ·
 [Build on macOS](#build-instructions) · [Launch](#command-line-arguments)
 
 > **Before you start**
@@ -167,6 +167,21 @@ Polish GOG 2.0.1. The checklist covers main, side and faction quests with
 Some runs use travel shortcuts, dialogue skipping, extra supplies, player
 protection or simulated hits. Other branches, later chapters and a complete
 playthrough remain unverified.
+
+## Chapter 4 progress
+
+**6 of 40 quests (15%) on our Chapter 4 checklist have a verified ending.**
+The checklist pairs mission and journal IDs in the 4xx range across both
+factions. We checked Q400, Q401, Q403, SQ409, SQ411 and SQ415 in separate
+runs of Polish GOG 2.0.1. Each ending survived a fresh process restart.
+
+At the silver mine, the guard can now reach the wheel and open the gate.
+We crossed into the mine and reloaded there. Q404 is still in progress
+and does not count towards the six endings.
+
+These results come from local development builds with fixes under review.
+Tests use travel shortcuts, player protection, extra gold or simulated spell
+hits. One ending per quest does not cover every choice.
 
 ## Platforms
 
