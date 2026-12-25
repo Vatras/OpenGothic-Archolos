@@ -151,18 +151,26 @@ already disappeared, try a save from before the fight.
 
 ## Chapter 3 progress
 
-**6 of 36 candidate quests verified (16.7%)** across separate saves in
-Polish GOG 2.0.1. The checklist covers main, side and faction quests with
-3xx identifiers. Each result includes a save and reload in a fresh process.
+**15 of 36 candidate quests verified (41.7%)** across development builds
+of the engine with Polish GOG 2.0.1, including the [trap fix](https://github.com/Vatras/OpenGothic-Archolos/pull/32).
+The checklist covers 3xx main, side and faction quests. Each result includes
+a save and reload in a fresh process.
 
-- We completed the investigation into Stan's death (Q303), returned
-  cargo to Cortez (Q305), recovered Larry's purse (SQ303) and bought
-  a sting from Carden for Oscar (SQ315).
-- We paid the full tournament fee (Q302) and confirmed that losing to
-  Larry advances the story (Q306). A tournament win still needs testing.
-- On the Guild route (Q304), three swimmers stalled above a waypoint
-  roughly 12 m below them. They can now pass that point and continue
-  toward the cave. This ongoing test is separate from the six completions.
+- All 11 main quests on the checklist have at least one verified outcome
+  across separate Guard and Guild saves. We completed the trial, spoke
+  with Ivy and Volker, and confirmed the 800 gold reward after restarting
+  in Chapter 4.
+- During the funeral, a greeting could interrupt the camera sequence
+  and prevent later conversations. With the fix, Mailor waited until
+  the camera finished and we could question Trimegisto and Sachs.
+- On the Guild route (Q304), three swimmers reached the cave and the
+  trap hit the guards. The smuggler escaped. We used player protection
+  and [container recovery](#recovering-missing-items-in-older-saves) on an older save.
+- We completed four side quests, including the mine report to Roderich
+  (SQ301). The fight used simulated spell hits. We also recovered Larry's
+  purse (SQ303) and bought a sting for Oscar (SQ315).
+- Losing to Larry advanced the story. A tournament win and other
+  outcomes of the trial still need testing.
 
 Some runs use travel shortcuts, dialogue skipping, extra supplies, player
 protection or simulated hits. Other branches, later chapters and a complete
