@@ -589,8 +589,14 @@ bool Interactive::canSeeNpc(const Npc& npc, bool freeLos) const {
     float tHit = DynamicWorld::rayBox(head, dir, tMax, transform(), bbox[0], bbox[1]);
 
     auto  ray  = w->ray(head, head+dir*tHit);
-    if(ray.hasCol && ray.vob!=this && !isLadder()) // maybe need to trace to closes point of bbox instead?
-      return false;
+    if(ray.hasCol && ray.vob!=this && !isLadder()) {
+      // A thin trigger can sit a few centimetres inside a moving gate.
+      // Still require clear sight to a usable position on this side.
+      constexpr float surfaceTolerance = 5.f;
+      if(!ray.movable || ray.vob!=nullptr || triggerTarget.empty() || attPos.empty() ||
+         (ray.v-(head+dir*tHit)).quadLength()>surfaceTolerance*surfaceTolerance)
+        return false;
+      }
     }
 
   for(auto& i:attPos){
