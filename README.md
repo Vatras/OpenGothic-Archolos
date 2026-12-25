@@ -151,18 +151,27 @@ already disappeared, try a save from before the fight.
 
 ## Chapter 3 progress
 
-**6 of 36 candidate quests verified (16.7%)** across separate saves in
-Polish GOG 2.0.1. The checklist covers main, side and faction quests with
-3xx identifiers. Each result includes a save and reload in a fresh process.
+**21 of 36 candidate quests verified (58.3%)** across development builds
+with Polish GOG 2.0.1. We checked one or more endings for all 11 main quests,
+seven side quests and three faction quests on our 3xx checklist. Each result
+includes a save and reload in a fresh process. The runs span both factions
+and include the [trap fix](https://github.com/Vatras/OpenGothic-Archolos/pull/32)
+and the [camera fix](https://github.com/Vatras/OpenGothic-Archolos/pull/33).
 
-- We completed the investigation into Stan's death (Q303), returned
-  cargo to Cortez (Q305), recovered Larry's purse (SQ303) and bought
-  a sting from Carden for Oscar (SQ315).
-- We paid the full tournament fee (Q302) and confirmed that losing to
-  Larry advances the story (Q306). A tournament win still needs testing.
-- On the Guild route (Q304), three swimmers stalled above a waypoint
-  roughly 12 m below them. They can now pass that point and continue
-  toward the cave. This ongoing test is separate from the six completions.
+- **The night shift (SQ311)** — Lewko used to keep looking for a bed
+  after his schedule changed. Loading the same midnight save now starts
+  the three-way conversation when the player approaches. We verified
+  Roderich's 500 gold payment after a restart. Combat used player
+  protection and simulated spell hits.
+- **Saul's soup (SQ310)** — Adding pepper consumed one serving. After
+  the prank, the five bottles of rum and the reputation change persisted.
+- **The gold mine (QA306)** — After the fight, the mine guard survived
+  the knockout. We recovered the player's gold, returned the seal and
+  verified Lorenzo's 800 gold reward. This run used extra gold for
+  training, player protection and simulated hits.
+- **Main story** — We completed the trial, spoke with Ivy and Volker
+  and loaded a Chapter 4 save. Losing to Larry advanced the story.
+  A tournament win and other trial outcomes still need testing.
 
 Some runs use travel shortcuts, dialogue skipping, extra supplies, player
 protection or simulated hits. Other branches, later chapters and a complete
