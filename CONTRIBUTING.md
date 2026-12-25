@@ -50,6 +50,8 @@ A separate Ubuntu job runs the standalone tests with Clang AddressSanitizer and 
 
 If the gate fails, check the individual jobs and the scope in **Classify changes**. Moving a file counts as a deletion and an addition, so both paths must qualify for the documentation shortcut.
 
+The advisory C++ review runs separately on Ubuntu. It restores the compiler cache and uses Ninja dependencies to check source files that include changed headers. It reports clang-tidy findings and clang-format 21 suggestions on changed lines in `common/`, `game/`, `spacer/` and `tests/`. Review brace placement and access labels by hand. The workflow never edits your branch or blocks the CI gate.
+
 ### Optional local Git checks
 
 Install Python 3, pre-commit and Gitleaks (CI uses 8.30.1). On macOS, use `brew install pre-commit gitleaks`. In a trusted clone, review [the hooks](.githooks/) and enable both from the repository root.
