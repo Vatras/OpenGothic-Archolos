@@ -1,4 +1,5 @@
 #include "inventory.h"
+#include "scriptinventory.h"
 
 #include <Tempest/Log>
 
@@ -583,12 +584,7 @@ void Inventory::unequipArmor(GameScript &, Npc &owner) {
   }
 
 void Inventory::clear(GameScript&, Npc&, bool includeMissionItm) {
-  std::vector<std::unique_ptr<Item>> used;
-  for(auto& i:items)
-    if(i->isEquipped() || (i->isMission() && !includeMissionItm)){
-      used.emplace_back(std::move(i));
-      }
-  items = std::move(used); // Gothic don't clear items, which are in use
+  ScriptInventory::clearNpc(items, includeMissionItm);
   }
 
 void Inventory::clear(GameScript& vm, Interactive& owner, bool includeMissionItm) {
