@@ -5,7 +5,8 @@ experimental fork of [OpenGothic](https://github.com/Try/OpenGothic) runs
 natively on macOS with Metal. The Polish edition has been tested with voice
 acting, fullscreen play, a mouse and keyboard, and saves across restarts.
 
-[Chapter 1](#chapter-1-progress) · [Chapter 2](#chapter-2-progress) · [Platforms](#platforms) ·
+[Chapter 1](#chapter-1-progress) · [Chapter 2](#chapter-2-progress) · [Chapter 3](#chapter-3-progress) ·
+[Platforms](#platforms) ·
 [Build on macOS](#build-instructions) · [Launch](#command-line-arguments)
 
 > **Before you start**
@@ -60,10 +61,11 @@ The checklist comes from quest identifiers in the Polish GOG 2.0.1
 scripts. It spans multiple saves and both factions. It measures journal
 coverage. Other choices, timing, combat balance and visuals need more testing.
 
-Three entries remain open. We found no quest start for SQ205 in these
-scripts. Lutz normally appears in Chapter 3 (SQ213). The SQ220 delivery
-changed gold and reputation but produced no journal entry. We kept all
-three in the total.
+**With Chapter 3 follow-ups, 50 of 52 quests pass (96.2%).** Lutz appeared
+in Chapter 3 and we finished SQ213. All 26 journal entries and the recipe
+survived a restart. Two entries remain open. We found no quest start for
+SQ205 in these scripts. The SQ220 delivery changed gold and reputation
+but produced no journal entry. Both remain in the total.
 
 - **Guard training (FMQ001)** — Falling behind the instructor could
   leave the player stuck 1.29 m above the road. On the same save, Marvin
@@ -147,8 +149,24 @@ gate and stayed near the inn through a morning rest. A scripted farewell
 still ends the escort. Companions can die in combat. If a follower has
 already disappeared, try a save from before the fight.
 
-Some runs use travel shortcuts and skip dialogue audio. Later chapters
-and a complete playthrough remain unverified.
+## Chapter 3 progress
+
+**6 of 36 candidate quests verified (16.7%)** across separate saves in
+Polish GOG 2.0.1. The checklist covers main, side and faction quests with
+3xx identifiers. Each result includes a save and reload in a fresh process.
+
+- We completed the investigation into Stan's death (Q303), returned
+  cargo to Cortez (Q305), recovered Larry's purse (SQ303) and bought
+  a sting from Carden for Oscar (SQ315).
+- We paid the full tournament fee (Q302) and confirmed that losing to
+  Larry advances the story (Q306). A tournament win still needs testing.
+- On the Guild route (Q304), three swimmers stalled above a waypoint
+  roughly 12 m below them. They can now pass that point and continue
+  toward the cave. This ongoing test is separate from the six completions.
+
+Some runs use travel shortcuts, dialogue skipping, extra supplies, player
+protection or simulated hits. Other branches, later chapters and a complete
+playthrough remain unverified.
 
 ## Platforms
 

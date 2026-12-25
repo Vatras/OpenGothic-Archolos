@@ -62,6 +62,14 @@ bool Npc::GoTo::isClose(const Npc& self, float dist) const {
     return self.fghAlgo.isInWRange(self, *npc, self.owner.script()); //need to be consistent with implAttack
   if(npc!=nullptr)
     return MoveAlgo::isClose(self, *npc, dist);
+  // A surface swimmer cannot reach the lake bed. Only advance intermediate
+  // route points, leaving the final destination and ladder checks intact.
+  if(flag == GT_Way && wp && self.wayPath.first() && self.isSwim() && !self.isPlayer() && !wp->ladder &&
+     wp->groundPos.y < self.position().y && wp->position().y < self.position().y &&
+     self.owner.script().hasDma()) {
+    const auto offset = wp->groundPos - self.position();
+    return offset.x * offset.x + offset.z * offset.z < dist * dist;
+    }
   if(wp!=nullptr)
     return MoveAlgo::isClose(self, *wp, dist);
   return MoveAlgo::isClose(self, pos, dist);
