@@ -1310,6 +1310,9 @@ bool Npc::changeAttribute(Attribute a, int32_t val) {
     //NOTE: immortals are not considered even for script damage
     if(isImmortal())
       return false;
+    const auto hp = attribute(ATR_HITPOINTS);
+    if(hp>0 && val<=-hp)
+      val = owner.script().filterLethalDamage(*this,val);
     }
 
   hnpc->attribute[a]+=val;
@@ -1325,9 +1328,15 @@ bool Npc::changeAttribute(Attribute a, int32_t val) {
   return true;
   }
 
-void Npc::changeHitpoints(int32_t val, bool allowUnconscious) {
-  if(changeAttribute(ATR_HITPOINTS,val))
-    checkHealth(allowUnconscious);
+void Npc::changeHitpoints(int32_t val, bool allowUnconscious, bool combatHit) {
+  const auto hp = attribute(ATR_HITPOINTS);
+  if(!changeAttribute(ATR_HITPOINTS,val))
+    return;
+  // A protected human can absorb even a lethal hit at one remaining HP.
+  // End the fight through the normal knockout state, including ranged hits.
+  const bool protectedHit = combatHit && hp>0 && val<=-hp && attribute(ATR_HITPOINTS)==1 &&
+                            !isPlayer() && isHuman() && !isDown();
+  checkHealth(allowUnconscious || protectedHit);
   }
 
 int32_t Npc::protection(Protection p) const {
@@ -2207,7 +2216,7 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
 
   if(hitResult.value>0) {
     currentOther = &other;
-    changeHitpoints(-hitResult.value,dontKill);
+    changeHitpoints(-hitResult.value,dontKill,true);
 
     if(bMask&(COLL_APPLYVICTIMSTATE|COLL_DOEVERYTHING)) {
       owner.sendPassivePerc(*this,other,*this,PERC_ASSESSOTHERSDAMAGE);

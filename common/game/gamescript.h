@@ -101,6 +101,7 @@ class GameScript final {
     void             dmaItemTaken(Item& item);
     int32_t dmaWorldPointer() const;
     bool dmaTrialogFinishPending() const;
+    int32_t filterLethalDamage(Npc& npc, int32_t delta);
     bool prepareFallDamage(Npc& npc, float verticalSpeed);
     bool inFinalBoards() const;
     std::string_view finalBoardImage() const;
