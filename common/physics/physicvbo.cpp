@@ -83,6 +83,40 @@ const char* PhysicVbo::sectorName(size_t segment) const {
   return nullptr;
   }
 
+bool PhysicVbo::backOfVerticalPlane(const btTransform& transform, const btVector3& step) const {
+  // A single back-facing triangle is insufficient. A solid object, a second
+  // surface or a mesh with reversed faces must still block the character.
+  btVector3 normal(0,0,0);
+  btScalar offset = 0;
+  bool found = false;
+  for(auto& segment:segments) {
+    for(int i=0; i<segment.size; ++i) {
+      auto base = segment.off + 3*size_t(i);
+      // PackedMesh fills the rest of each meshlet with repeated indices.
+      if(id[base]==id[base+1] && id[base]==id[base+2])
+        continue;
+      auto& a = vert[id[base]];
+      auto& b = vert[id[base+1]];
+      auto& c = vert[id[base+2]];
+      auto n = (b-a).cross(c-a);
+      if(n.fuzzyZero())
+        return false;
+      if(!found) {
+        normal = n.normalized();
+        auto worldNormal = transform.getBasis()*normal;
+        if(btFabs(worldNormal.y())>0.001f || worldNormal.dot(step)<=0.f)
+          return false;
+        offset = normal.dot(a);
+        found = true;
+        }
+      if(n.dot(normal)<=0.f || btFabs(normal.dot(a)-offset)>0.001f ||
+         btFabs(normal.dot(b)-offset)>0.001f || btFabs(normal.dot(c)-offset)>0.001f)
+        return false;
+      }
+    }
+  return found;
+  }
+
 bool PhysicVbo::useQuantization() const {
   constexpr int maxParts = (1 << MAX_NUM_PARTS_IN_BITS);
   constexpr int maxTri   = (1 << (31 - MAX_NUM_PARTS_IN_BITS));
