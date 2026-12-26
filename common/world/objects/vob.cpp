@@ -279,17 +279,17 @@ void Vob::load(Serialize& fin) {
   // Plain zCVobs have no save entry. A moved parent must take its scenery
   // and collision with it, even when the mover is already idle on load.
   // Stop at children that restore their own transforms from the save.
-  if(pos!=initial && !child.empty()) {
-    auto restore = [](auto& visit, Vob& parent) -> void {
-      for(auto& obj:parent.child) {
-        if(obj->vobType!=zenkit::VirtualObjectType::zCVob)
-          continue;
-        obj->pos = parent.pos;
-        obj->pos.mul(obj->local);
-        obj->moveEvent();
-        visit(visit,*obj);
-        }
-      };
-    restore(restore,*this);
+  if(pos != initial)
+    restoreStaticChildren();
+  }
+
+void Vob::restoreStaticChildren() {
+  for(auto& obj:child) {
+    if(obj->vobType != zenkit::VirtualObjectType::zCVob)
+      continue;
+    obj->pos = pos;
+    obj->pos.mul(obj->local);
+    obj->moveEvent();
+    obj->restoreStaticChildren();
     }
   }

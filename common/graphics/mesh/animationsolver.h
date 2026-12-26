@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Tempest/Matrix4x4>
+#include <span>
 #include <vector>
 
 #include "game/constants.h"
@@ -90,6 +91,7 @@ class AnimationSolver final {
     void                           update(uint64_t tickCount);
 
     bool                           hasOverlay(const Skeleton*  sk) const;
+    std::span<const Overlay>        activeOverlays() const { return overlay; }
     void                           addOverlay(const Skeleton*  sk, uint64_t time);
     void                           delOverlay(std::string_view sk);
     void                           delOverlay(const Skeleton*  sk);

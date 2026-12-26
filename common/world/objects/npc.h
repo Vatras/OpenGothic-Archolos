@@ -144,6 +144,7 @@ class Npc final {
     void       setVisual    (const Skeleton*  visual);
     bool       hasOverlay   (std::string_view sk) const;
     bool       hasOverlay   (const Skeleton*  sk) const;
+    auto       activeOverlays() const { return visual.activeOverlays(); }
     void       addOverlay   (std::string_view sk, uint64_t time);
     void       addOverlay   (const Skeleton*  sk, uint64_t time);
     void       delOverlay   (std::string_view sk);
@@ -218,6 +219,7 @@ class Npc final {
     int32_t    attribute (Attribute a) const;
     bool       changeAttribute(Attribute a, int32_t val);
     void       changeHitpoints(int32_t val, bool allowUnconscious = false);
+    void       dropUnconscious(Npc* attacker);
     int32_t    protection(Protection p) const;
     void       changeProtection(Protection p, int32_t val);
 
@@ -333,6 +335,7 @@ class Npc final {
 
     void      startDive();
     bool      isTransformedBySpell() const { return transformSpl!=nullptr; }
+    size_t    dialogueSymbol() const;
     void      transformBack();
 
     auto      dialogChoices(Npc &player, const std::vector<uint32_t> &except, bool includeImp) -> std::vector<GameScript::DlgChoice>;

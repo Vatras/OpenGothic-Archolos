@@ -145,7 +145,9 @@ void AbstractTrigger::onGotoMsg(const TriggerEvent&) {
   }
 
 void AbstractTrigger::moveEvent() {
-  boxNpc.setPosition(position()+bboxOrigin);
+  const auto center = position() + bboxOrigin;
+  boxNpc.setPosition(center);
+  box.setPosition(center);
   }
 
 bool AbstractTrigger::hasTicksEnabled() const {
@@ -167,6 +169,7 @@ void AbstractTrigger::onIntersect(Npc& n) {
   if(boxNpc.intersections().size()>0) {
     // enableTicks();
     TriggerEvent e(target,vobName,TriggerEvent::T_Touch);
+    e.actor = n.handlePtr();
     processEvent(e);
     }
   }
@@ -224,11 +227,11 @@ const std::vector<Npc*>& AbstractTrigger::intersections() const {
   return boxNpc.intersections();
   }
 
-void AbstractTrigger::Cb::onCollide(DynamicWorld::BulletBody& b) {
-  if(!tg->touchEnabled || !tg->respondToObject || !tg->reactToOnTouch)
-    return;
-  if(b.isSpell())
-    return;
+bool AbstractTrigger::Cb::acceptsProjectile(const DynamicWorld::BulletBody& b) const {
+  return tg->touchEnabled && tg->respondToObject && tg->reactToOnTouch && !b.isSpell();
+  }
+
+void AbstractTrigger::Cb::onCollide(DynamicWorld::BulletBody&) {
   TriggerEvent ex(tg->target,tg->vobName,tg->world.tickCount(),TriggerEvent::T_Touch);
   tg->processEvent(ex);
   }

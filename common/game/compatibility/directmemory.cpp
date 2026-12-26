@@ -12,6 +12,7 @@
 #include <cctype>
 
 #include "world/objects/npc.h"
+#include "graphics/mesh/skeleton.h"
 #include "world/objects/item.h"
 #include "world/world.h"
 #include "gothic.h"
@@ -135,8 +136,30 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
               }
           });
       }
-    if(vm.find_symbol_by_name("ITM_GETPTR") && vm.find_symbol_by_name("KM_PERFRAME"))
+    if(vm.find_symbol_by_name("ITM_GETPTR") && vm.find_symbol_by_name("KM_PERFRAME")) {
       vm.override_function("ITM_GETPTR", [this](int32_t id) { return previewItem(id); });
+
+      // The script writes the member array address into each ingredient
+      // group's HP. Hlp_GetInstanceID and ITM_GetPtr must see the same item,
+      // including after a level change clears the VM's instance bindings.
+      using Type = zenkit::DaedalusDataType;
+      auto* init = vm.find_symbol_by_name("INIT_ITEMGROUPS_MEAT");
+      if(init && init->type()==Type::FUNCTION && init->is_const() && !init->is_external() &&
+         init->rtype()==Type::VOID && init->count()==0 && vm.find_symbol_by_name("HLP_ISITEMGROUP")) {
+        std::vector<zenkit::DaedalusSymbol*> groups;
+        for(auto& sym : vm.symbols()) {
+          if(sym.type()==Type::INSTANCE && sym.is_const() && sym.name().compare(0,5,"ITGR_")==0)
+            groups.push_back(vm.find_symbol_by_index(sym.index()));
+          }
+        vm.override_function("INIT_ITEMGROUPS_MEAT", [this,init,groups=std::move(groups)]() {
+          for(auto* sym : groups) {
+            if(previewItem(int32_t(sym->index()))!=0)
+              sym->set_instance(previewItems.at(sym->index()));
+            }
+          this->vm.unsafe_call(init);
+          });
+        }
+      }
     setupTrialogFunctions();
     }
 
@@ -212,29 +235,41 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
       return fn.value ? int32_t(fn.value->index()) : 0;
       });
 
-  // A journal request from a frame callback may have no speaker. AI_LogEntry
-  // queues B_LogEntry on SELF, so borrow the hero only for this invocation.
-  auto* logEntry = vm.find_symbol_by_name("AI_LOGENTRY");
-  if(logEntry && logEntry->type() == zenkit::DaedalusDataType::FUNCTION && !logEntry->is_external() &&
-     logEntry->count()==2 && vm.find_symbol_by_name("KM_PERFRAME") && vm.find_symbol_by_name("AI_FUNCTION_SS")) {
-    auto queueEntry = [this,logEntry](zenkit::DaedalusVm& machine) -> zenkit::DaedalusNakedCall {
-      auto* self = machine.global_self();
-      auto* hero = gameScript.world().player();
-      if(self && !self->get_instance() && hero) {
-        struct ResetSelf {
-          zenkit::DaedalusSymbol& symbol;
-          ~ResetSelf() { symbol.set_instance(nullptr); }
-          } reset{*self};
-        self->set_instance(hero->handlePtr());
-        if(std::getenv("ARCHOLOS_TEST"))
-          Log::i("JOURNAL fallback=hero");
-        machine.unsafe_call(logEntry);
-        } else {
-        machine.unsafe_call(logEntry);
-        }
-      return {};
-    };
-    vm.override_function("AI_LOGENTRY", queueEntry);
+  // Frame callbacks can queue journal notifications without a speaker.
+  // LOG_SETSTATUS only queues them during dialogue. Keep its immediate HUD
+  // path unchanged, and never replace a speaker supplied by the script.
+  if(vm.find_symbol_by_name("KM_PERFRAME")) {
+    using Type = zenkit::DaedalusDataType;
+    auto bindJournal = [this,&vm](const char* name, bool status) {
+      auto* fn = vm.find_symbol_by_name(name);
+      if(!fn || fn->type()!=Type::FUNCTION || fn->is_external() || fn->rtype()!=Type::VOID ||
+         fn->count()!=(status ? 3 : 2) || !vm.find_symbol_by_name(status ? "AI_PRINTS_EXT_QUEST" : "AI_FUNCTION_SS"))
+        return;
+      auto params = vm.find_parameters_for_function(fn);
+      if(params[0].type()!=(status ? Type::INT : Type::STRING) || params[1].type()!=Type::STRING ||
+         (status && params[2].type()!=Type::INT))
+        return;
+      vm.override_function(name, [this,fn,status](zenkit::DaedalusVm& machine) -> zenkit::DaedalusNakedCall {
+        auto* self = machine.global_self();
+        auto& world = gameScript.world();
+        auto* hero = world.player();
+        if(self && !self->get_instance() && hero && (!status || world.isInDialog())) {
+          struct ResetSelf {
+            zenkit::DaedalusSymbol& symbol;
+            ~ResetSelf() { symbol.set_instance(nullptr); }
+            } reset{*self};
+          self->set_instance(hero->handlePtr());
+          if(std::getenv("ARCHOLOS_TEST"))
+            Log::i(status ? "JOURNAL status=hero" : "JOURNAL fallback=hero");
+          machine.unsafe_call(fn);
+          } else {
+          machine.unsafe_call(fn);
+          }
+        return {};
+        });
+      };
+    bindJournal("AI_LOGENTRY",false);
+    bindJournal("LOG_SETSTATUS",true);
     }
 
   // Adapted from touch-ui 8eb9b4a. Interactive already persists its focus symbol.
@@ -573,7 +608,23 @@ void DirectMemory::setupIkarusLoops() {
   vm.override_function("repeat",   [this](zenkit::DaedalusVm& vm) { return repeat(vm);    });
   vm.override_function("while",    [this](zenkit::DaedalusVm& vm) { return while_(vm);    });
   vm.override_function("mem_goto", [this](zenkit::DaedalusVm& vm) { return mem_goto(vm);  });
-  vm.register_access_trap([this](zenkit::DaedalusSymbol& i) { return loop_trap(&i); });
+  // Archolos reads the active MDS list in BUFF_SPEED_TICK and OCNPC_HasOverlay.
+  // The list can change between two reads in the same script invocation.
+  auto* names = vm.find_symbol_by_name("OCNPC.ACTIVEOVERLAYS_ARRAY");
+  auto* count = vm.find_symbol_by_name("OCNPC.ACTIVEOVERLAYS_NUMINARRAY");
+  auto scalar = [](const auto* s) {
+    return s && s->is_member() && s->type() == zenkit::DaedalusDataType::INT && s->count() == 1;
+    };
+  if(vm.find_symbol_by_name("KM_PERFRAME") && scalar(names) && scalar(count)) {
+    names->set_access_trap_enable(true);
+    count->set_access_trap_enable(true);
+    }
+  vm.register_access_trap([this, names, count](zenkit::DaedalusSymbol& i) {
+        if(&i == names || &i == count)
+          vm.push_int(readActiveOverlays(&i == count));
+        else
+          loop_trap(&i);
+      });
 
   for(auto& i:vm.symbols()) {
     if(i.type()!=zenkit::DaedalusDataType::FUNCTION)
@@ -905,6 +956,54 @@ zenkit::DaedalusNakedCall DirectMemory::mem_goto(zenkit::DaedalusVm& vm) {
 
   Log::e("Ikarus: invalid goto");
   return zenkit::DaedalusNakedCall();
+  }
+
+int32_t DirectMemory::readActiveOverlays(bool count) {
+  auto  instance = vm.unsafe_get_gi();
+  auto* data     = dynamic_cast<zenkit::INpc*>(instance.get());
+  if(!data || !data->user_ptr)
+    return 0;
+  auto layers = reinterpret_cast<Npc*>(data->user_ptr)->activeOverlays();
+  if(layers.empty() || layers.size() > INT32_MAX / sizeof(zString))
+    return 0;
+  if(count)
+    return int32_t(layers.size());
+
+  // MEM_ReadStringArray consumes this view immediately. Keep one scratch
+  // block per VM, with 32-bit addresses into its own trailing string data.
+  auto bytes = uint32_t(layers.size() * sizeof(zString));
+  auto size  = bytes;
+  for(auto& layer:layers) {
+    auto len = layer.skeleton->name().size();
+    if(len >= INT32_MAX - size)
+      return 0;
+    size += uint32_t(len + 1);
+    }
+  if(size>overlayCapacity) {
+    // Every byte is rebuilt below. Keep the last valid buffer on failure.
+    auto ptr = mem32.alloc(size, "Active overlay names");
+    if(!ptr)
+      return 0;
+    mem32.free(overlayBuffer);
+    overlayBuffer   = ptr;
+    overlayCapacity = size;
+    }
+  auto* out = static_cast<char*>(mem32.derefv(overlayBuffer, size));
+  if(!out)
+    return 0;
+  uint32_t header = 0;
+  for(auto& layer:layers) {
+    auto name = layer.skeleton->name();
+    zString str = {};
+    str.ptr   = overlayBuffer + bytes;
+    str.len   = int32_t(name.size());
+    std::memcpy(out + header, &str, sizeof(str));
+    std::memcpy(out + bytes, name.data(), name.size());
+    out[bytes + name.size()] = 0;
+    bytes += uint32_t(name.size() + 1);
+    header += sizeof(str);
+    }
+  return int32_t(overlayBuffer);
   }
 
 void DirectMemory::loop_trap(zenkit::DaedalusSymbol* i) {
@@ -1979,6 +2078,51 @@ void DirectMemory::eventItemTaken(Item& item) {
   vm.global_self()->set_instance(self);
   }
 
+// NextEnemy register convention from borsuczyna/OpenGothic-Android, touch-ui 8eb9b4a.
+// Scripts can reject a sensed enemy based on party membership or visibility.
+bool DirectMemory::acceptEnemy(Npc& observer, Npc& candidate) {
+  if(!nextEnemyHook)
+    return true;
+
+  const auto from = handles.pointerTo(observer.handlePtr());
+  const auto to   = handles.pointerTo(candidate.handlePtr());
+  if(!from || !to)
+    return true;
+
+  auto* ebp = vm.find_symbol_by_name("EBP");
+  auto* edi = vm.find_symbol_by_name("EDI");
+  auto* ecx = vm.find_symbol_by_name("ECX");
+  for(auto* reg : {ebp, edi, ecx})
+    if(!reg || reg->type()!=zenkit::DaedalusDataType::INT || reg->is_member() || reg->count()==0)
+      return true;
+
+  const auto oldEbp = ebp->get_int();
+  const auto oldEdi = edi->get_int();
+  const auto oldEcx = ecx->get_int();
+  const auto self   = vm.global_self()->get_instance();
+  const auto other  = vm.global_other()->get_instance();
+  const auto item   = vm.global_item()->get_instance();
+  const auto gi     = vm.unsafe_get_gi();
+  bool accepted = true;
+  try {
+    ebp->set_int(int32_t(from));
+    edi->set_int(int32_t(to));
+    ecx->set_int(0);
+    vm.invoke_queued(nextEnemyHook, [] {});
+    accepted = ecx->get_int()==0;
+    } catch(const std::exception& e) {
+    Log::e("NextEnemy hook failed: ", e.what());
+    }
+  vm.unsafe_set_gi(gi);
+  vm.global_item()->set_instance(item);
+  vm.global_other()->set_instance(other);
+  vm.global_self()->set_instance(self);
+  ecx->set_int(oldEcx);
+  edi->set_int(oldEdi);
+  ebp->set_int(oldEbp);
+  return accepted;
+  }
+
 void DirectMemory::setupHookEngine() {
   vm.override_function("HookEngineI", [this](int address, int, zenkit::DaedalusFunction function) {
     auto sym = function.value;
@@ -1989,6 +2133,11 @@ void DirectMemory::setupHookEngine() {
         itemTaken = fn;
         return;
         }
+      }
+    if(address==0x734F4D && sym && sym->name()=="OCNPC__GETNEXTENEMY_REPLACEHOOK" &&
+       sym->type()==zenkit::DaedalusDataType::FUNCTION && sym->count()==0) {
+      nextEnemyHook = sym;
+      return;
       }
     if(sym && registerDamageHook(address, *sym))
       return;
@@ -2307,6 +2456,30 @@ void DirectMemory::setupNpcFunctions() {
     vm.register_member("OCNPC.BODY_VISUALNAME", &N::compat_body_visual);
     vm.register_member("OCNPC.HEAD_VISUALNAME", &N::compat_head_visual);
     vm.register_member("OCNPC._ZCVOB_HOMEWORLD", &N::compat_home_world);
+
+    // The script removes both hand slots and equips the returned objects
+    // again. Sheathing keeps their identity and avoids inventing slot pointers.
+    auto npcAction = [this](const char* name, size_t count) {
+      auto* fn = vm.find_symbol_by_name(name);
+      using Type = zenkit::DaedalusDataType;
+      if(!fn || fn->type()!=Type::FUNCTION || !fn->is_const() || fn->has_return() || fn->count()!=count)
+        return false;
+      for(auto& parameter:vm.find_parameters_for_function(fn))
+        if(parameter.type()!=Type::INSTANCE)
+          return false;
+      return true;
+      };
+    if(npcAction("NPC_REMOVEWEAPONSFROMSLOTSANDEQUIPTHEM",1))
+      vm.override_function("NPC_REMOVEWEAPONSFROMSLOTSANDEQUIPTHEM",[](std::shared_ptr<N> ref) {
+        if(auto* npc=ref ? reinterpret_cast<Npc*>(ref->user_ptr) : nullptr)
+          npc->closeWeapon(true);
+        });
+    if(npcAction("NPC_DROPUNCONSCIOUS",2))
+      vm.override_function("NPC_DROPUNCONSCIOUS",[](std::shared_ptr<N> ref, std::shared_ptr<N> attacker) {
+        auto* npc=ref ? reinterpret_cast<Npc*>(ref->user_ptr) : nullptr;
+        if(npc)
+          npc->dropUnconscious(attacker ? reinterpret_cast<Npc*>(attacker->user_ptr) : nullptr);
+        });
 
     // Check active pose layers on the actual actor, without trialog redirection.
     if(vm.find_symbol_by_name("ANIISACTIVE"))

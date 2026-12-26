@@ -69,6 +69,7 @@ class AbstractTrigger : public Vob {
   protected:
     struct Cb : DynamicWorld::BBoxCallback {
       Cb(AbstractTrigger* tg):tg(tg) {}
+      bool acceptsProjectile(const DynamicWorld::BulletBody& b) const override;
       void onCollide(DynamicWorld::BulletBody &other) override;
       AbstractTrigger* tg;
       };
