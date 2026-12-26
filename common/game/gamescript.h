@@ -100,6 +100,7 @@ class GameScript final {
     void             dmaItemTaken(Item& item);
     int32_t dmaWorldPointer() const;
     bool dmaTrialogFinishPending() const;
+    int32_t filterLethalDamage(Npc& npc, int32_t delta);
     auto damageValue(Npc& attacker, Npc& victim, const Bullet* bullet, bool spell, int32_t spellId,
                      DamageCalculator::Damage& damage, CollideMask mask, bool& dontKill) -> DamageCalculator::Val;
     AiOuputPipe* openDlgOuput(Npc &player, Npc &npc);
