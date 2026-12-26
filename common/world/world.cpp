@@ -1,5 +1,6 @@
 #include "world.h"
 
+#include <algorithm>
 #include <functional>
 #include <future>
 #include <cctype>
@@ -1167,6 +1168,15 @@ WayPath World::wayTo(const Npc &npc, const WayPoint &end) const {
     if(npc.canRayHitPoint(Tempest::Vec3(p.x,p.y+10,p.z)))
       wpoint.push_back(i.point);
     }
+
+  // A guard can stand a step away from the waypoint of his post. The
+  // geometrically closest node may belong to a route behind a closed gate.
+  // Keep the visible post as a candidate and let the path cost decide.
+  if(begin && begin!=near && begin!=&end && begin->isConnected() && !begin->ladder &&
+     !npc.isPlayer() && script().hasDma() &&
+     MoveAlgo::isClose(npc,*begin,3.f*MoveAlgo::closeToPointThreshold) &&
+     std::find(wpoint.begin(),wpoint.end(),begin)==wpoint.end() && npc.canRayHitPoint(begin->position()))
+    wpoint.push_back(begin);
 
   return wmatrix->wayTo(wpoint.data(),wpoint.size(),npcPos,end);
   }
