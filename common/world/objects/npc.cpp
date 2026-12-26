@@ -2247,7 +2247,9 @@ void Npc::takeFallDamage(const Vec3& fallSpeed) {
       setAnim(lastHitType=='A' ? Anim::FallenA : Anim::FallenB);
       }
     }
-  auto dmg = DamageCalculator::damageFall(*this,fallSpeed.length());
+  // Lateral speed does not contribute to the drop height.
+  const bool scripted = owner.script().prepareFallDamage(*this,fallSpeed.y);
+  auto dmg = DamageCalculator::damageFall(*this,scripted ? std::abs(fallSpeed.y) : fallSpeed.length());
   if(!dmg.hasHit)
     return;
   int32_t hp = attribute(ATR_HITPOINTS);
