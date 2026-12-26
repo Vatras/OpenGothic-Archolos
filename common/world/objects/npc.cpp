@@ -70,6 +70,19 @@ bool Npc::GoTo::isClose(const Npc& self, float dist) const {
     const auto offset = wp->groundPos - self.position();
     return offset.x * offset.x + offset.z * offset.z < dist * dist;
     }
+  // A downward ray from a buried waypoint can miss the terrain. A walker
+  // directly over it has reached the intermediate point if the static floor
+  // supports its feet. Keep final destinations and ladder links precise.
+  if(flag==GT_Way && wp && self.wayPath.first() && !wp->ladder && !self.isPlayer() &&
+     wp->groundPos.y==wp->position().y) {
+    const auto delta = self.position() - wp->groundPos;
+    if(delta.y>dist && delta.y<=120.f && delta.x*delta.x + delta.z*delta.z<1.f &&
+       !self.isInAir() && !self.isDive() && !self.isSwim() && !self.isDown() && self.owner.script().hasDma()) {
+      const auto floor = self.owner.physic()->landRay(self.position()+Vec3(0,20,0),40.f);
+      if(floor.hasCol && !floor.movable && !floor.vob && std::abs(floor.v.y-self.position().y)<10.f)
+        return true;
+      }
+    }
   if(wp!=nullptr)
     return MoveAlgo::isClose(self, *wp, dist);
   return MoveAlgo::isClose(self, pos, dist);
