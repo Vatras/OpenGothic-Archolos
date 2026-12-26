@@ -296,6 +296,7 @@ void GameScript::initCommon() {
   bindExternal("ai_useitemtostate",              &GameScript::ai_useitemtostate);
   bindExternal("ai_setnpcstostate",              &GameScript::ai_setnpcstostate);
   bindExternal("ai_finishingmove",               &GameScript::ai_finishingmove);
+  bindExternal("ai_dropitem",                    &GameScript::ai_dropitem);
   bindExternal("ai_takeitem",                    &GameScript::ai_takeitem);
   bindExternal("ai_gotoitem",                    &GameScript::ai_gotoitem);
   bindExternal("ai_pointat",                     &GameScript::ai_pointat);
@@ -3392,6 +3393,17 @@ void GameScript::ai_finishingmove(std::shared_ptr<zenkit::INpc> npcRef, std::sha
   auto npc = findNpc(npcRef);
   if(npc!=nullptr && oth!=nullptr)
     npc->aiPush(AiQueue::aiFinishingMove(*oth));
+  }
+
+void GameScript::ai_dropitem(std::shared_ptr<zenkit::INpc> npcRef, int itemInstance) {
+  auto* npc = findNpc(npcRef);
+  if(npc==nullptr || itemInstance<=0)
+    return;
+  AiQueue::AiAction act;
+  act.act = AI_DropItem;
+  act.i0  = itemInstance;
+  act.i1  = 2000; // Retry budget in milliseconds if a preceding animation is still active.
+  npc->aiPush(std::move(act));
   }
 
 void GameScript::ai_takeitem(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::IItem> itmRef) {
