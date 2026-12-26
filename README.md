@@ -48,8 +48,9 @@ For each final quest, we verified the narration, epilogue images and
 session exit. We used StoryHelper to reach one route and have yet to
 verify that route's entry conditions through normal play. We also tested a
 late fight where an opponent could keep targeting a protected character.
-We verified the switch to the player in a test build. Full duels under
-normal play conditions are still pending.
+In a test build we verified the switch to the player and the conversation
+after a knockout. We shortened the fight for the conversation test.
+Full duels under normal play conditions are still pending.
 
 We use separate saves for different routes. Some tests use travel
 shortcuts, extra supplies, damage protection or simulated hits. In one

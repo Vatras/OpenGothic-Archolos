@@ -3399,6 +3399,12 @@ void Npc::tickRoutine() {
 
   auto& sc = owner.script();
   if(!aiState.started) {
+    // Publish the knockout immediately, but let the next script tick
+    // update guilds before the unconscious state samples attitudes.
+    // Otherwise the result depends on the attacker's tick order.
+    if(aiState.sTime==owner.tickCount() && sc.hasDma() && !isPlayer() && isUnconscious())
+      return;
+
     aiState.started      = true;
     aiState.loopNextTime = owner.tickCount();
     // WA: for gothic1 dialogs
