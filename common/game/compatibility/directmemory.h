@@ -206,6 +206,9 @@ class DirectMemory {
     void        tickUi(uint64_t dt);
     //
     void        setupNpcFunctions();
+    int32_t     readActiveOverlays(bool count);
+    ptr32_t     overlayBuffer   = 0;
+    uint32_t    overlayCapacity = 0;
     void        restorePersistentStrings();
     void        setupWorldFunctions();
 
