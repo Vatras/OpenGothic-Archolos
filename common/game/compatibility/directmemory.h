@@ -24,6 +24,7 @@ class DirectMemory {
     std::string_view finalBoardImage() const;
 
     // hooks
+    bool        acceptEnemy(Npc& observer, Npc& candidate);
     void        eventItemTaken(Item& item);
     int32_t     worldPointer() const { return int32_t(memGame._ZCSESSION_WORLD); }
     void        tick(uint64_t dt);
@@ -32,6 +33,7 @@ class DirectMemory {
     Npc*        triaRedirect(Npc* npc);
     bool        trialogFinishPending() const;
     bool        dialogCameraEnabled() const { return observesDialogCamera && dialogCameraEntry != 0x100004C2u; }
+    bool prepareFallDamage(Npc& npc, float verticalSpeed);
     auto damageValue(Npc& attacker, Npc& victim, const Bullet* bullet, bool spell, int32_t spellId,
                      DamageCalculator::Damage& damage, CollideMask mask, bool& dontKill) -> DamageCalculator::Val;
 
@@ -193,11 +195,12 @@ class DirectMemory {
     void        setupWinapiFunctions();
     void        setupUtilityFunctions();
     void        setupHookEngine();
+    zenkit::DaedalusSymbol*              nextEnemyHook   = nullptr;
     zenkit::DaedalusSymbol*              itemTaken       = nullptr;
     bool                                 dispatchingItem = false;
     bool                                 registerDamageHook(int address, const zenkit::DaedalusSymbol& fn);
-    enum DamagePhase : uint8_t { BeforeDamage, AfterDamage };
-    std::array<std::vector<uint32_t>, 2> damageHooks;
+    enum DamagePhase : uint8_t { BeforeDamage, AfterDamage, FallDamage, PhaseCount };
+    std::array<std::vector<uint32_t>, PhaseCount> damageHooks;
     void                                 fireDamage(DamagePhase phase, ptr32_t victim, ptr32_t stack);
     void        setupzCParserFunctions();
     void        setupInitFileFunctions();

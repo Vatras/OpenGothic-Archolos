@@ -97,9 +97,11 @@ class GameScript final {
 
     AiOuputPipe* openAiOuput();
     bool hasDma() const { return dma!=nullptr; }
+    bool             acceptEnemy(Npc& observer, Npc& candidate);
     void             dmaItemTaken(Item& item);
     int32_t dmaWorldPointer() const;
     bool dmaTrialogFinishPending() const;
+    bool prepareFallDamage(Npc& npc, float verticalSpeed);
     bool inFinalBoards() const;
     std::string_view finalBoardImage() const;
     auto damageValue(Npc& attacker, Npc& victim, const Bullet* bullet, bool spell, int32_t spellId,
@@ -133,6 +135,7 @@ class GameScript final {
 
     auto dialogChoices(std::shared_ptr<zenkit::INpc> self, std::shared_ptr<zenkit::INpc> npc, const std::vector<uint32_t> &except, bool includeImp) -> std::vector<DlgChoice>;
     auto updateDialog (const GameScript::DlgChoice &dlg, Npc &player, Npc &npc) -> std::vector<GameScript::DlgChoice>;
+    void previewDialogChoice(const DlgChoice& dlg, Npc& player, Npc& npc);
     void exec(const DlgChoice &dlg, Npc &player, Npc &npc);
 
     void  printCannotUseError         (Npc &npc, int32_t atr, int32_t nValue);
@@ -466,6 +469,7 @@ class GameScript final {
     void exitsession         ();
 
     void sort(std::vector<DlgChoice>& dlg);
+    size_t dialogueListener(const zenkit::INpc& npc) const;
     void setNpcInfoKnown(const zenkit::INpc& npc, const zenkit::IInfo& info);
     bool doesNpcKnowInfo(const zenkit::INpc& npc, size_t infoInstance) const;
 
