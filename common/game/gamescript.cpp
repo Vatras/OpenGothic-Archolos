@@ -1301,6 +1301,10 @@ void GameScript::invokePickLock(Npc& npc, int bSuccess, int bBrokenOpen) {
   vm.call_function<void>(fn, bSuccess, bBrokenOpen);
   }
 
+bool GameScript::acceptEnemy(Npc& observer, Npc& candidate) {
+  return !dma || dma->acceptEnemy(observer, candidate);
+  }
+
 void GameScript::dmaItemTaken(Item& item) {
   if(dma)
     dma->eventItemTaken(item);

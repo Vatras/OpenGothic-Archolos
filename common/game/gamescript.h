@@ -97,6 +97,7 @@ class GameScript final {
 
     AiOuputPipe* openAiOuput();
     bool hasDma() const { return dma!=nullptr; }
+    bool             acceptEnemy(Npc& observer, Npc& candidate);
     void             dmaItemTaken(Item& item);
     int32_t dmaWorldPointer() const;
     bool dmaTrialogFinishPending() const;
