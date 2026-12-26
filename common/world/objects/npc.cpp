@@ -2012,8 +2012,17 @@ bool Npc::implAttack(uint64_t dt) {
   }
 
 bool Npc::implAiTick(uint64_t dt) {
-  // Note AI-action queue takes priority, test case: Vatras pray at night
-  if(aiQueue.size()==0) {
+  // Expose knockouts immediately, then let scripts update guilds before
+  // the unconscious initializer samples attitudes. Until the state starts,
+  // loopNextTime holds its entry tick, independent of Npc_SetStateTime.
+  const bool pendingKnockout = !aiState.started && aiState.funcIni.isValid() &&
+                               !isPlayer() && owner.script().hasDma() && isUnconscious();
+  if(pendingKnockout && aiState.loopNextTime==owner.tickCount())
+    return false;
+
+  // Run the pending initializer before a queued routine change can replace it.
+  // Other states keep queue priority (e.g. Vatras praying at night).
+  if(aiQueue.size()==0 || pendingKnockout) {
     tickRoutine();
     if(aiQueue.size()>0)
       nextAiAction(aiQueue,dt);
