@@ -2438,6 +2438,41 @@ void Npc::tick(uint64_t dt) {
 
   assert(go2.flag!=GoToHint::GT_Enemy && go2.flag!=GoToHint::GT_EnemyG);
 
+  // A routine walker can end up swimming directly below a bridge after a
+  // fight. At zero horizontal distance steering cannot reach the deck.
+  // Resume at the current intermediate point, keeping the remaining route.
+  const auto belowDeck = [this]() {
+    if(aiPolicy!=NpcProcessPolicy::AiFar2 || !isSwim() || isDive() || !go2.wp ||
+       go2.flag!=GT_Way || go2.npc || go2.wp->underWater || go2.wp->ladder ||
+       !wayPath.first() || !owner.script().hasDma() || !owner.player() ||
+       isPlayer() || isDown() || isTalk() || interactive() || isAttack() || isAttackAnim() ||
+       aiQueue.size()!=0 || !aiState.funcIni.isValid() || !isInRoutine(aiState.funcIni) ||
+       wayPath.last()!=currentRoutine().point)
+      return false;
+    const auto& deck = go2.wp->groundPos;
+    const auto diff = deck-position();
+    return diff.y>1000.f && diff.x*diff.x+diff.z*diff.z<25.f &&
+           go2.wp->position().y>position().y+1000.f &&
+           (owner.player()->position()-deck).quadLength()>6000.f*6000.f;
+    };
+  if(belowDeck()) {
+    if(watchedPoint!=go2.wp || (position()-watchedPos).quadLength()>60.f*60.f) {
+      watchedPoint=go2.wp;
+      watchedPos=position();
+      stationaryMs=0;
+      }
+    stationaryMs+=dt;
+    if(stationaryMs>=12000) {
+      stationaryMs=0;
+      const auto& deck = go2.wp->groundPos;
+      const auto hit = owner.physic()->landRay(deck+Vec3(0,50,0),100.f);
+      if(hit.hasCol && !hit.movable && std::abs(hit.v.y-deck.y)<20.f) {
+        setPosition(hit.v);
+        updateTransform();
+        watchedPoint=nullptr;
+        }
+      }
+    } else
   // Observe nearby blocked walks. Never teleport a character through a quest gate.
   if(go2.wp && !go2.npc && !isPlayer() && !isTalk() && owner.script().hasDma() &&
      (go2.flag==GT_Way || go2.flag==GT_NextFp || go2.flag==GT_Point) &&
