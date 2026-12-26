@@ -50,6 +50,7 @@ class DialogMenu : public Tempest::Widget {
     void mouseDownEvent (Tempest::MouseEvent& event) override;
     void mouseWheelEvent(Tempest::MouseEvent& event) override;
 
+    void previewSelection();
     void onSelect();
     void setupSettings();
     bool isChoiceMenuActive() const;
@@ -138,6 +139,7 @@ class DialogMenu : public Tempest::Widget {
     uint64_t                            queueWaitTime=0;
     static constexpr uint64_t           QUEUE_WAIT_MAX=10000;
     size_t                              dlgSel=0;
+    uint32_t                            previewedChoice=0;
     uint32_t                            depth=0;
     std::vector<uint32_t>               except;
 
