@@ -26,19 +26,38 @@ branch may behave differently.
 | 1 | 72 / 73 | 98.6% | Quests and gameplay mechanics |
 | 2 | 50 / 52 | 96.2% | Quest endings |
 | 3 | 36 / 36 | 100% | Quest endings |
-| 4 | 29 / 40 | 72.5% | Quest endings, testing in progress |
-| 5 | 12 / 23 | 52.2% | Quest endings, testing in progress |
-| 6 | — | — | No coverage figures yet |
+| 4 | 31 / 40 | 77.5% | Quest endings, testing in progress |
+| 5 | 23 / 23 | 100% | All 9 main quests and 14 side quests |
+| 6 | 3 / 3 | 100% | All three quests, including one tested from a StoryHelper checkpoint |
 
 **How to read these numbers.** Chapter 1 had 70 of 73 checks confirmed
 within the chapter. Two more passed later. Chapter 2 had 49 of 52 confirmed
-within the chapter and one more later.
+within the chapter and one more later. The Chapter 4 total includes a
+quest we finished in Chapter 5. We also verified that a transformation
+spell preserves what the player learned in earlier conversations.
 
 For Chapters 2–5 we count a quest once after verifying one ending and its
-journal entries across a save, quit and restart. We use separate saves for
-different routes. Some tests use travel shortcuts, extra supplies, damage
-protection or simulated hits. Even at 100%, other choices, optional events
-and uninterrupted playthroughs still need testing.
+journal entries across a save, quit and restart.
+
+Chapter 6 ends without an opportunity to save. For the first quest, we
+verified that the game marked it complete and started the next quest.
+For each final quest, we verified the narration, epilogue images and
+session exit. We used StoryHelper to reach one route and have yet to
+verify that route's entry conditions through normal play.
+
+We use separate saves for different routes. Some tests use travel
+shortcuts, extra supplies, damage protection or simulated hits. In one
+Chapter 5 test, a travel shortcut skipped a switch. We verified the
+switch on an earlier save and replayed its signal on the test copy so the
+route could continue.
+
+Even at 100%, other choices, optional events and uninterrupted
+playthroughs still need testing.
+
+We also tested a recipe that accepts any vegetable. After a restart, the
+game recognized a carrot, used it for one serving and kept the reusable
+salt. We used a chapter shortcut for this check, so it adds no quest to
+the table.
 
 **Save tip.** Keep several manual saves. We have seen some dialogue choices
 fail to start a quest on a second attempt. Save before important decisions
