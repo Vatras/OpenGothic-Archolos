@@ -2851,6 +2851,14 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         int      state = act.i1;
         if(state>0)
           visual.stopDlgAnim(*this);
+        // The initial stand-to-S0 clip can be much shorter than S0-to-S1.
+        // During a scripted shot, let that transition finish before a queued
+        // exit can cancel it and run the following camera callbacks early.
+        if(state<0 && owner.currentCs()!=nullptr && owner.script().hasDma() &&
+           visual.pose().isEnteringItemState(owner.tickCount())) {
+          queue.pushFront(std::move(act));
+          break;
+          }
         if(!invent.putState(*this,state>=0 ? itm : 0,state))
           queue.pushFront(std::move(act));
         }
