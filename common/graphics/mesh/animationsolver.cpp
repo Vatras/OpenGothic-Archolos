@@ -512,12 +512,10 @@ const Animation::Sequence* AnimationSolver::solveNext(const Animation::Sequence&
   return baseSk ? baseSk->sequence(name) : nullptr;
   }
 
-const Animation::Sequence* AnimationSolver::solveNamed(std::string_view name) const {
+const Animation::Sequence* AnimationSolver::solveBlend(std::string_view name) const {
   // A script can request an aniBlend by name. It has no frames of its
   // own. Start its target so the usual next-animation chain still runs.
   // Keep implicit movement transitions and exact sequence lookups intact.
-  if(auto* seq = solveFrm(name))
-    return seq;
   if(name.empty())
     return nullptr;
   auto resolve = [this,name](const Skeleton* sk) -> const Animation::Sequence* {
