@@ -10,11 +10,13 @@
 #include <cassert>
 #include <charconv>
 #include <cctype>
+#include <cmath>
 
 #include "world/objects/npc.h"
 #include "graphics/mesh/skeleton.h"
 #include "world/objects/item.h"
 #include "world/objects/interactive.h"
+#include "world/focus.h"
 #include "world/world.h"
 #include "gothic.h"
 
@@ -488,6 +490,12 @@ bool DirectMemory::isRequired(zenkit::DaedalusScript& vm) {
   }
 
 void DirectMemory::tick(uint64_t dt) {
+  if(lifting) {
+    auto* player = gameScript.world().player();
+    if(!player || !player->isCasting() || !movingItem())
+      finishTelekinesis();
+    }
+
   // LeGo divides callback delays by FACTORMOTION. The timer exposed to the
   // VM has to be populated before the first FrameFunctions callback.
   zTimer.FACTORMOTION       = floatBitsToInt(1.f);
@@ -2660,7 +2668,130 @@ void DirectMemory::setupNpcFunctions() {
     });
   }
 
+Item* DirectMemory::movingItem() {
+  auto ref = lifted.lock();
+  if(!ref || !ref->user_ptr)
+    return nullptr;
+  // A script may have removed or collected the target during an invest tick.
+  Focus candidate;
+  candidate.item = static_cast<Item*>(ref->user_ptr);
+  auto* item = gameScript.world().validateFocus(candidate).item;
+  return item && item->handlePtr()==ref ? item : nullptr;
+  }
+
+void DirectMemory::finishTelekinesis() {
+  if(auto* item=movingItem())
+    item->setPhysicsEnable(gameScript.world());
+  lifted.reset();
+  lifting = false;
+  liftStage->set_int(0);
+  }
+
+void DirectMemory::setupTelekinesis() {
+  using Type = zenkit::DaedalusDataType;
+  auto* logic = vm.find_symbol_by_name("SPELL_LOGIC_TELEKINESIS");
+  auto* stop  = vm.find_symbol_by_name("TELEKINESIS_STOP");
+  auto* reset = vm.find_symbol_by_name("SPELL_TELEKINESIS_FOCUS_REMOVER");
+  auto* event = vm.find_symbol_by_name("TELEKINESIS_ISTRIGGERITEM");
+  auto* cost  = vm.find_symbol_by_name("STEP_TELEKINESIS");
+  auto* stage = vm.find_symbol_by_name("STAGE");
+  auto function = [](zenkit::DaedalusSymbol* sym, unsigned args, Type result) {
+    return sym && sym->is_const() && sym->type()==Type::FUNCTION &&
+           sym->count()==args && sym->rtype()==result;
+    };
+  if(!vm.find_symbol_by_name("KM_PERFRAME") ||
+     !function(logic,1,Type::INT) || !function(stop,0,Type::VOID) ||
+     !function(reset,0,Type::INT) || !function(event,1,Type::INT) ||
+     !cost || cost->type()!=Type::INT || cost->is_member() ||
+     !stage || stage->type()!=Type::INT || stage->is_const() || stage->is_member())
+    return;
+  liftStage = stage;
+  // Keep the original cast and quest callbacks. Replace engine memory writes
+  // with world operations, including the release on interrupted casts.
+  vm.override_function("TELEKINESIS_STOP",[this]() { finishTelekinesis(); });
+  vm.override_function("SPELL_TELEKINESIS_FOCUS_REMOVER",[this]() -> int {
+    finishTelekinesis();
+    return 0;
+    });
+  vm.override_function("SPELL_LOGIC_TELEKINESIS",[this,event,cost](int invested) -> int {
+    auto& w = gameScript.world();
+    auto* player = w.player();
+    if(!player || vm.global_self()->get_instance()!=player->handlePtr())
+      return SPL_SENDSTOP;
+    const int price = std::max(1,cost->get_int());
+    auto& mana = player->handle().attribute[ATR_MANA];
+    if(!lifting) {
+      auto* item = w.findFocus(*player,Focus()).item;
+      if(!item || mana<price)
+        return SPL_SENDSTOP;
+      const auto delta = player->position()-item->position();
+      const float distance = delta.length();
+      if(!std::isfinite(distance) || distance<180.f || distance>10000.f)
+        return SPL_SENDSTOP;
+      lifted = item->handlePtr();
+      // Some targets run a quest event instead of moving. It can destroy them.
+      if(vm.call_function<int>(event,int(item->clsId()))!=0) {
+        lifted.reset();
+        return SPL_SENDCAST;
+        }
+      item = movingItem();
+      if(!item) {
+        lifted.reset();
+        return SPL_SENDSTOP;
+        }
+      const float steps = std::floor(distance/10.f);
+      liftStep[0] = delta.x/steps;
+      liftStep[1] = delta.y/steps;
+      liftStep[2] = delta.z/steps;
+      lifting = true;
+      item->setPhysicsDisable();
+      if(auto* bounds=item->bBox()) {
+        auto mat = item->transform();
+        float bottom = 0, top = 0;
+        for(unsigned i=0;i<8;++i) {
+          Vec3 v(bounds[i&1].x,bounds[(i>>1)&1].y,bounds[(i>>2)&1].z);
+          mat.project(v);
+          if(i==0 || v.y<bottom) bottom = v.y;
+          if(i==0 || v.y>top)    top = v.y;
+          }
+        if(std::isfinite(top-bottom)) {
+          mat[3][1] += top-bottom;
+          item->setObjMatrix(mat);
+          }
+        }
+      liftStage->set_int(1);
+      return SPL_NEXTLEVEL;
+      }
+    auto* item = movingItem();
+    if(!item) {
+      finishTelekinesis();
+      return SPL_SENDSTOP;
+      }
+    if((player->position()-item->position()).length()<150.f)
+      return SPL_SENDCAST;
+    if(invested<=price)
+      return SPL_STATUS_CANINVEST_NO_MANADEC;
+    const int step = liftStage->get_int();
+    if(step<1 || step==INT32_MAX)
+      return SPL_SENDCAST;
+    if((step-1)%10==0) {
+      if(mana<price) {
+        mana = 0;
+        return SPL_SENDCAST;
+        }
+      mana -= price;
+      }
+    auto mat = item->transform();
+    for(unsigned i=0;i<3;++i)
+      mat[3][i] += liftStep[i];
+    item->setObjMatrix(mat);
+    liftStage->set_int(step+1);
+    return SPL_STATUS_CANINVEST_NO_MANADEC;
+    });
+  }
+
 void DirectMemory::setupWorldFunctions() {
+  setupTelekinesis();
   if(auto* f = vm.find_symbol_by_name("CHANGEVOBCOLLISION"); f && f->count()==5 && vm.find_symbol_by_name("KM_PERFRAME")) {
     vm.override_function("CHANGEVOBCOLLISION", [this](std::string_view name, int, int, int collide, int show) { gameScript.world().setVobVisual(name, show != 0, collide != 0); });
     }

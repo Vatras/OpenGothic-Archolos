@@ -225,6 +225,14 @@ class DirectMemory {
     void        restorePersistentStrings();
     void        setupWorldFunctions();
 
+    void        setupTelekinesis();
+    Item*       movingItem();
+    void        finishTelekinesis();
+    std::weak_ptr<zenkit::IItem> lifted;
+    zenkit::DaedalusSymbol* liftStage = nullptr;
+    float       liftStep[3] = {};
+    bool        lifting = false;
+
     bool     observesDialogCamera = false;
     uint32_t dialogCameraEntry    = 0;
   };
