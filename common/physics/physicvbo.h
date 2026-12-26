@@ -28,6 +28,7 @@ class PhysicVbo : public btTriangleIndexVertexArray {
     bool                    isEmpty() const;
 
     void                    adjustMesh();
+    bool                    backOfVerticalPlane(const btTransform& transform, const btVector3& step) const;
 
     std::string_view        validateSectorName(std::string_view name) const;
 

@@ -512,6 +512,23 @@ const Animation::Sequence* AnimationSolver::solveNext(const Animation::Sequence&
   return baseSk ? baseSk->sequence(name) : nullptr;
   }
 
+const Animation::Sequence* AnimationSolver::solveBlend(std::string_view name) const {
+  // A script can request an aniBlend by name. It has no frames of its
+  // own. Start its target so the usual next-animation chain still runs.
+  // Keep implicit movement transitions and exact sequence lookups intact.
+  if(name.empty())
+    return nullptr;
+  auto resolve = [this,name](const Skeleton* sk) -> const Animation::Sequence* {
+    if(sk==nullptr || sk->animation()==nullptr)
+      return nullptr;
+    return solveFrm(sk->animation()->blendTarget(name));
+    };
+  for(auto it=overlay.rbegin();it!=overlay.rend();++it)
+    if(auto* seq = resolve(it->skeleton))
+      return seq;
+  return resolve(baseSk);
+  }
+
 const Animation::Sequence *AnimationSolver::solveFrm(std::string_view name) const {
   if(name.empty())
     return nullptr;

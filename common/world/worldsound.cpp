@@ -5,6 +5,7 @@
 #include "camera.h"
 #include "game/definitions/musicdefinitions.h"
 #include "game/gamesession.h"
+#include "game/gamescript.h"
 #include "world/triggers/abstracttrigger.h"
 #include "world/objects/npc.h"
 #include "world/objects/sound.h"
@@ -205,7 +206,7 @@ Sound WorldSound::implAddSound(Tempest::SoundEffect&& eff, const Tempest::Vec3& 
   }
 
 void WorldSound::tick(Npc& player) {
-  std::lock_guard<std::mutex> guard(sync);
+  std::unique_lock<std::mutex> guard(sync);
 
   auto cx = game.camera().listenerPosition();
   plPos = cx.pos;
@@ -255,7 +256,13 @@ void WorldSound::tick(Npc& player) {
   tickSlot(effect3d);
   for(auto& i:freeSlot)
     tickSlot(*i.second);
-  tickSoundZone(player);
+  std::string changedTheme;
+  tickSoundZone(player,changedTheme);
+  if(!changedTheme.empty()) {
+    // A zone hook can start a sound, which takes the same mutex.
+    guard.unlock();
+    owner.script().musicZoneChanged(changedTheme);
+    }
   }
 
 bool WorldSound::execTriggerEvent(const TriggerEvent& e) {
@@ -268,7 +275,18 @@ bool WorldSound::execTriggerEvent(const TriggerEvent& e) {
   return emitted;
   }
 
-void WorldSound::tickSoundZone(Npc& player) {
+static string_frm<> musicThemeName(std::string_view zone, GameMusic::Tags tags) {
+  bool             isDay = (tags&GameMusic::Ngt)==0;
+  std::string_view smode = "STD";
+  if(tags&GameMusic::Thr)
+    smode = "THR";
+  if(tags&GameMusic::Fgt)
+    smode = "FGT";
+
+  return string_frm<>(zone,'_',(isDay ? "DAY" : "NGT"),'_',smode);
+  }
+
+void WorldSound::tickSoundZone(Npc& player, std::string& changedTheme) {
   if(owner.tickCount()<nextSoundUpdate)
     return;
   nextSoundUpdate = owner.tickCount()+5*1000;
@@ -302,6 +320,8 @@ void WorldSound::tickSoundZone(Npc& player) {
   if(currentZone==zone && currentTags==tags)
     return;
 
+  // Combat and time-of-day changes can switch tracks within one zone.
+  bool notifyZone = currentZone!=zone;
   currentZone = zone;
   currentTags = tags;
 
@@ -321,8 +341,21 @@ void WorldSound::tickSoundZone(Npc& player) {
           tag = tag+sep+1;
 
         tags = GameMusic::mkTags(day,mode);
-        if(setMusic(tag,tags))
+        auto name = musicThemeName(tag,tags);
+        // Scripts use the requested zone even when MUSIC.DAT has no matching
+        // theme or the audio backend has to play a fallback.
+        if(notifyZone) {
+          notifyZone = false;
+          const std::string_view selected = name;
+          if(currentTheme!=selected) {
+            currentTheme.assign(selected);
+            changedTheme = currentTheme;
+            }
+          }
+        if(auto* theme = Gothic::musicDef()[name]) {
+          GameMusic::inst().setMusic(*theme,tags);
           return;
+          }
         }
   }
 
@@ -367,22 +400,6 @@ void WorldSound::initSlot(WorldSound::Effect& slot) {
   auto  pos = slot.pos;
   float occ = dyn->soundOclusion(plPos, pos);
   slot.setOcclusion(std::max(0.f,1.f-occ));
-  }
-
-bool WorldSound::setMusic(std::string_view zone, GameMusic::Tags tags) {
-  bool             isDay = (tags&GameMusic::Ngt)==0;
-  std::string_view smode = "STD";
-  if(tags&GameMusic::Thr)
-    smode = "THR";
-  if(tags&GameMusic::Fgt)
-    smode = "FGT";
-
-  string_frm name(zone,'_',(isDay ? "DAY" : "NGT"),'_',smode);
-  if(auto* theme = Gothic::musicDef()[name]) {
-    GameMusic::inst().setMusic(*theme,tags);
-    return true;
-    }
-  return false;
   }
 
 bool WorldSound::isInListenerRange(const Tempest::Vec3& pos, float sndRgn) const {

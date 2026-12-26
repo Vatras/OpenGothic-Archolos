@@ -36,6 +36,9 @@ within the chapter and one more later. The Chapter 4 total includes a
 quest we finished in Chapter 5. We also verified that a transformation
 spell preserves what the player learned in earlier conversations.
 
+We also test saving immediately after a world transition and loading that
+save in a new process. These checks do not increase the quest count.
+
 For Chapters 2–5 we count a quest once after verifying one ending and its
 journal entries across a save, quit and restart.
 

@@ -70,6 +70,19 @@ bool Npc::GoTo::isClose(const Npc& self, float dist) const {
     const auto offset = wp->groundPos - self.position();
     return offset.x * offset.x + offset.z * offset.z < dist * dist;
     }
+  // A downward ray from a buried waypoint can miss the terrain. A walker
+  // directly over it has reached the intermediate point if the static floor
+  // supports its feet. Keep final destinations and ladder links precise.
+  if(flag==GT_Way && wp && self.wayPath.first() && !wp->ladder && !self.isPlayer() &&
+     wp->groundPos.y==wp->position().y) {
+    const auto delta = self.position() - wp->groundPos;
+    if(delta.y>dist && delta.y<=120.f && delta.x*delta.x + delta.z*delta.z<1.f &&
+       !self.isInAir() && !self.isDive() && !self.isSwim() && !self.isDown() && self.owner.script().hasDma()) {
+      const auto floor = self.owner.physic()->landRay(self.position()+Vec3(0,20,0),40.f);
+      if(floor.hasCol && !floor.movable && !floor.vob && std::abs(floor.v.y-self.position().y)<10.f)
+        return true;
+      }
+    }
   if(wp!=nullptr)
     return MoveAlgo::isClose(self, *wp, dist);
   return MoveAlgo::isClose(self, pos, dist);
@@ -1310,6 +1323,9 @@ bool Npc::changeAttribute(Attribute a, int32_t val) {
     //NOTE: immortals are not considered even for script damage
     if(isImmortal())
       return false;
+    const auto hp = attribute(ATR_HITPOINTS);
+    if(hp>0 && val<=-hp)
+      val = owner.script().filterLethalDamage(*this,val);
     }
 
   hnpc->attribute[a]+=val;
@@ -1325,9 +1341,15 @@ bool Npc::changeAttribute(Attribute a, int32_t val) {
   return true;
   }
 
-void Npc::changeHitpoints(int32_t val, bool allowUnconscious) {
-  if(changeAttribute(ATR_HITPOINTS,val))
-    checkHealth(allowUnconscious);
+void Npc::changeHitpoints(int32_t val, bool allowUnconscious, bool combatHit) {
+  const auto hp = attribute(ATR_HITPOINTS);
+  if(!changeAttribute(ATR_HITPOINTS,val))
+    return;
+  // A protected human can absorb even a lethal hit at one remaining HP.
+  // End the fight through the normal knockout state, including ranged hits.
+  const bool protectedHit = combatHit && hp>0 && val<=-hp && attribute(ATR_HITPOINTS)==1 &&
+                            !isPlayer() && isHuman() && !isDown();
+  checkHealth(allowUnconscious || protectedHit);
   }
 
 int32_t Npc::protection(Protection p) const {
@@ -2207,7 +2229,7 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
 
   if(hitResult.value>0) {
     currentOther = &other;
-    changeHitpoints(-hitResult.value,dontKill);
+    changeHitpoints(-hitResult.value,dontKill,true);
 
     if(bMask&(COLL_APPLYVICTIMSTATE|COLL_DOEVERYTHING)) {
       owner.sendPassivePerc(*this,other,*this,PERC_ASSESSOTHERSDAMAGE);
@@ -3539,9 +3561,15 @@ const Npc::Routine& Npc::currentRoutine(bool assertWp) const {
   }
 
 const WayPoint* Npc::currentTaPoint() const {
-  if(routines.empty())
-    return owner.findPoint(hnpc->wp,false);
-  return currentRoutine(true).point;
+  if(!routines.empty()) {
+    auto* point = currentRoutine(true).point;
+    // A mod can insert an NPC at a valid local waypoint while its initial
+    // routine still names a point from a different world. Use the same
+    // exact fallback at insertion and during the subsequent routine reset.
+    if(point || !owner.script().hasDma() || isDead())
+      return point;
+    }
+  return owner.findPoint(hnpc->wp,false);
   }
 
 gtime Npc::endTime(const Npc::Routine &r) const {
@@ -3652,6 +3680,13 @@ void Npc::aiPush(AiQueue::AiAction&& a) {
   }
 
 void Npc::resumeAiRoutine() {
+  // A scripted routine refresh can arrive during an important greeting.
+  // Let the talk loop release the player first. tickRoutine then picks up
+  // the new schedule without holding up queued speech or the close action.
+  if(!isPlayer() && currentOther && currentOther->isPlayer() && owner.script().hasDma() &&
+     isTalk() && Gothic::inst().isNpcInDialog(*this))
+    return;
+
   clearState(false);
   auto& r = currentRoutine();
   if(r.callback.isValid()) {
@@ -4657,7 +4692,14 @@ void Npc::excRoutine(size_t callback) {
   owner.script().invokeState(this,currentOther,currentVictim,callback);
   if(isPlayer() || !owner.script().hasDma())
     return;
-  if(scheduled && aiState.funcIni==oldState && !stateEnding && !isTalk() && !isDown() && !currentTarget) {
+  // A finished duel can leave a neutral opponent selected. Allow a new
+  // schedule to replace the old state even if the script clears the
+  // queued ContinueRoutine during a teleport. Keep the target intact.
+  const auto& next = currentRoutine();
+  if(scheduled && aiState.funcIni==oldState && !stateEnding && !isTalk() && !isDown() &&
+     (!currentTarget || (next.callback.isValid() && next.callback!=oldState &&
+                         weaponState()==WeaponState::NoWeapon && !isAttack() &&
+                         !isAttackAnim() && !isEnemy(*currentTarget)))) {
     clearGoTo();
     wayPath.clear();
     clearState(false); // Preserve scripted actions queued after the routine change.

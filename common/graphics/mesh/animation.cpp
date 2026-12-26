@@ -31,6 +31,13 @@ static uint64_t frameClamp(int32_t frame,uint32_t first,uint32_t numFrames,uint3
 
 Animation::Animation(zenkit::ModelScript& p, std::string_view name, const bool ignoreErrChunks) {
   ref = std::move(p.aliases);
+  blends = std::move(p.blends);
+  for(auto& blend:blends) {
+    for(auto& c:blend.name)
+      c = char(std::toupper(static_cast<unsigned char>(c)));
+    for(auto& c:blend.next)
+      c = char(std::toupper(static_cast<unsigned char>(c)));
+    }
 
   for(auto& ani : p.animations) {
     auto& data = loadMAN(ani, std::string(name) + '-' + ani.name + ".MAN");
@@ -102,6 +109,13 @@ const Animation::Sequence* Animation::sequence(std::string_view name) const {
     return &(*it);
     }
   return nullptr;
+  }
+
+std::string_view Animation::blendTarget(std::string_view name) const {
+  for(auto& b:blends)
+    if(b.name==name)
+      return b.next;
+  return {};
   }
 
 const Animation::Sequence *Animation::sequenceAsc(std::string_view name) const {

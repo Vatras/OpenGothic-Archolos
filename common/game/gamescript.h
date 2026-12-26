@@ -99,10 +99,14 @@ class GameScript final {
     bool hasDma() const { return dma!=nullptr; }
     bool             acceptEnemy(Npc& observer, Npc& candidate);
     void             dmaItemTaken(Item& item);
+    void             musicZoneChanged(std::string_view theme);
     int32_t dmaWorldPointer() const;
     void    clearMovers();
     bool dmaTrialogFinishPending() const;
+    int32_t filterLethalDamage(Npc& npc, int32_t delta);
     bool prepareFallDamage(Npc& npc, float verticalSpeed);
+    bool inFinalBoards() const;
+    std::string_view finalBoardImage() const;
     auto damageValue(Npc& attacker, Npc& victim, const Bullet* bullet, bool spell, int32_t spellId,
                      DamageCalculator::Damage& damage, CollideMask mask, bool& dontKill) -> DamageCalculator::Val;
     AiOuputPipe* openDlgOuput(Npc &player, Npc &npc);
@@ -260,6 +264,7 @@ class GameScript final {
 
     void wld_insertobject(std::string_view visual, std::string_view spawnpoint);
     void wld_insertitem      (int itemInstance, std::string_view spawnpoint);
+    int  wld_removeitem      (std::shared_ptr<zenkit::IItem> itemRef);
     void wld_insertnpc       (int npcInstance, std::string_view spawnpoint);
     void wld_removenpc       (int npcInstance);
     void wld_settime         (int hour, int minute);

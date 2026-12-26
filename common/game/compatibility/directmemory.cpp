@@ -1850,6 +1850,14 @@ void DirectMemory::setupStringsFunctions() {
       cursor.set_int(pos+n);
       return std::string(src,size_t(n));
       });
+    // The script's byte comparison uses x86 instructions unavailable in
+    // the VM. Compare the original bytes, including case and empty prefixes.
+    if(auto* f=vm.find_symbol_by_name("STR_STARTSWITH"); f && f->count()==2 &&
+       f->type()==zenkit::DaedalusDataType::FUNCTION && f->rtype()==zenkit::DaedalusDataType::INT) {
+      vm.override_function("STR_STARTSWITH",[](std::string_view text,std::string_view prefix) -> int {
+        return text.substr(0,prefix.size())==prefix;
+        });
+      }
     vm.override_function("STR_COMPARE",[](std::string_view a,std::string_view b){
       return a<b ? -1 : a>b ? 1 : 0;
       });
@@ -2061,6 +2069,46 @@ void DirectMemory::setupUtilityFunctions() {
     });
   }
 
+void DirectMemory::musicZoneChanged(std::string_view theme) {
+  if(!zoneHook || theme.empty() || theme.size()>4096)
+    return;
+  auto* edx = vm.find_symbol_by_name("EDX");
+  if(!edx || edx->type()!=zenkit::DaedalusDataType::INT || edx->is_member())
+    return;
+
+  // The script reads the selected music theme as a temporary zSTRING via EDX.
+  const auto self  = vm.global_self()->get_instance();
+  const auto other = vm.global_other()->get_instance();
+  const auto item  = vm.global_item()->get_instance();
+  const auto prev  = edx->get_int();
+  const auto size  = uint32_t(sizeof(zString)+theme.size()+1);
+  const auto addr  = mem32.alloc(size);
+  if(addr == 0)
+    return;
+  auto* str = static_cast<zString*>(mem32.derefv(addr, size));
+  if(str==nullptr) {
+    mem32.free(addr);
+    return;
+    }
+  *str = {};
+  str->ptr = addr + uint32_t(sizeof(zString));
+  str->len = int32_t(theme.size());
+  auto* data = reinterpret_cast<char*>(str+1);
+  std::memcpy(data,theme.data(),theme.size());
+  data[theme.size()] = 0;
+  edx->set_int(int32_t(addr));
+  try {
+    vm.invoke_queued(zoneHook, [] {});
+    } catch(const std::exception& e) {
+    Log::e("Music zone hook failed: ", e.what());
+    }
+  edx->set_int(prev);
+  mem32.free(addr);
+  vm.global_item()->set_instance(item);
+  vm.global_other()->set_instance(other);
+  vm.global_self()->set_instance(self);
+  }
+
 void DirectMemory::eventItemTaken(Item& item) {
   if(!itemTaken || dispatchingItem)
     return;
@@ -2135,6 +2183,11 @@ bool DirectMemory::acceptEnemy(Npc& observer, Npc& candidate) {
 void DirectMemory::setupHookEngine() {
   vm.override_function("HookEngineI", [this](int address, int, zenkit::DaedalusFunction function) {
     auto sym = function.value;
+    if(address==0x6407C2 && sym && sym->name()=="ONZONEMUSICCHANGEDHOOK" &&
+       sym->type()==zenkit::DaedalusDataType::FUNCTION && sym->count()==0) {
+      zoneHook = sym;
+      return;
+      }
     // CoM checks player ownership and unpacking before passing the C_ITEM.
     if(address==0x70C8A8 && sym && sym->name()=="OCNPCINVENTORY__INSERT_HOOK") {
       auto* fn = vm.find_symbol_by_name("B_ONITEMTAKEN");
@@ -2317,7 +2370,34 @@ void DirectMemory::setupInitFileFunctions() {
     });
   }
 
+bool GameScript::inFinalBoards() const {
+  return dma && dma->inFinalBoards();
+  }
+
+std::string_view GameScript::finalBoardImage() const {
+  return dma ? dma->finalBoardImage() : std::string_view{};
+  }
+
+bool DirectMemory::inFinalBoards() const {
+  return boardActive && boardActive->get_int()!=0;
+  }
+
+std::string_view DirectMemory::finalBoardImage() const {
+  if(!boardView.open || !inFinalBoards())
+    return {};
+  return boardView.image;
+  }
+
 void DirectMemory::setupUiFunctions() {
+  // Adapted from the final board flag and zCView lifecycle in touch-ui 8eb9b4a.
+  auto* active = vm.find_symbol_by_name("ISINFINALBOARDS");
+  if(active && active->type()==zenkit::DaedalusDataType::INT && !active->is_member() && active->count()>0)
+    boardActive = active;
+  const int ZCVIEW__DTOR = 8017856;
+  cpu.register_thiscall(ZCVIEW__DTOR,[this](ptr32_t ptr) {
+    if(boardView.ptr==ptr)
+      boardView = {};
+    });
   // https://github.com/Lehona/LeGo/blob/dev/View.d
   const int ZCVIEW__ZCVIEW     = 8017664;
   const int ZCVIEW__OPEN       = 8023040;
@@ -2333,6 +2413,8 @@ void DirectMemory::setupUiFunctions() {
       return;
       }
 
+    if(boardView.ptr==ptr)
+      boardView = {};
     view->VPOSX  = x1;
     view->VPOSY  = y1;
     view->VSIZEX = x2-x1;
@@ -2345,10 +2427,13 @@ void DirectMemory::setupUiFunctions() {
       Log::e("LeGo: zCView__Open - unable to resolve address");
       return;
       }
-    Log::e("LeGo: zCView__Open");
+    if(boardView.ptr==ptr)
+      boardView.open = true;
     });
 
   cpu.register_thiscall(ZCVIEW__CLOSE, [this](ptr32_t ptr) {
+    if(boardView.ptr==ptr)
+      boardView.open = false;
     auto view = mem32.deref<zCView>(ptr);
     if(view==nullptr) {
       Log::e("LeGo: zCView__Close - unable to resolve address");
@@ -2391,7 +2476,15 @@ void DirectMemory::setupUiFunctions() {
       Log::e("LeGo: zCView__InsertBack - unable to resolve address");
       return;
       }
-    Log::e("LeGo: zCView__InsertBack: ", img);
+    // Only the full-screen slideshow uses this path. HUD views have their
+    // own sizes and lifetimes. Keep the name, never a borrowed VM string.
+    if(inFinalBoards() && view->VPOSX==0 && view->VPOSY==0 &&
+       view->VSIZEX==8192 && view->VSIZEY==8192) {
+      if(boardView.ptr!=ptr)
+        boardView = {};
+      boardView.ptr = ptr;
+      boardView.image = std::move(img);
+      }
     });
 
   // ## Textures
