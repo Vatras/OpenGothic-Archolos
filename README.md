@@ -26,9 +26,9 @@ branch may behave differently.
 | 1 | 72 / 73 | 98.6% | Quests and gameplay mechanics |
 | 2 | 50 / 52 | 96.2% | Quest endings |
 | 3 | 36 / 36 | 100% | Quest endings |
-| 4 | 29 / 40 | 72.5% | Quest endings, testing in progress |
+| 4 | 30 / 40 | 75% | Quest endings, testing in progress |
 | 5 | 19 / 23 | 82.6% | All 9 main quests and 10 side quests |
-| 6 | 0 / 3 | 0% | Testing in progress |
+| 6 | 1 / 3 | 33.3% | Testing in progress |
 
 **How to read these numbers.** Chapter 1 had 70 of 73 checks confirmed
 within the chapter. Two more passed later. Chapter 2 had 49 of 52 confirmed
