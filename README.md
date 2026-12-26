@@ -26,7 +26,7 @@ engine changes.
 | 1 | 72 / 73 | 98.6% | Quests and gameplay mechanics |
 | 2 | 50 / 52 | 96.2% | Quest endings |
 | 3 | 36 / 36 | 100% | Quest endings |
-| 4 | 33 / 40 | 82.5% | Quest endings, testing in progress |
+| 4 | 34 / 40 | 85% | Quest endings, testing in progress |
 | 5 | 23 / 23 | 100% | All 9 main quests and 14 side quests |
 | 6 | 3 / 3 | 100% | All three quests, including one tested from a StoryHelper checkpoint |
 
