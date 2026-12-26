@@ -1148,6 +1148,30 @@ int GameScript::invokeState(Npc* npc, Npc* oth, Npc* vic, ScriptFn fn) {
   ScopeVar victim(*vm.global_victim(), vic != nullptr ? vic->handlePtr() : nullptr);
 
   auto* sym = vm.find_symbol_by_index(uint32_t(fn.ptr));
+  // A cutscene can reserve the player before it asks the named NPC to
+  // open a conversation. ZS_TALK treats the same flag as a second speaker.
+  // Lend the reservation to that one initializer and restore it on return.
+  struct TalkReservation {
+    int32_t* flag = nullptr;
+    ~TalkReservation() {
+      if(flag)
+        *flag = 1;
+      }
+    } reservation;
+  if(dma && fn==ZS_Talk && npc && oth && oth->isPlayer() && !owner.isInDialog() &&
+     world().currentCs()!=nullptr && !dma->dialogCameraEnabled()) {
+    auto* forced = vm.find_symbol_by_name("DIALOGUE_FORCEDIALOG");
+    auto* slot = vm.find_symbol_by_name("AIV_INVINCIBLE");
+    if(forced && forced->is_instance_of<zenkit::INpc>() && forced->get_instance()==npc->handlePtr() &&
+       slot && slot->type()==zenkit::DaedalusDataType::INT && slot->is_const() && !slot->is_member() && slot->count()==1) {
+      auto index = uint32_t(slot->get_int());
+      if(index<std::size(oth->handle().aivar) && oth->handle().aivar[index]==1 && npc->handle().aivar[index]==0) {
+        reservation.flag = &oth->handle().aivar[index];
+        *reservation.flag = 0;
+        }
+      }
+    }
+
   // The waiting routine searches for its own conversation partner. If all
   // searches miss, it still writes OTHER's state timer. Don't supply an
   // unrelated NPC left over from a perception or a previous conversation.
