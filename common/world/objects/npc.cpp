@@ -4686,7 +4686,14 @@ void Npc::excRoutine(size_t callback) {
   owner.script().invokeState(this,currentOther,currentVictim,callback);
   if(isPlayer() || !owner.script().hasDma())
     return;
-  if(scheduled && aiState.funcIni==oldState && !stateEnding && !isTalk() && !isDown() && !currentTarget) {
+  // A finished duel can leave a neutral opponent selected. Allow a new
+  // schedule to replace the old state even if the script clears the
+  // queued ContinueRoutine during a teleport. Keep the target intact.
+  const auto& next = currentRoutine();
+  if(scheduled && aiState.funcIni==oldState && !stateEnding && !isTalk() && !isDown() &&
+     (!currentTarget || (next.callback.isValid() && next.callback!=oldState &&
+                         weaponState()==WeaponState::NoWeapon && !isAttack() &&
+                         !isAttackAnim() && !isEnemy(*currentTarget)))) {
     clearGoTo();
     wayPath.clear();
     clearState(false); // Preserve scripted actions queued after the routine change.
