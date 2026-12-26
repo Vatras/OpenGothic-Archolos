@@ -942,7 +942,11 @@ bool MoveAlgo::steerAroundCorner(const Tempest::Vec3& dp, uint64_t dt) {
 
   const auto pos = npc.position();
   auto       dir = wp->groundPos - pos;
-  if(std::abs(dir.y) > stepHeight())
+  // The waypoint can be several steps up a staircase. Allow a shallow
+  // ascent on the full leg, but keep the normal step limit for the stride.
+  const float step = stepHeight();
+  if(dir.y < -step || dir.y > 2.f * step ||
+     (dir.y > step && 4.f * dir.y * dir.y > dir.x * dir.x + dir.z * dir.z))
     return false;
   dir.y = 0.f;
   if(dir.quadLength() < 80.f * 80.f || dir.quadLength() > 350.f * 350.f)
