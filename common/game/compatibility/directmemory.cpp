@@ -2507,21 +2507,24 @@ void DirectMemory::setupLockSpell() {
   lockSpellId = id->get_int();
   }
 
-int DirectMemory::processLockSpell(Npc& player, Interactive* mob, zenkit::DaedalusSymbol* fn, int mana) {
+int DirectMemory::processLockSpell(Npc& player, zenkit::DaedalusSymbol* fn, int mana) {
   auto& npc = player.handle();
   struct Reset {
     zenkit::INpc& npc;
     ~Reset() { npc.compat_focus_vob = 0; npc.compat_interact_mob = 0; }
     } reset{npc};
-  if(mana==0)
-    openedLock = false;
   npc.compat_focus_vob = 0;
+  auto& cast           = player.lockCast();
+  if(cast.pending)
+    return SPL_SENDCAST;
+  auto& world = gameScript.world();
+  auto* mob   = cast.target(world);
   if(!mob || !(mob->isContainer() || mob->isDoor()))
     return vm.call_function<int>(fn,mana);
 
   // The script compares consecutive pointers to detect a changed target.
-  // Never cache a native Interactive pointer across frames or world changes.
-  auto object = gameScript.world().mobsiId(mob);
+  // Expose only emulated addresses to the script.
+  auto object = world.mobsiId(mob);
   if(object!=focusedLock) {
     focusedLock = object;
     lockIndex ^= 1;
@@ -2541,12 +2544,14 @@ int DirectMemory::processLockSpell(Npc& player, Interactive* mob, zenkit::Daedal
   npc.compat_focus_vob = int32_t(ptr);
   int result = vm.call_function<int>(fn,mana);
   const uint32_t state = uint32_t(mem32.readInt(ptr+lockBits));
-  mob->setLockProgress(state>>2);
-  if(locked && (state&1u)==0) {
-    mob->setAsCracked(true);
-    mob->setLockProgress(0);
-    openedLock = true;
-    }
+  if(world.mobsiById(object) != mob)
+    return SPL_SENDSTOP;
+  // Partial progress survives an interruption. Only commitSpell opens the
+  // lock, so cancelling the cast cannot grant a free unlock.
+  if(locked && (state & 1u) == 0)
+    cast.pending = mob;
+  else
+    mob->setLockProgress(state >> 2);
   return result;
   }
 

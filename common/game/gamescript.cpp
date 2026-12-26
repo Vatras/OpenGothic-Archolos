@@ -14,7 +14,6 @@
 #include "world/objects/npc.h"
 #include "world/objects/item.h"
 #include "world/objects/interactive.h"
-#include "world/focus.h"
 #include "world/triggers/abstracttrigger.h"
 #include "graphics/visualfx.h"
 #include "utils/fileutil.h"
@@ -1250,8 +1249,8 @@ void GameScript::invokeItem(Npc& npc, Item& item, ScriptFn fn) {
   vm.call_function<void>(functionSymbol);
   }
 
-bool GameScript::keepSpellScroll(int32_t spellId) const {
-  return dma && dma->keepSpellScroll(spellId);
+bool GameScript::isLockSpell(int32_t spellId) const {
+  return dma && dma->lockSpell(spellId);
   }
 
 int GameScript::invokeMana(Npc &npc, Npc* target, int mana) {
@@ -1265,7 +1264,7 @@ int GameScript::invokeMana(Npc &npc, Npc* target, int mana) {
   if(dma && npc.isPlayer()) {
     auto* weapon = npc.inventory().activeWeapon();
     if(weapon && dma->lockSpell(weapon->spellId()))
-      return dma->processLockSpell(npc,world().findFocus(npc,Focus()).interactive,fn,mana);
+      return dma->processLockSpell(npc, fn, mana);
     }
   return vm.call_function<int>(fn,mana);
   }

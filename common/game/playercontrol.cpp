@@ -271,6 +271,8 @@ void PlayerControl::drawVobRay(DbgPainter& p) const {
 
 void PlayerControl::tickFocus() {
   currentFocus = findFocus(&currentFocus);
+  if(auto* pl = Gothic::inst().player())
+    pl->lockCast().focus = currentFocus.interactive;
   setTarget(currentFocus.npc);
 
   if(!ctrl[Action::ActionGeneric])
@@ -293,6 +295,8 @@ void PlayerControl::tickFocus() {
   }
 
 void PlayerControl::clearFocus() {
+  if(auto* pl = Gothic::inst().player())
+    pl->lockCast().focus = nullptr;
   currentFocus = Focus();
   }
 

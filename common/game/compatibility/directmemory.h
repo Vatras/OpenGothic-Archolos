@@ -9,8 +9,6 @@
 #include "mem32.h"
 #include "instancehandles.h"
 
-class Interactive;
-
 class DirectMemory {
   public:
     DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm);
@@ -24,8 +22,7 @@ class DirectMemory {
 
     // hooks
     bool        lockSpell(int32_t id) const { return lockSpellId>=0 && id==lockSpellId; }
-    bool        keepSpellScroll(int32_t id) const { return lockSpell(id) && !openedLock; }
-    int         processLockSpell(Npc& player, Interactive* mob, zenkit::DaedalusSymbol* fn, int mana);
+    int         processLockSpell(Npc& player, zenkit::DaedalusSymbol* fn, int mana);
     bool        acceptEnemy(Npc& observer, Npc& candidate);
     void        eventItemTaken(Item& item);
     int32_t     worldPointer() const { return int32_t(memGame._ZCSESSION_WORLD); }
@@ -92,8 +89,7 @@ class DirectMemory {
     ptr32_t     gameman_Ptr     = 0;
     ptr32_t     zFactory_Ptr    = 0;
     ptr32_t     fontMan_Ptr     = 0;
-    int32_t     lockSpellId = -1;
-    bool        openedLock = false;
+    int32_t     lockSpellId     = -1;
     ptr32_t     lockBuffer = 0;
     uint32_t    focusedLock = uint32_t(-1), lockIndex = 0;
     uint32_t    lockSize = 0, lockBits = 0, lockCode = 0, lockKey = 0;

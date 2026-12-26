@@ -265,6 +265,11 @@ void Npc::save(Serialize &fout, size_t id, std::string_view directory) {
   Vec3 phyPos = physic.position();
   fout.write(phyPos);
 
+  if(isCasting() && lock.pending) {
+    fout.setEntry("worlds/", fout.worldName(), directory, id, "/pending-lock");
+    fout.write(lock.pending);
+    }
+
   fout.setEntry("worlds/",fout.worldName(),directory,id,"/visual");
   visual.save(fout,*this);
 
@@ -331,6 +336,10 @@ void Npc::load(Serialize &fin, size_t id, std::string_view directory) {
 
   Vec3 phyPos = {};
   fin.read(phyPos);
+
+  lock = {};
+  if(isCasting() && fin.setEntry("worlds/", fin.worldName(), directory, id, "/pending-lock"))
+    fin.read(lock.pending);
 
   fin.setEntry("worlds/",fin.worldName(),directory,id,"/visual");
   visual.load(fin,*this);
@@ -3473,7 +3482,8 @@ void Npc::commitSpell() {
       }
     }
 
-  if(active->isSpell() && !(isPlayer() && owner.script().keepSpellScroll(splId))) {
+  const bool consume = !isPlayer() || !owner.script().isLockSpell(splId) || lock.commit(owner);
+  if(active->isSpell() && consume) {
     size_t cnt = active->count();
     invent.delItem(active->clsId(),1,*this);
     if(cnt<=1) {
@@ -3955,6 +3965,7 @@ bool Npc::closeWeapon(bool noAnim) {
   hnpc->weapon      = 0;
   // clear spell-cast state
   castLevel        = CS_NoCast;
+  lock.pending     = nullptr;
   currentSpellCast = size_t(-1);
   castNextTime     = 0;
   if(isPlayer())
@@ -4179,6 +4190,7 @@ Npc::BeginCastResult Npc::beginCastSpell() {
     }
 
   // castLevel        = CS_Invest_0;
+  lock.pending     = nullptr;
   currentSpellCast = active->clsId();
   castNextTime     = owner.tickCount();
   hnpc->aivar[88]  = 0; // HACK: clear AIV_SpellLevel
@@ -4190,6 +4202,7 @@ Npc::BeginCastResult Npc::beginCastSpell() {
     case SPL_DONTINVEST:
       setAnim(Anim::MagNoMana);
       castLevel        = CS_NoCast;
+      lock.pending     = nullptr;
       currentSpellCast = size_t(-1);
       castNextTime     = 0;
       return BeginCastResult::BC_NoMana;
@@ -4226,6 +4239,7 @@ bool Npc::tickCast(uint64_t dt) {
     if(active==nullptr || !active->isSpellOrRune() || isDown()) {
       // canot cast spell
       castLevel        = CS_NoCast;
+      lock.pending     = nullptr;
       currentSpellCast = size_t(-1);
       castNextTime     = 0;
       return true;
@@ -4257,6 +4271,7 @@ bool Npc::tickCast(uint64_t dt) {
     if(castLevel!=CS_Finalize)
       commitSpell();
     castLevel        = CS_NoCast;
+    lock.pending     = nullptr;
     currentSpellCast = size_t(-1);
     castNextTime     = 0;
     spellInfo        = 0;
