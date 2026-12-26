@@ -4616,7 +4616,10 @@ bool Npc::perceptionProcess(Npc &pl) {
       }
     }
 
-  Npc* enem=hasPerc(PERC_ASSESSENEMY) ? updateNearestEnemy() : nullptr;
+  // An ambient attack can clear the queued script call that advances the
+  // camera. Recheck enemies on the next scan once that call has run.
+  const bool deferEnemy = owner.currentCs()!=nullptr && owner.script().hasDma() && aiQueue.hasScriptCall();
+  Npc* enem=hasPerc(PERC_ASSESSENEMY) && !deferEnemy ? updateNearestEnemy() : nullptr;
   if(enem!=nullptr){
     float dist=qDistTo(*enem);
     if(perceptionProcess(*enem,nullptr,dist,PERC_ASSESSENEMY)){
