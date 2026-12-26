@@ -1,0 +1,9 @@
+#pragma once
+
+// The standalone memory tests do not link the rendering engine.
+namespace Tempest {
+struct Log {
+  template<class... Args>
+  static void e(const Args&...) {}
+  };
+}
