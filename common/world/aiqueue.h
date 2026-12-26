@@ -45,6 +45,7 @@ class AiQueue {
       return aiActions.front().target;
       }
     bool     hasScriptCall() const;
+    bool     hasMobExit() const;
     void     deferDialogClose();
     int      aiOutputOrderId() const;
     uint32_t synchronize();

@@ -18,22 +18,22 @@ acting, fullscreen play, a mouse and keyboard, and saves across restarts.
 ## Test progress
 
 We test the Polish GOG release **2.0.1 (96192)** on an M1 Pro. The table
-includes local builds with fixes still under review. Your build from this
-branch may behave differently.
+combines results from several builds. We repeat affected tests when the
+engine changes.
 
 | Chapter | Verified | Coverage | What we checked |
 | --- | ---: | ---: | --- |
 | 1 | 72 / 73 | 98.6% | Quests and gameplay mechanics |
 | 2 | 50 / 52 | 96.2% | Quest endings |
 | 3 | 36 / 36 | 100% | Quest endings |
-| 4 | 31 / 40 | 77.5% | Quest endings, testing in progress |
+| 4 | 32 / 40 | 80% | Quest endings, testing in progress |
 | 5 | 23 / 23 | 100% | All 9 main quests and 14 side quests |
 | 6 | 3 / 3 | 100% | All three quests, including one tested from a StoryHelper checkpoint |
 
 **How to read these numbers.** Chapter 1 had 70 of 73 checks confirmed
 within the chapter. Two more passed later. Chapter 2 had 49 of 52 confirmed
-within the chapter and one more later. The Chapter 4 total includes a
-quest we finished in Chapter 5. We also verified that a transformation
+within the chapter and one more later. The Chapter 4 total includes quests
+we finished in Chapter 5. We also verified that a transformation
 spell preserves what the player learned in earlier conversations.
 
 We also test saving immediately after a world transition and loading that
