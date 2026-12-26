@@ -2373,6 +2373,30 @@ void DirectMemory::setupNpcFunctions() {
     vm.register_member("OCNPC.HEAD_VISUALNAME", &N::compat_head_visual);
     vm.register_member("OCNPC._ZCVOB_HOMEWORLD", &N::compat_home_world);
 
+    // The script removes both hand slots and equips the returned objects
+    // again. Sheathing keeps their identity and avoids inventing slot pointers.
+    auto npcAction = [this](const char* name, size_t count) {
+      auto* fn = vm.find_symbol_by_name(name);
+      using Type = zenkit::DaedalusDataType;
+      if(!fn || fn->type()!=Type::FUNCTION || !fn->is_const() || fn->has_return() || fn->count()!=count)
+        return false;
+      for(auto& parameter:vm.find_parameters_for_function(fn))
+        if(parameter.type()!=Type::INSTANCE)
+          return false;
+      return true;
+      };
+    if(npcAction("NPC_REMOVEWEAPONSFROMSLOTSANDEQUIPTHEM",1))
+      vm.override_function("NPC_REMOVEWEAPONSFROMSLOTSANDEQUIPTHEM",[](std::shared_ptr<N> ref) {
+        if(auto* npc=ref ? reinterpret_cast<Npc*>(ref->user_ptr) : nullptr)
+          npc->closeWeapon(true);
+        });
+    if(npcAction("NPC_DROPUNCONSCIOUS",2))
+      vm.override_function("NPC_DROPUNCONSCIOUS",[](std::shared_ptr<N> ref, std::shared_ptr<N> attacker) {
+        auto* npc=ref ? reinterpret_cast<Npc*>(ref->user_ptr) : nullptr;
+        if(npc)
+          npc->dropUnconscious(attacker ? reinterpret_cast<Npc*>(attacker->user_ptr) : nullptr);
+        });
+
     // Check active pose layers on the actual actor, without trialog redirection.
     if(vm.find_symbol_by_name("ANIISACTIVE"))
       vm.override_function("ANIISACTIVE",[](std::shared_ptr<N> ref, std::string_view input) -> int {
