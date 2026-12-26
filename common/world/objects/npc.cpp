@@ -620,6 +620,13 @@ void Npc::checkHealth(bool allowUnconscious, HitSound sndMask) {
   onNoHealth(death,sndMask);
   }
 
+void Npc::dropUnconscious(Npc* attacker) {
+  if(isDown() || attribute(ATR_HITPOINTS)<=0)
+    return;
+  lastHit = attacker;
+  onNoHealth(false,HS_Dead);
+  }
+
 void Npc::onNoHealth(bool death, HitSound sndMask) {
   invent.switchActiveWeapon(*this,Item::NSLOT);
   visual.dropWeapon(*this);

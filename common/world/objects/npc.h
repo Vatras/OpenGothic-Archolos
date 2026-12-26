@@ -219,6 +219,7 @@ class Npc final {
     int32_t    attribute (Attribute a) const;
     bool       changeAttribute(Attribute a, int32_t val);
     void       changeHitpoints(int32_t val, bool allowUnconscious = false);
+    void       dropUnconscious(Npc* attacker);
     int32_t    protection(Protection p) const;
     void       changeProtection(Protection p, int32_t val);
 
