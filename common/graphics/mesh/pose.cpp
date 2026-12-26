@@ -945,6 +945,16 @@ const Animation::Sequence* Pose::setAnimItem(const AnimationSolver &solver, Npc 
   return nullptr;
   }
 
+bool Pose::isEnteringItemState(uint64_t tickCount) const {
+  if(itemUseDestSt<=0)
+    return false;
+  for(auto& l:lay)
+    if(l.bs==BS_ITEMINTERACT && l.seq->animCls==Animation::Transition &&
+       !l.seq->isFinished(tickCount,l.sAnim,combo.len()))
+      return true;
+  return false;
+  }
+
 bool Pose::stopItemStateAnim(const AnimationSolver& solver, uint64_t tickCount) {
   itemUseDestSt = -1;
   for(auto it=lay.begin();it!=lay.end();) {

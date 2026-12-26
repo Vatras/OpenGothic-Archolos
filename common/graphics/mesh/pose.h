@@ -86,6 +86,7 @@ class Pose final {
     Tempest::Vec2      headRotation() const;
     void               setAnimRotate(const AnimationSolver &solver, Npc &npc, WeaponState fightMode, AnimationSolver::TurnType turn, int dir);
     auto               setAnimItem(const AnimationSolver &solver, Npc &npc, std::string_view scheme, int state) -> const Animation::Sequence*;
+    bool               isEnteringItemState(uint64_t tickCount) const;
     bool               stopItemStateAnim(const AnimationSolver &solver, uint64_t tickCount);
 
     const Tempest::Matrix4x4* transform() const;
