@@ -1353,6 +1353,11 @@ void GameScript::invokePickLock(Npc& npc, int bSuccess, int bBrokenOpen) {
   vm.call_function<void>(fn, bSuccess, bBrokenOpen);
   }
 
+void GameScript::musicZoneChanged(std::string_view theme) {
+  if(dma)
+    dma->musicZoneChanged(theme);
+  }
+
 bool GameScript::acceptEnemy(Npc& observer, Npc& candidate) {
   return !dma || dma->acceptEnemy(observer, candidate);
   }

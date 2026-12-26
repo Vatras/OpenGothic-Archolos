@@ -99,6 +99,7 @@ class GameScript final {
     bool hasDma() const { return dma!=nullptr; }
     bool             acceptEnemy(Npc& observer, Npc& candidate);
     void             dmaItemTaken(Item& item);
+    void             musicZoneChanged(std::string_view theme);
     int32_t dmaWorldPointer() const;
     bool dmaTrialogFinishPending() const;
     int32_t filterLethalDamage(Npc& npc, int32_t delta);
