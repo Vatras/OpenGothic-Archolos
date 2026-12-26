@@ -8,6 +8,7 @@
 #include <bit>
 
 #include "world/bullet.h"
+#include "world/world.h"
 #include "world/objects/item.h"
 #include "world/objects/npc.h"
 
@@ -28,6 +29,8 @@ bool DirectMemory::registerDamageHook(int address, const zenkit::DaedalusSymbol&
     phase = BeforeDamage;
   else if(address == 0x66E220 && fn.name() == "ONDAMAGESCRIPT_HOOK")
     phase = AfterDamage;
+  else if(address == 0x681DA0 && fn.name() == "CREATEFALLDAMAGE_HOOK")
+    phase = FallDamage;
   else if(address == 0x72FF60 && fn.name() == "OCNPC__CHANGEATTRIBUTE_HOOK")
     phase = ChangeAttribute;
   else
@@ -65,6 +68,29 @@ int32_t DirectMemory::filterLethalDamage(Npc& npc, int32_t delta) {
   mem32.writeInt(stack + 8, delta);
   fireDamage(ChangeAttribute, ptr, stack);
   return mem32.readInt(stack + 8);
+  }
+
+bool GameScript::prepareFallDamage(Npc& npc, float verticalSpeed) {
+  return dma && dma->prepareFallDamage(npc, verticalSpeed);
+  }
+
+bool DirectMemory::prepareFallDamage(Npc& npc, float verticalSpeed) {
+  if(damageHooks[FallDamage].empty())
+    return false;
+  // MoveAlgo reports every landing, including harmless steps. The callback
+  // can kill an actor directly, so only dispatch on a damaging drop.
+  const auto& guild = npc.world().script().guildVal();
+  const auto id = npc.guild();
+  const float height = verticalSpeed*verticalSpeed/(2.f*DynamicWorld::gravity);
+  if((height-float(guild.falldown_height[id]))*float(guild.falldown_damage[id]) < 100.f)
+    return true;
+  // oCNpc::CreateFallDamage takes the falling NPC in ECX. The script
+  // updates its protection before the damage calculator reads it.
+  const auto ptr = handles.pointerTo(npc.handlePtr());
+  if(ptr==0)
+    return false;
+  fireDamage(FallDamage, ptr, 0);
+  return true;
   }
 
 void DirectMemory::fireDamage(DamagePhase phase, ptr32_t victim, ptr32_t stack) {
