@@ -320,6 +320,25 @@ AiQueue::AiAction AiQueue::aiReadyMeleeWeapon() {
   return a;
   }
 
+AiQueue::AiAction AiQueue::aiAimAt(Npc& target) {
+  AiAction a;
+  a.act    = AI_AimAt;
+  a.target = &target;
+  return a;
+  }
+
+AiQueue::AiAction AiQueue::aiShootAt(Npc& target) {
+  auto a = aiAimAt(target);
+  a.act  = AI_ShootAt;
+  return a;
+  }
+
+AiQueue::AiAction AiQueue::aiStopAim() {
+  AiAction a;
+  a.act = AI_StopAim;
+  return a;
+  }
+
 AiQueue::AiAction AiQueue::aiReadyRangedWeapon() {
   AiAction a;
   a.act = AI_DrawWeaponRange;

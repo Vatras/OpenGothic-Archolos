@@ -395,6 +395,9 @@ enum Action:uint32_t {
   AI_Synchronize,
   AI_WaitTillEnd,
   AI_ForceFall,
+  AI_AimAt,
+  AI_ShootAt,
+  AI_StopAim,
   };
 
 

@@ -20,3 +20,8 @@ if(APPLE)
   target_include_directories(test-savehistory PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../common" "${miniz_dir}")
   add_test(NAME savehistory COMMAND test-savehistory)
 endif()
+
+add_executable(test-mem32reuse mem32reuse.cpp ../common/game/compatibility/mem32.cpp)
+target_compile_features(test-mem32reuse PRIVATE cxx_std_20)
+target_include_directories(test-mem32reuse PRIVATE stubs ../common)
+add_test(NAME mem32reuse COMMAND test-mem32reuse)

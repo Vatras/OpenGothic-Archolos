@@ -75,11 +75,16 @@ Item::Item(World &owner, Serialize &fin, Type type)
 Item::Item(Item &&it)
   : Vob(it.world), hitem(it.hitem),
     pos(it.pos),equipped(it.equipped),itSlot(it.itSlot),visual(std::move(it.visual)) {
+  if(hitem && hitem->user_ptr==&it)
+    hitem->user_ptr = this;
   setLocalTransform(it.localTransform());
   physic = std::move(it.physic);
   }
 
 Item::~Item() {
+  // Script references can outlive the world object.
+  if(hitem && hitem->user_ptr==this)
+    hitem->user_ptr = nullptr;
   }
 
 void Item::drawVobBox(DbgPainter& p) const {

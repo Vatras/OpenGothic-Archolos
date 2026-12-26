@@ -31,6 +31,8 @@ bool DirectMemory::registerDamageHook(int address, const zenkit::DaedalusSymbol&
     phase = AfterDamage;
   else if(address == 0x681DA0 && fn.name() == "CREATEFALLDAMAGE_HOOK")
     phase = FallDamage;
+  else if(address == 0x72FF60 && fn.name() == "OCNPC__CHANGEATTRIBUTE_HOOK")
+    phase = ChangeAttribute;
   else
     return false;
   const auto* enabled = std::getenv("ARCHOLOS_DAMAGE_HOOKS");
@@ -40,6 +42,32 @@ bool DirectMemory::registerDamageHook(int address, const zenkit::DaedalusSymbol&
   if(std::find(hooks.begin(), hooks.end(), fn.index()) == hooks.end())
     hooks.push_back(fn.index());
   return true;
+  }
+
+int32_t GameScript::filterLethalDamage(Npc& npc, int32_t delta) {
+  return dma ? dma->filterLethalDamage(npc, delta) : delta;
+  }
+
+int32_t DirectMemory::filterLethalDamage(Npc& npc, int32_t delta) {
+  if(damageHooks[ChangeAttribute].empty())
+    return delta;
+  const auto ptr = handles.pointerTo(npc.handlePtr());
+  if(!ptr)
+    return delta;
+  // oCNpc::ChangeAttribute passes the attribute and signed delta on the
+  // stack. The registered script can replace the latter before application.
+  const auto stack = mem32.alloc(12, "attribute change");
+  if(!stack)
+    return delta;
+  struct Release final {
+    Mem32& mem;
+    ptr32_t ptr;
+    ~Release() { mem.free(ptr); }
+    } release{mem32,stack};
+  mem32.writeInt(stack + 4, ATR_HITPOINTS);
+  mem32.writeInt(stack + 8, delta);
+  fireDamage(ChangeAttribute, ptr, stack);
+  return mem32.readInt(stack + 8);
   }
 
 bool GameScript::prepareFallDamage(Npc& npc, float verticalSpeed) {
@@ -77,6 +105,7 @@ void DirectMemory::fireDamage(DamagePhase phase, ptr32_t victim, ptr32_t stack) 
     };
   Register regs[] = {{"EAX",0},{"ECX",int32_t(victim)},{"EDX",0},{"EBX",0},
                      {"ESP",int32_t(stack)},{"EBP",0},{"ESI",0},{"EDI",0}};
+  auto gi = vm.unsafe_get_gi();
   auto self  = vm.global_self()->get_instance();
   auto other = vm.global_other()->get_instance();
   auto item  = vm.global_item()->get_instance();
@@ -91,7 +120,10 @@ void DirectMemory::fireDamage(DamagePhase phase, ptr32_t victim, ptr32_t stack) 
   for(auto i:functions) {
     if(auto* sym = vm.find_symbol_by_index(i)) {
       try {
-        vm.call_function(sym);
+        if(phase == ChangeAttribute)
+          vm.invoke_queued(sym, [] {});
+        else
+          vm.call_function(sym);
         } catch(const std::exception& e) {
         Tempest::Log::e("Damage hook failed ", sym->name(), ": ", e.what());
         }
@@ -100,6 +132,7 @@ void DirectMemory::fireDamage(DamagePhase phase, ptr32_t victim, ptr32_t stack) 
   for(auto& r : regs)
     if(r.symbol)
       r.symbol->set_int(r.previous);
+  vm.unsafe_set_gi(gi);
   vm.global_self()->set_instance(self);
   vm.global_other()->set_instance(other);
   vm.global_item()->set_instance(item);

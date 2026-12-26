@@ -592,7 +592,7 @@ bool MdlVisual::isStanding() const {
   }
 
 bool MdlVisual::hasAnim(std::string_view scheme) const {
-  return solver.solveFrm(scheme)!=nullptr;
+  return solver.solveFrm(scheme)!=nullptr || solver.solveBlend(scheme)!=nullptr;
   }
 
 bool MdlVisual::hasAnim(AnimationSolver::Anim a, WeaponState st, WalkBit wlk) const {
@@ -611,8 +611,17 @@ const Animation::Sequence* MdlVisual::startAnimAndGet(std::string_view name, uin
   }
 
 const Animation::Sequence* MdlVisual::startAnimAndGet(Npc &npc, std::string_view name, uint8_t comb, BodyState bs) {
-  const Animation::Sequence* sq  = solver.solveFrm(name);
-  if(skInst->startAnim(solver,sq,comb,bs,Pose::NoHint,npc.world().tickCount()))
+  auto* sq = solver.solveFrm(name);
+  auto hint = Pose::NoHint;
+  if(sq==nullptr) {
+    // An explicit aniBlend can exit a cycle of uninterruptible transitions.
+    // Waiting for a gap between them would block every subsequent AI action.
+    sq = solver.solveBlend(name);
+    if(sq==nullptr)
+      return nullptr;
+    hint = Pose::Force;
+    }
+  if(skInst->startAnim(solver,sq,comb,bs,hint,npc.world().tickCount()))
     return sq;
   return nullptr;
   }

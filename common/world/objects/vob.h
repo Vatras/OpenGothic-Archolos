@@ -56,5 +56,6 @@ class Vob {
     Vob*                              parent = nullptr;
 
     void          recalculateTransform();
+    void          restoreStaticChildren();
   };
 
