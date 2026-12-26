@@ -68,6 +68,10 @@ std::unique_ptr<Tempest::AbstractGraphicsApi> mkApi(const CommandLine& g) {
 #endif
   }
 
+#if defined(__OSX__)
+void finishMacLaunch();
+#endif
+
 int main(int argc,const char** argv) {
 #if defined(__ANDROID__)
   {
@@ -148,5 +152,8 @@ int main(int argc,const char** argv) {
 
   MainWindow           wx(device);
   Tempest::Application app;
+#if defined(__OSX__)
+  finishMacLaunch();
+#endif
   return app.exec();
   }
