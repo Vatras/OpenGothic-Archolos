@@ -118,6 +118,13 @@ bool AiQueue::hasScriptCall() const {
   return false;
   }
 
+bool AiQueue::hasMobExit() const {
+  for(const auto& action : aiActions)
+    if(action.act==AI_UseMob)
+      return action.i0<0;
+  return false;
+  }
+
 int AiQueue::aiOutputOrderId() const {
   int v = std::numeric_limits<int>::max();
   for(auto& i:aiActions)

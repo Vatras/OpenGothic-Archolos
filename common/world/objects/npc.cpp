@@ -523,24 +523,29 @@ bool Npc::resetPositionToTA() {
   if(isDead && !invent.hasMissionItems() && !isDragon)
     return false;
 
-  invent.clearSlot(*this,"",currentInteract!=nullptr);
+  const bool keepScript = isPlayer() && !isDead && owner.script().hasDma();
+  bool leavingMob = keepScript && currentInteract && aiQueue.hasMobExit();
+  // A time skip can happen while the player is still holding a tool.
+  // Let the exit animation remove or consume it through its item event.
+  if(!leavingMob)
+    invent.clearSlot(*this,"",currentInteract!=nullptr);
   if(!isPlayer())
     setInteraction(nullptr,true);
 
-  // return monsters to their way-points
-  // if(routines.empty() && !isPlayer())
-  //   return currentTaPoint()!=nullptr;
-
   attachToPoint(nullptr);
-  // Wld_SetTime can follow AI_Function(hero, ...) in the same script tick.
-  // Keep the hero's queued LeGo callbacks in order through the routine reset.
-  // Old movement, interaction targets and synchronization tickets still expire.
-  if(isPlayer() && !isDead && owner.script().hasDma() && aiQueue.hasScriptCall()) {
+  // Wld_SetTime can follow AI_Function or AI_UseMob(..., -1) in the same
+  // tick. Preserve callbacks and one exit in order, discarding stale targets.
+  if(keepScript && (leavingMob || aiQueue.hasScriptCall())) {
     auto pending = aiQueue.take();
     clearAiQueue();
-    for(auto& action:pending.actions)
+    for(auto& action:pending.actions) {
       if(action.act==AI_PlayAnim && action.s0.starts_with("CALL "))
         aiQueue.pushBack(std::move(action));
+      else if(leavingMob && action.act==AI_UseMob && action.i0<0) {
+        aiQueue.pushBack(std::move(action));
+        leavingMob = false;
+        }
+      }
     } else {
     clearAiQueue();
     }
