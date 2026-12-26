@@ -134,13 +134,15 @@ void CollisionWorld::touchAabbs() {
   aabbChanged++;
   }
 
-bool CollisionWorld::hasCollision(btRigidBody& it, Tempest::Vec3& normal, Interactive*& vob) {
+bool CollisionWorld::hasCollision(btRigidBody& it, Tempest::Vec3& normal, Interactive*& vob, Tempest::Vec3 waypointStep) {
   struct rCallBack : public btCollisionWorld::ContactResultCallback {
     int                 count = 0;
     Tempest::Vec3       norm  = {};
     float               dist  = 0; // collision depth
     btCollisionObject*  src   = nullptr;
     Interactive*        vob   = nullptr;
+
+    btVector3 step = {0,0,0};
 
     explicit rCallBack(btCollisionObject* src):src(src){
       m_collisionFilterMask = btBroadphaseProxy::DefaultFilter | btBroadphaseProxy::StaticFilter;
@@ -158,6 +160,14 @@ bool CollisionWorld::hasCollision(btRigidBody& it, Tempest::Vec3& normal, Intera
     btScalar addSingleResult(btManifoldPoint& p,
                              const btCollisionObjectWrapper* proxy0, int, int,
                              const btCollisionObjectWrapper* proxy1, int, int) override {
+      auto obstacle = proxy1->getCollisionObject();
+      if(!step.isZero() && obstacle->getUserIndex()==DynamicWorld::C_Movable && obstacle->getUserPointer()==nullptr) {
+        // C_Movable objects are built from PhysicMeshShape by addMovableObj.
+        auto shape = static_cast<const btBvhTriangleMeshShape*>(obstacle->getCollisionShape());
+        auto mesh  = static_cast<const PhysicVbo*>(shape->getMeshInterface());
+        if(mesh->backOfVerticalPlane(obstacle->getWorldTransform(),step))
+          return 0;
+        }
       dist    = std::min(p.getDistance(), dist);
       norm.x += p.m_normalWorldOnB.x();
       norm.y += p.m_normalWorldOnB.y();
@@ -172,6 +182,7 @@ bool CollisionWorld::hasCollision(btRigidBody& it, Tempest::Vec3& normal, Intera
     };
 
   rCallBack callback{&it};
+  callback.step = toMeters(waypointStep);
 
   updateAabbs();
   contactTest(&it, callback);
