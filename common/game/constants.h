@@ -398,6 +398,7 @@ enum Action:uint32_t {
   AI_AimAt,
   AI_ShootAt,
   AI_StopAim,
+  AI_DropItem = AI_ForceFall + 4,
   };
 
 

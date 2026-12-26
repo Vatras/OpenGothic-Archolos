@@ -446,6 +446,7 @@ class GameScript final {
     void ai_useitemtostate   (std::shared_ptr<zenkit::INpc> npcRef, int item, int state);
     void ai_setnpcstostate   (std::shared_ptr<zenkit::INpc> npcRef, int state, int radius);
     void ai_finishingmove    (std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> othRef);
+    void ai_dropitem         (std::shared_ptr<zenkit::INpc> npcRef, int itemInstance);
     void ai_takeitem         (std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::IItem> itmRef);
     void ai_gotoitem         (std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::IItem> itmRef);
     void ai_pointat          (std::shared_ptr<zenkit::INpc> npcRef, std::string_view waypoint);

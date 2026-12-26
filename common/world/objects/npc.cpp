@@ -3169,6 +3169,24 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         }
       break;
       }
+    case AI_DropItem:{
+      if(act.i0<=0)
+        break;
+      const auto id = size_t(act.i0);
+      const auto count = invent.itemCount(id);
+      if(count==0)
+        break;
+      dropItem(id,1);
+      if(invent.itemCount(id)<count) {
+        implAniWait(visual.pose().animationTotalTime());
+        }
+      else if(act.i1>0 && dt<uint64_t(act.i1)) {
+        // A missing model or hand slot must not stall the whole queue.
+        act.i1 -= int(std::max<uint64_t>(1,dt));
+        queue.pushFront(std::move(act));
+        }
+      break;
+      }
     case AI_TakeItem:{
       if(act.item==nullptr && act.i0>0) {
         float nearest = 200.f;
