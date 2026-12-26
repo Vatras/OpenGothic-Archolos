@@ -723,7 +723,7 @@ void GameScript::setInfoTold(int info, bool told) {
   auto* hero = world().player();
   if(hero == nullptr || info < 0 || findInfo(size_t(info)) == nullptr)
     return;
-  auto key = std::make_pair(size_t(hero->handle().symbol_index()), size_t(info));
+  auto key = std::make_pair(hero->dialogueSymbol(), size_t(info));
   if(told)
     dlgKnownInfos.insert(key);
   else
@@ -3595,12 +3595,20 @@ void GameScript::sort(std::vector<GameScript::DlgChoice> &dlg) {
     });
   }
 
+size_t GameScript::dialogueListener(const zenkit::INpc& npc) const {
+  auto* w = owner.world();
+  auto* pl = w ? w->player() : nullptr;
+  if(pl && pl->handlePtr().get()==&npc)
+    return pl->dialogueSymbol();
+  return npc.symbol_index();
+  }
+
 void GameScript::setNpcInfoKnown(const zenkit::INpc& npc, const zenkit::IInfo& info) {
-  auto id = std::make_pair(vm.find_symbol_by_instance(npc)->index(),vm.find_symbol_by_instance(info)->index());
+  auto id = std::make_pair(dialogueListener(npc),size_t(info.symbol_index()));
   dlgKnownInfos.insert(id);
   }
 
 bool GameScript::doesNpcKnowInfo(const zenkit::INpc& npc, size_t infoInstance) const {
-  auto id = std::make_pair(vm.find_symbol_by_instance(npc)->index(),infoInstance);
+  auto id = std::make_pair(dialogueListener(npc),infoInstance);
   return dlgKnownInfos.find(id)!=dlgKnownInfos.end();
   }

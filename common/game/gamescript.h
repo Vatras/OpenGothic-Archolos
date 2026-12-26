@@ -464,6 +464,7 @@ class GameScript final {
     void exitsession         ();
 
     void sort(std::vector<DlgChoice>& dlg);
+    size_t dialogueListener(const zenkit::INpc& npc) const;
     void setNpcInfoKnown(const zenkit::INpc& npc, const zenkit::IInfo& info);
     bool doesNpcKnowInfo(const zenkit::INpc& npc, size_t infoInstance) const;
 
