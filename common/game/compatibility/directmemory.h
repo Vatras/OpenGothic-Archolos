@@ -20,6 +20,9 @@ class DirectMemory {
     //
     auto        menuMain() const -> std::string_view;
 
+    bool        inFinalBoards() const;
+    std::string_view finalBoardImage() const;
+
     // hooks
     void        eventItemTaken(Item& item);
     int32_t     worldPointer() const { return int32_t(memGame._ZCSESSION_WORLD); }
@@ -199,6 +202,12 @@ class DirectMemory {
     void        setupzCParserFunctions();
     void        setupInitFileFunctions();
     // gothic-ui
+    const zenkit::DaedalusSymbol* boardActive = nullptr;
+    struct BoardView {
+      ptr32_t     ptr = 0;
+      bool        open = false;
+      std::string image;
+      } boardView;
     void        setupUiFunctions();
     void        setupFontFunctions();
     void        tickUi(uint64_t dt);

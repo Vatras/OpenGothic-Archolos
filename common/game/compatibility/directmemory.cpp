@@ -2224,7 +2224,34 @@ void DirectMemory::setupInitFileFunctions() {
     });
   }
 
+bool GameScript::inFinalBoards() const {
+  return dma && dma->inFinalBoards();
+  }
+
+std::string_view GameScript::finalBoardImage() const {
+  return dma ? dma->finalBoardImage() : std::string_view{};
+  }
+
+bool DirectMemory::inFinalBoards() const {
+  return boardActive && boardActive->get_int()!=0;
+  }
+
+std::string_view DirectMemory::finalBoardImage() const {
+  if(!boardView.open || !inFinalBoards())
+    return {};
+  return boardView.image;
+  }
+
 void DirectMemory::setupUiFunctions() {
+  // Adapted from the final board flag and zCView lifecycle in touch-ui 8eb9b4a.
+  auto* active = vm.find_symbol_by_name("ISINFINALBOARDS");
+  if(active && active->type()==zenkit::DaedalusDataType::INT && !active->is_member() && active->count()>0)
+    boardActive = active;
+  const int ZCVIEW__DTOR = 8017856;
+  cpu.register_thiscall(ZCVIEW__DTOR,[this](ptr32_t ptr) {
+    if(boardView.ptr==ptr)
+      boardView = {};
+    });
   // https://github.com/Lehona/LeGo/blob/dev/View.d
   const int ZCVIEW__ZCVIEW     = 8017664;
   const int ZCVIEW__OPEN       = 8023040;
@@ -2240,6 +2267,8 @@ void DirectMemory::setupUiFunctions() {
       return;
       }
 
+    if(boardView.ptr==ptr)
+      boardView = {};
     view->VPOSX  = x1;
     view->VPOSY  = y1;
     view->VSIZEX = x2-x1;
@@ -2252,10 +2281,13 @@ void DirectMemory::setupUiFunctions() {
       Log::e("LeGo: zCView__Open - unable to resolve address");
       return;
       }
-    Log::e("LeGo: zCView__Open");
+    if(boardView.ptr==ptr)
+      boardView.open = true;
     });
 
   cpu.register_thiscall(ZCVIEW__CLOSE, [this](ptr32_t ptr) {
+    if(boardView.ptr==ptr)
+      boardView.open = false;
     auto view = mem32.deref<zCView>(ptr);
     if(view==nullptr) {
       Log::e("LeGo: zCView__Close - unable to resolve address");
@@ -2298,7 +2330,15 @@ void DirectMemory::setupUiFunctions() {
       Log::e("LeGo: zCView__InsertBack - unable to resolve address");
       return;
       }
-    Log::e("LeGo: zCView__InsertBack: ", img);
+    // Only the full-screen slideshow uses this path. HUD views have their
+    // own sizes and lifetimes. Keep the name, never a borrowed VM string.
+    if(inFinalBoards() && view->VPOSX==0 && view->VPOSY==0 &&
+       view->VSIZEX==8192 && view->VSIZEY==8192) {
+      if(boardView.ptr!=ptr)
+        boardView = {};
+      boardView.ptr = ptr;
+      boardView.image = std::move(img);
+      }
     });
 
   // ## Textures

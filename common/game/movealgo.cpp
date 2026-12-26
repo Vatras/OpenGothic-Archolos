@@ -168,6 +168,10 @@ void MoveAlgo::tickClimb(uint64_t dt) {
   }
 
 void MoveAlgo::tick(uint64_t dt, MvFlags moveFlg) {
+  // The narration plays at an off-map marker with no floor. Suspend only
+  // player motion so the AI output queue and script timers keep advancing.
+  if(npc.isPlayer() && npc.world().script().inFinalBoards())
+    return;
   if(npc.isDown() && (flags==Swim || flags==Dive)) {
     // 'falling' to bottom of the lake
     setState(InAir);
