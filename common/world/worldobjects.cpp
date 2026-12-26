@@ -857,7 +857,7 @@ Interactive* WorldObjects::findInteractive(const Npc &pl, Interactive* def, cons
     return def;
   if(owner.view()==nullptr)
     return nullptr;
-  if(!bool(opt.collectType&TARGET_TYPE_ALL))
+  if(!bool(opt.collectType&(TARGET_TYPE_ALL|TARGET_TYPE_MOB)))
     return nullptr;
 
   Interactive* ret  = nullptr;
@@ -1159,6 +1159,10 @@ static bool checkFlag(Interactive& i,WorldObjects::SearchFlg f){
 
 template<class T>
 static bool checkTargetType(T&, TargetType) { return true; }
+
+static bool checkTargetType(Interactive& obj, TargetType t) {
+  return bool(t & TARGET_TYPE_ALL) || (bool(t & TARGET_TYPE_MOB) && (obj.isDoor() || obj.isContainer()));
+  }
 
 static bool checkTargetType(Npc& n, TargetType t) {
   return n.isTargetableBySpell(t);

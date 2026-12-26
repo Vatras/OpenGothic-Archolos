@@ -24,6 +24,8 @@ class DirectMemory {
     std::string_view finalBoardImage() const;
 
     // hooks
+    bool        lockSpell(int32_t id) const { return lockSpellId>=0 && id==lockSpellId; }
+    int         processLockSpell(Npc& player, zenkit::DaedalusSymbol* fn, int mana);
     bool        acceptEnemy(Npc& observer, Npc& candidate);
     void        eventItemTaken(Item& item);
     void        musicZoneChanged(std::string_view theme);
@@ -92,6 +94,12 @@ class DirectMemory {
     ptr32_t     gameman_Ptr     = 0;
     ptr32_t     zFactory_Ptr    = 0;
     ptr32_t     fontMan_Ptr     = 0;
+    int32_t     lockSpellId     = -1;
+    ptr32_t     lockBuffer = 0;
+    uint32_t    focusedLock = uint32_t(-1), lockIndex = 0;
+    uint32_t    lockSize = 0, lockBits = 0, lockCode = 0, lockKey = 0;
+    zString     pickCode = {}, pickKey = {};
+    void        setupLockSpell();
     ptr32_t     focusList[6]    = {};
 
     ptr32_t     scriptVariables = 0;

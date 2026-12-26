@@ -129,6 +129,12 @@ void Interactive::load(Serialize &fin) {
     invent.load(fin,*this,world); else
     invent.clear(world.script(),*this,true);
 
+  spellProgress = 0;
+  if(isLocked() && fin.setEntry("worlds/",fin.worldName(),"/mobsi/",vobObjectID,"/lock-progress")) {
+    uint32_t n = 0;
+    fin.read(n);
+    setLockProgress(n);
+    }
   fin.setEntry("worlds/", fin.worldName(), "/mobsi/", vobObjectID, "/visual");
   visual.load(fin, *this);
   visual.setObjMatrix(transform());
@@ -156,6 +162,10 @@ void Interactive::save(Serialize &fout) const {
     invent.save(fout);
     }
 
+  if(isLocked() && spellProgress!=0) {
+    fout.setEntry("worlds/",fout.worldName(),"/mobsi/",vobObjectID,"/lock-progress");
+    fout.write(spellProgress);
+    }
   fout.setEntry("worlds/",fout.worldName(),"/mobsi/",vobObjectID,"/visual");
   visual.save(fout,*this);
   }

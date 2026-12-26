@@ -15,6 +15,7 @@
 #include "world/objects/npc.h"
 #include "graphics/mesh/skeleton.h"
 #include "world/objects/item.h"
+#include "world/objects/interactive.h"
 #include "world/focus.h"
 #include "world/world.h"
 #include "gothic.h"
@@ -1783,6 +1784,20 @@ auto DirectMemory::mem_popinstresult(zenkit::DaedalusVm& vm) -> zenkit::Daedalus
   }
 
 void DirectMemory::setupMathFunctions() {
+  // Ikarus passes the IEEE 754 bit pattern through an integer parameter.
+  using Type = zenkit::DaedalusDataType;
+  auto cast = [this](const char* name,Type from,Type to) {
+    auto* fn=vm.find_symbol_by_name(name);
+    if(!fn || fn->type()!=Type::FUNCTION || !fn->is_const() || fn->is_external() ||
+       fn->count()!=1 || fn->rtype()!=to)
+      return false;
+    auto* arg=vm.find_symbol_by_index(fn->index()+1);
+    return arg && arg->type()==from;
+    };
+  if(cast("CASTFROMINTF",Type::INT,Type::FLOAT))
+    vm.override_function("CASTFROMINTF",[](int32_t bits) { return intBitsToFloat(bits); });
+  if(cast("CASTTOINTF",Type::FLOAT,Type::INT))
+    vm.override_function("CASTTOINTF",[](float value) { return floatBitsToInt(value); });
   vm.override_function("MKF",    [](int i) { return mkf(i); });
   vm.override_function("TRUNCF", [](int i) { return truncf(i); });
   vm.override_function("ROUNDF", [](int i) { return roundf(i); });
@@ -2528,10 +2543,116 @@ void DirectMemory::tickUi(uint64_t dt) {
     }
   }
 
+// G2A lock layout and scroll semantics adapted from touch-ui 8eb9b4a.
+// Keep the original Daedalus spell in charge of mana, timing and success.
+void DirectMemory::setupLockSpell() {
+  using Type = zenkit::DaedalusDataType;
+  auto* id    = vm.find_symbol_by_name("SPL_PICKLOCK");
+  auto* cls   = vm.find_symbol_by_name("OCMOBLOCKABLE");
+  auto* bits  = vm.find_symbol_by_name("OCMOBLOCKABLE.BITFIELD");
+  auto* code  = vm.find_symbol_by_name("OCMOBLOCKABLE.PICKLOCKSTR");
+  auto* key   = vm.find_symbol_by_name("OCMOBLOCKABLE.KEYINSTANCE");
+  auto field = [](const zenkit::DaedalusSymbol* s,Type t) {
+    return s && s->is_member() && s->type()==t && s->count()==1;
+    };
+  if(!id || id->type()!=Type::INT || !id->is_const() || !cls || cls->type()!=Type::CLASS ||
+     !field(bits,Type::INT) || !field(code,Type::STRING) || !field(key,Type::STRING) ||
+     !field(vm.find_symbol_by_name("OCNPC.FOCUS_VOB"),Type::INT) ||
+     !field(vm.find_symbol_by_name("OCNPC.INTERACTMOB"),Type::INT))
+    return;
+  lockSize = uint32_t(cls->class_size());
+  lockBits = uint32_t(bits->offset_as_member());
+  lockCode = uint32_t(code->offset_as_member());
+  lockKey  = uint32_t(key->offset_as_member());
+  if(lockSize>4096 || lockSize<sizeof(zString) || lockBits<4 || lockBits>lockSize-4 ||
+     lockCode<4 || lockKey<4 || lockCode>lockSize-sizeof(zString) || lockKey>lockSize-sizeof(zString))
+    return;
+
+  // MEM_GetClassDef reads the G2A virtual table and the return value
+  // encoded by _GetClassDef. This is data in the script VM only.
+  struct Mapping { uint32_t table, getter, type, parent; };
+  static constexpr Mapping classes[] = {
+    {0x83CCBC,0x719610,0xAB1598,0},         // oCMobLockable
+    {0x83CB64,0x719990,0xAB18B0,0xAB1598},  // oCMobContainer
+    {0x83D054,0x71A420,0xAB1518,0xAB1598},  // oCMobDoor
+    };
+  try {
+    for(auto c:classes) {
+      if(!mem32.alloc(c.table,4,"lock table") || !mem32.alloc(c.getter,6,"lock getter") ||
+         !mem32.alloc(c.type,0x6C,"lock class"))
+        return;
+      mem32.writeInt(c.table,int32_t(c.getter));
+      auto* data = reinterpret_cast<uint8_t*>(mem32.derefv(c.getter,6));
+      data[0] = 0xB8;
+      std::memcpy(data+1,&c.type,4);
+      data[5] = 0xC3;
+      mem32.writeInt(c.type+0x3C,int32_t(c.parent));
+      }
+    } catch(const std::bad_alloc&) {
+      Log::e("DMA: lock class mapping unavailable");
+      return;
+      }
+  lockBuffer = mem32.alloc(2*lockSize,"spell focus");
+  if(!lockBuffer)
+    return;
+  vm.register_member("OCNPC.FOCUS_VOB", &zenkit::INpc::compat_focus_vob);
+  vm.register_member("OCNPC.INTERACTMOB", &zenkit::INpc::compat_interact_mob);
+  lockSpellId = id->get_int();
+  }
+
+int DirectMemory::processLockSpell(Npc& player, zenkit::DaedalusSymbol* fn, int mana) {
+  auto& npc = player.handle();
+  struct Reset {
+    zenkit::INpc& npc;
+    ~Reset() { npc.compat_focus_vob = 0; npc.compat_interact_mob = 0; }
+    } reset{npc};
+  npc.compat_focus_vob = 0;
+  auto& cast           = player.lockCast();
+  if(cast.pending)
+    return SPL_SENDCAST;
+  auto& world = gameScript.world();
+  auto* mob   = cast.target(world);
+  if(!mob || !(mob->isContainer() || mob->isDoor()))
+    return vm.call_function<int>(fn,mana);
+
+  // The script compares consecutive pointers to detect a changed target.
+  // Expose only emulated addresses to the script.
+  auto object = world.mobsiId(mob);
+  if(object!=focusedLock) {
+    focusedLock = object;
+    lockIndex ^= 1;
+    }
+  const ptr32_t ptr = lockBuffer+lockIndex*lockSize;
+  const bool locked = mob->isLocked();
+  mem32.writeInt(ptr,mob->isContainer() ? 0x83CB64 : 0x83D054);
+  mem32.writeInt(ptr+lockBits,int32_t((locked ? 1u : 0u) | (mob->lockProgress()<<2)));
+  auto text = [this,ptr](uint32_t off,zString& str,std::string_view value) {
+    if(!value.empty())
+      memAssignString(str,value);
+    zString s = value.empty() ? zString{} : str;
+    std::memcpy(mem32.derefv(ptr+off,sizeof(s)),&s,sizeof(s));
+    };
+  text(lockCode,pickCode,mob->pickLockCode());
+  text(lockKey,pickKey,mob->keyName());
+  npc.compat_focus_vob = int32_t(ptr);
+  int result = vm.call_function<int>(fn,mana);
+  const uint32_t state = uint32_t(mem32.readInt(ptr+lockBits));
+  if(world.mobsiById(object) != mob)
+    return SPL_SENDSTOP;
+  // Partial progress survives an interruption. Only commitSpell opens the
+  // lock, so cancelling the cast cannot grant a free unlock.
+  if(locked && (state & 1u) == 0)
+    cast.pending = mob;
+  else
+    mob->setLockProgress(state >> 2);
+  return result;
+  }
+
 void DirectMemory::setupNpcFunctions() {
   if(vm.find_symbol_by_name("KM_PERFRAME")) {
     using N=zenkit::INpc;
     vm.register_member("OCNPC.BITFIELD", &N::compat_bitfield);
+    setupLockSpell();
     if(auto* field=vm.find_symbol_by_name("OCNPC.ATTRIBUTE");
        field && field->is_member() && field->type()==zenkit::DaedalusDataType::INT &&
        field->count()==std::extent_v<decltype(N::attribute)>)

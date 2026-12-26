@@ -1277,6 +1277,10 @@ void GameScript::invokeItem(Npc& npc, Item& item, ScriptFn fn) {
   vm.call_function<void>(functionSymbol);
   }
 
+bool GameScript::isLockSpell(int32_t spellId) const {
+  return dma && dma->lockSpell(spellId);
+  }
+
 int GameScript::invokeMana(Npc &npc, Npc* target, int mana) {
   auto fn = vm.find_symbol_by_name("Spell_ProcessMana");
   if(fn==nullptr)
@@ -1285,6 +1289,11 @@ int GameScript::invokeMana(Npc &npc, Npc* target, int mana) {
   ScopeVar self (*vm.global_self(),  npc.handlePtr());
   ScopeVar other(*vm.global_other(), target != nullptr ? target->handlePtr() : nullptr);
 
+  if(dma && npc.isPlayer()) {
+    auto* weapon = npc.inventory().activeWeapon();
+    if(weapon && dma->lockSpell(weapon->spellId()))
+      return dma->processLockSpell(npc, fn, mana);
+    }
   return vm.call_function<int>(fn,mana);
   }
 

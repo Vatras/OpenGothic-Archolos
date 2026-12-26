@@ -7,6 +7,7 @@
 #include "game/gametime.h"
 #include "game/movealgo.h"
 #include "game/inventory.h"
+#include "game/lockcast.h"
 #include "game/fightalgo.h"
 #include "game/gamescript.h"
 #include "physics/dynamicworld.h"
@@ -200,6 +201,7 @@ class Npc final {
     bool       isInWater() const;
     bool       isDive() const;
     bool       isCasting() const;
+    LockCast&  lockCast() { return lock; }
 
     void       setTalentSkill(Talent t,int32_t lvl);
     int32_t    talentSkill(Talent t) const;
@@ -607,6 +609,7 @@ class Npc final {
     int32_t                        manaInvested     = 0;
     int32_t                        aiExpectedInvest = 1;
     size_t                         currentSpellCast = size_t(-1);
+    LockCast                       lock;
     uint64_t                       castNextTime     = 0;
     int32_t                        spellInfo        = 0;
 

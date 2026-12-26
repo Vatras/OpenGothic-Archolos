@@ -97,6 +97,7 @@ class GameScript final {
 
     AiOuputPipe* openAiOuput();
     bool hasDma() const { return dma!=nullptr; }
+    bool             isLockSpell(int32_t spellId) const;
     bool             acceptEnemy(Npc& observer, Npc& candidate);
     void             dmaItemTaken(Item& item);
     void             musicZoneChanged(std::string_view theme);
