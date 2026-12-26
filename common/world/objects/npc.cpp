@@ -2945,6 +2945,45 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
           queue.pushFront(std::move(act));
         }
       break;
+    // Scripted shots use the regular ranged attack. Adapted from
+    // borsuczyna/OpenGothic-Android, touch-ui 8eb9b4a.
+    case AI_AimAt:
+    case AI_ShootAt: {
+      if(!act.target || act.target==this || act.target->isDead() || isDown())
+        break;
+      const auto ws = weaponState();
+      if(ws!=WeaponState::Bow && ws!=WeaponState::CBow)
+        break;
+      if(act.act==AI_ShootAt && !hasAmmunition())
+        break;
+      setTarget(act.target);
+      if(!implTurnTo(*act.target,dt)) {
+        if(act.act==AI_AimAt) {
+          if(aimBow())
+            break;
+          } else {
+          // shootBow also returns true when it only transitions to idle.
+          const auto bs = bodyStateMasked();
+          if(bs!=BS_STAND && bs!=BS_AIMNEAR && bs!=BS_AIMFAR && bs!=BS_HIT) {
+            setAnim(Anim::Idle);
+            } else if(shootBow()) {
+            implAniWait(visual.pose().animationTotalTime());
+            break;
+            }
+          }
+        }
+      // A missing animation must not block later dialogue or synchronization.
+      if(act.i0>=0 && act.i0<5000 && dt<uint64_t(5000-act.i0)) {
+        act.i0 += int(dt);
+        queue.pushFront(std::move(act));
+        }
+      break;
+      }
+    case AI_StopAim:
+      setAnim(Anim::Idle);
+      setTarget(nullptr);
+      fghAlgo.onClearTarget();
+      break;
     case AI_DrawWeaponRange:
       if(canSwitchWeapon()) {
         if(!drawWeaponBow())

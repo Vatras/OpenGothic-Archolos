@@ -283,6 +283,9 @@ void GameScript::initCommon() {
   bindExternal("ai_stoppointat",                 &GameScript::ai_stoppointat);
   bindExternal("ai_drawweapon",                  &GameScript::ai_drawweapon);
   bindExternal("ai_readymeleeweapon",            &GameScript::ai_readymeleeweapon);
+  bindExternal("ai_aimat",                       &GameScript::ai_aimat);
+  bindExternal("ai_shootat",                     &GameScript::ai_shootat);
+  bindExternal("ai_stopaim",                     &GameScript::ai_stopaim);
   bindExternal("ai_readyrangedweapon",           &GameScript::ai_readyrangedweapon);
   bindExternal("ai_readyspell",                  &GameScript::ai_readyspell);
   bindExternal("ai_attack",                      &GameScript::ai_attack);
@@ -3380,6 +3383,25 @@ void GameScript::ai_readymeleeweapon(std::shared_ptr<zenkit::INpc> npcRef) {
   auto npc = findNpc(npcRef);
   if(npc!=nullptr)
     npc->aiPush(AiQueue::aiReadyMeleeWeapon());
+  }
+
+void GameScript::ai_aimat(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> targetRef) {
+  auto* npc    = findNpc(npcRef);
+  auto* target = findNpc(targetRef);
+  if(npc && target && npc!=target)
+    npc->aiPush(AiQueue::aiAimAt(*target));
+  }
+
+void GameScript::ai_shootat(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> targetRef) {
+  auto* npc    = findNpc(npcRef);
+  auto* target = findNpc(targetRef);
+  if(npc && target && npc!=target)
+    npc->aiPush(AiQueue::aiShootAt(*target));
+  }
+
+void GameScript::ai_stopaim(std::shared_ptr<zenkit::INpc> npcRef) {
+  if(auto* npc = findNpc(npcRef))
+    npc->aiPush(AiQueue::aiStopAim());
   }
 
 void GameScript::ai_readyrangedweapon(std::shared_ptr<zenkit::INpc> npcRef) {

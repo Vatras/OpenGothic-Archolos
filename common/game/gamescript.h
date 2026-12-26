@@ -427,6 +427,9 @@ class GameScript final {
     void ai_stoppointat      (std::shared_ptr<zenkit::INpc> npcRef);
     void ai_drawweapon       (std::shared_ptr<zenkit::INpc> npcRef);
     void ai_readymeleeweapon (std::shared_ptr<zenkit::INpc> npcRef);
+    void ai_aimat(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> targetRef);
+    void ai_shootat(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> targetRef);
+    void ai_stopaim(std::shared_ptr<zenkit::INpc> npcRef);
     void ai_readyrangedweapon(std::shared_ptr<zenkit::INpc> npcRef);
     void ai_readyspell       (std::shared_ptr<zenkit::INpc> npcRef, int spell, int mana);
     void ai_attack            (std::shared_ptr<zenkit::INpc> npcRef);
