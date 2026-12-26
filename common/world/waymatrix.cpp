@@ -309,11 +309,11 @@ WayPath WayMatrix::wayTo(const WayPoint** begin, size_t beginSz, const Tempest::
     return WayPath();
     }
 
-  pathGen++;
-  if(pathGen==1){
+  if(++pathGen==0) {
     // new cycle
     for(auto& i:wayPoints)
       i.pathGen=0;
+    pathGen=1;
     }
 
   std::vector<const WayPoint*> *front=&stk[0], *back=&stk[1];
@@ -351,13 +351,21 @@ WayPath WayMatrix::wayTo(const WayPoint** begin, size_t beginSz, const Tempest::
     back->clear();
     }
 
-  const WayPoint* first = begin[0];
+  // A nearby starting point can be in a different connected component.
+  // Its path length is stale or INT_MAX, so never add a distance to it.
+  const WayPoint* first = nullptr;
+  int64_t best = std::numeric_limits<int64_t>::max();
   for(size_t i=0; i<beginSz; ++i) {
-    int32_t iLen = begin[i]->pathLen + int((exactBegin - begin[i]->position()).length());
-    int32_t fLen = first   ->pathLen + int((exactBegin - first   ->position()).length());
-    if(iLen<fLen)
+    if(begin[i]->pathGen!=pathGen)
+      continue;
+    const int64_t cost = int64_t(begin[i]->pathLen) + int64_t((exactBegin - begin[i]->position()).length());
+    if(cost<best) {
+      best = cost;
       first = begin[i];
+      }
     }
+  if(first==nullptr)
+    return WayPath();
 
   WayPath ret;
   ret.add(*first);
