@@ -256,6 +256,7 @@ class GameScript final {
 
     void wld_insertobject(std::string_view visual, std::string_view spawnpoint);
     void wld_insertitem      (int itemInstance, std::string_view spawnpoint);
+    int  wld_removeitem      (std::shared_ptr<zenkit::IItem> itemRef);
     void wld_insertnpc       (int npcInstance, std::string_view spawnpoint);
     void wld_removenpc       (int npcInstance);
     void wld_settime         (int hour, int minute);

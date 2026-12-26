@@ -121,6 +121,7 @@ void GameScript::initCommon() {
   bindExternal("wld_removenpc",                  &GameScript::wld_removenpc);
   bindExternal("wld_insertobject", &GameScript::wld_insertobject);
   bindExternal("wld_insertitem",                 &GameScript::wld_insertitem);
+  bindExternal("wld_removeitem",                 &GameScript::wld_removeitem);
   bindExternal("wld_settime",                    &GameScript::wld_settime);
   bindExternal("wld_getday",                     &GameScript::wld_getday);
   bindExternal("wld_playeffect",                 &GameScript::wld_playeffect);
@@ -1550,7 +1551,9 @@ void GameScript::onWldItemRemoved(const Item& itm) {
   }
 
 void GameScript::onWldInstanceRemoved(const zenkit::DaedalusInstance* obj) {
-  vm.find_symbol_by_instance(*obj)->set_instance(nullptr);
+  auto* sym = vm.find_symbol_by_instance(*obj);
+  if(sym!=nullptr && sym->get_instance().get()==obj)
+    sym->set_instance(nullptr);
   }
 
 void GameScript::makeCurrent(Item* w) {
@@ -1647,9 +1650,7 @@ Npc* GameScript::findNpcById(const std::shared_ptr<zenkit::DaedalusInstance>& ha
 Item *GameScript::findItem(zenkit::IItem* handle) {
   if(handle==nullptr)
     return nullptr;
-  auto& itData = *handle;
-  assert(itData.user_ptr); // engine bug, if null
-  return reinterpret_cast<Item*>(itData.user_ptr);
+  return static_cast<Item*>(handle->user_ptr);
   }
 
 Item *GameScript::findItemById(size_t id) {
@@ -2142,6 +2143,19 @@ void GameScript::wld_removenpc(int npcInstance) {
 
 void GameScript::wld_insertobject(std::string_view visual, std::string_view spawnpoint) {
   world().addObject(visual, spawnpoint);
+  }
+
+int GameScript::wld_removeitem(std::shared_ptr<zenkit::IItem> itemRef) {
+  if(!itemRef)
+    return 0;
+
+  // Match the exact handle in the current world. An inventory stack or
+  // a different loose item of the same class must survive the call.
+  auto* item = world().itmById(world().itmId(itemRef.get()));
+  if(item==nullptr)
+    return 0;
+  world().removeItem(*item);
+  return 1;
   }
 
 void GameScript::wld_insertitem(int itemInstance, std::string_view spawnpoint) {
