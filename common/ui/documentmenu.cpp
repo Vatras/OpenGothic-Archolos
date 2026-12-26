@@ -1,5 +1,9 @@
 #include "documentmenu.h"
 #include "safearea.h"
+#include "spritemap.h"
+
+#include <algorithm>
+#include <Tempest/Log>
 
 #include "world/objects/interactive.h"
 #include "world/objects/npc.h"
@@ -16,15 +20,29 @@ DocumentMenu::DocumentMenu(const KeyCodec& key)
   }
 
 void DocumentMenu::show(const DocumentMenu::Show &doc) {
+  if(doc.spriteMap && !Resources::loadTexture(doc.img)) {
+    closeSpriteMap();
+    Log::e("Missing map texture: ",doc.img);
+    return;
+    }
   document = doc;
   active   = true;
   update();
+  }
+
+void DocumentMenu::closeSpriteMap() {
+  if(isSpriteMap())
+    close();
   }
 
 void DocumentMenu::close() {
   if(!active)
     return;
   active=false;
+
+  update();
+  if(document.spriteMap)
+    return;
 
   if(auto pl = Gothic::inst().player())
     pl->setInteraction(nullptr);
@@ -36,7 +54,8 @@ void DocumentMenu::keyDownEvent(KeyEvent &e) {
     return;
     }
 
-  if(e.key!=Event::K_ESCAPE && keycodec.tr(e)!=KeyCodec::Inventory){
+  const bool mapKey = document.spriteMap && (e.key==KeyEvent::K_Return || keycodec.tr(e)==KeyCodec::Map);
+  if(!mapKey && e.key!=Event::K_ESCAPE && keycodec.tr(e)!=KeyCodec::Inventory){
     e.ignore();
     return;
     }
@@ -49,6 +68,34 @@ void DocumentMenu::keyUpEvent(KeyEvent&) {
 void DocumentMenu::paintEvent(PaintEvent &e) {
   if(!active)
     return;
+
+  if(document.spriteMap) {
+    auto tex = Resources::loadTexture(document.img);
+    if(!tex)
+      return;
+    const auto& m = margins();
+    const int size = std::min(w()-int(m.xMargin()),h()-int(m.yMargin()));
+    if(size<=0)
+      return;
+    const int x = SafeArea::center(w(),size,m.left,m.right);
+    const int y = SafeArea::center(h(),size,m.top,m.bottom);
+    Painter p(e);
+    p.setBrush(*tex);
+    p.drawRect(x,y,size,size,0,0,tex->w(),tex->h());
+
+    auto pl = Gothic::inst().player();
+    if(document.showPlayer && pl && cursor) {
+      const auto pos = pl->position();
+      const auto& r = document.wbounds;
+      const auto [u,v] = SpriteMap::project(pos.x,pos.z,r.x,r.y,r.w,r.h,document.rotateMap);
+      p.translate(x+int(float(size)*u),y+int(float(size)*v));
+      p.rotate(-pl->rotation()-(document.rotateMap ? 0.f : 90.f));
+      const int arrow = std::max(12,size/45);
+      p.setBrush(*cursor);
+      p.drawRect(-arrow/2,-arrow/2,arrow,arrow,0,0,cursor->w(),cursor->h());
+      }
+    return;
+    }
 
   const float scale = Gothic::interfaceScale(this);
   float mw = 0, mh = 0;

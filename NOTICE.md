@@ -6,7 +6,7 @@
 - [borsuczyna/OpenGothic-Android](https://github.com/borsuczyna/OpenGothic-Android/tree/8eb9b4ae6e8cd6acfe3f76b6af0b1540d53bd4e3)
   and its contributors provided compatibility code adapted from touch-ui,
   including dialogue guests, instance handles, AI synchronization, damage
-  callbacks and NPC behavior. That revision carries the same MIT notice.
+  callbacks, NPC behavior and the sprite map display. That revision carries the same MIT notice.
 - [GothicKit/ZenKit](https://github.com/GothicKit/ZenKit/tree/ddf27decd5eeb48ec715e6e66e5f5072c51d88ee)
   is pinned to its upstream revision. The patch adapts deferred script calls,
   runtime NPC fields and archive reading. See [the ZenKit notice](patches/ZenKit-LICENSE.md).
