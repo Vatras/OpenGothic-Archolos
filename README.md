@@ -37,7 +37,11 @@ within the chapter and one more later.
 For Chapters 2–6 we count a quest once after verifying one ending and its
 journal entries across a save, quit and restart. We use separate saves for
 different routes. Some tests use travel shortcuts, extra supplies, damage
-protection or simulated hits. In one Chapter 5 test, a travel shortcut
+protection or simulated hits. We also test saving immediately after a
+world transition and loading that save in a new process. These checks
+do not increase the quest count.
+
+In one Chapter 5 test, a travel shortcut
 skipped a switch. We verified the switch on an earlier save and replayed
 its signal on the test copy so the route could continue.
 
