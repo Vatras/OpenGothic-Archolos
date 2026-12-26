@@ -394,7 +394,10 @@ enum Action:uint32_t {
   AI_Synchronize,
   AI_WaitTillEnd,
   AI_ForceFall,
-  AI_DropItem = AI_ForceFall + 4, // Reserve three serialized actions for ranged combat.
+  AI_AimAt,
+  AI_ShootAt,
+  AI_StopAim,
+  AI_DropItem = AI_ForceFall + 4,
   };
 
 

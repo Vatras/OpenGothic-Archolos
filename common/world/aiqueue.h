@@ -88,6 +88,9 @@ class AiQueue {
     static AiAction aiTeleport(const WayPoint& to);
     static AiAction aiDrawWeapon();
     static AiAction aiReadyMeleeWeapon();
+    static AiAction aiAimAt(Npc& target);
+    static AiAction aiShootAt(Npc& target);
+    static AiAction aiStopAim();
     static AiAction aiReadyRangedWeapon();
     static AiAction aiReadySpell(int32_t spell, int32_t mana);
     static AiAction aiAttack();

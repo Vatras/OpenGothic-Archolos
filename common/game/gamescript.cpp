@@ -121,6 +121,7 @@ void GameScript::initCommon() {
   bindExternal("wld_removenpc",                  &GameScript::wld_removenpc);
   bindExternal("wld_insertobject", &GameScript::wld_insertobject);
   bindExternal("wld_insertitem",                 &GameScript::wld_insertitem);
+  bindExternal("wld_removeitem",                 &GameScript::wld_removeitem);
   bindExternal("wld_settime",                    &GameScript::wld_settime);
   bindExternal("wld_getday",                     &GameScript::wld_getday);
   bindExternal("wld_playeffect",                 &GameScript::wld_playeffect);
@@ -282,6 +283,9 @@ void GameScript::initCommon() {
   bindExternal("ai_stoppointat",                 &GameScript::ai_stoppointat);
   bindExternal("ai_drawweapon",                  &GameScript::ai_drawweapon);
   bindExternal("ai_readymeleeweapon",            &GameScript::ai_readymeleeweapon);
+  bindExternal("ai_aimat",                       &GameScript::ai_aimat);
+  bindExternal("ai_shootat",                     &GameScript::ai_shootat);
+  bindExternal("ai_stopaim",                     &GameScript::ai_stopaim);
   bindExternal("ai_readyrangedweapon",           &GameScript::ai_readyrangedweapon);
   bindExternal("ai_readyspell",                  &GameScript::ai_readyspell);
   bindExternal("ai_attack",                      &GameScript::ai_attack);
@@ -1176,6 +1180,30 @@ int GameScript::invokeState(Npc* npc, Npc* oth, Npc* vic, ScriptFn fn) {
   ScopeVar victim(*vm.global_victim(), vic != nullptr ? vic->handlePtr() : nullptr);
 
   auto* sym = vm.find_symbol_by_index(uint32_t(fn.ptr));
+  // A cutscene can reserve the player before it asks the named NPC to
+  // open a conversation. ZS_TALK treats the same flag as a second speaker.
+  // Lend the reservation to that one initializer and restore it on return.
+  struct TalkReservation {
+    int32_t* flag = nullptr;
+    ~TalkReservation() {
+      if(flag)
+        *flag = 1;
+      }
+    } reservation;
+  if(dma && fn==ZS_Talk && npc && oth && oth->isPlayer() && !owner.isInDialog() &&
+     world().currentCs()!=nullptr && !dma->dialogCameraEnabled()) {
+    auto* forced = vm.find_symbol_by_name("DIALOGUE_FORCEDIALOG");
+    auto* slot = vm.find_symbol_by_name("AIV_INVINCIBLE");
+    if(forced && forced->is_instance_of<zenkit::INpc>() && forced->get_instance()==npc->handlePtr() &&
+       slot && slot->type()==zenkit::DaedalusDataType::INT && slot->is_const() && !slot->is_member() && slot->count()==1) {
+      auto index = uint32_t(slot->get_int());
+      if(index<std::size(oth->handle().aivar) && oth->handle().aivar[index]==1 && npc->handle().aivar[index]==0) {
+        reservation.flag = &oth->handle().aivar[index];
+        *reservation.flag = 0;
+        }
+      }
+    }
+
   // The waiting routine searches for its own conversation partner. If all
   // searches miss, it still writes OTHER's state timer. Don't supply an
   // unrelated NPC left over from a perception or a previous conversation.
@@ -1327,6 +1355,11 @@ void GameScript::invokePickLock(Npc& npc, int bSuccess, int bBrokenOpen) {
     return;
   ScopeVar self(*vm.global_self(), npc.handlePtr());
   vm.call_function<void>(fn, bSuccess, bBrokenOpen);
+  }
+
+void GameScript::musicZoneChanged(std::string_view theme) {
+  if(dma)
+    dma->musicZoneChanged(theme);
   }
 
 bool GameScript::acceptEnemy(Npc& observer, Npc& candidate) {
@@ -1582,7 +1615,9 @@ void GameScript::onWldItemRemoved(const Item& itm) {
   }
 
 void GameScript::onWldInstanceRemoved(const zenkit::DaedalusInstance* obj) {
-  vm.find_symbol_by_instance(*obj)->set_instance(nullptr);
+  auto* sym = vm.find_symbol_by_instance(*obj);
+  if(sym!=nullptr && sym->get_instance().get()==obj)
+    sym->set_instance(nullptr);
   }
 
 void GameScript::makeCurrent(Item* w) {
@@ -1679,9 +1714,7 @@ Npc* GameScript::findNpcById(const std::shared_ptr<zenkit::DaedalusInstance>& ha
 Item *GameScript::findItem(zenkit::IItem* handle) {
   if(handle==nullptr)
     return nullptr;
-  auto& itData = *handle;
-  assert(itData.user_ptr); // engine bug, if null
-  return reinterpret_cast<Item*>(itData.user_ptr);
+  return static_cast<Item*>(handle->user_ptr);
   }
 
 Item *GameScript::findItemById(size_t id) {
@@ -2174,6 +2207,19 @@ void GameScript::wld_removenpc(int npcInstance) {
 
 void GameScript::wld_insertobject(std::string_view visual, std::string_view spawnpoint) {
   world().addObject(visual, spawnpoint);
+  }
+
+int GameScript::wld_removeitem(std::shared_ptr<zenkit::IItem> itemRef) {
+  if(!itemRef)
+    return 0;
+
+  // Match the exact handle in the current world. An inventory stack or
+  // a different loose item of the same class must survive the call.
+  auto* item = world().itmById(world().itmId(itemRef.get()));
+  if(item==nullptr)
+    return 0;
+  world().removeItem(*item);
+  return 1;
   }
 
 void GameScript::wld_insertitem(int itemInstance, std::string_view spawnpoint) {
@@ -3338,6 +3384,25 @@ void GameScript::ai_readymeleeweapon(std::shared_ptr<zenkit::INpc> npcRef) {
   auto npc = findNpc(npcRef);
   if(npc!=nullptr)
     npc->aiPush(AiQueue::aiReadyMeleeWeapon());
+  }
+
+void GameScript::ai_aimat(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> targetRef) {
+  auto* npc    = findNpc(npcRef);
+  auto* target = findNpc(targetRef);
+  if(npc && target && npc!=target)
+    npc->aiPush(AiQueue::aiAimAt(*target));
+  }
+
+void GameScript::ai_shootat(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> targetRef) {
+  auto* npc    = findNpc(npcRef);
+  auto* target = findNpc(targetRef);
+  if(npc && target && npc!=target)
+    npc->aiPush(AiQueue::aiShootAt(*target));
+  }
+
+void GameScript::ai_stopaim(std::shared_ptr<zenkit::INpc> npcRef) {
+  if(auto* npc = findNpc(npcRef))
+    npc->aiPush(AiQueue::aiStopAim());
   }
 
 void GameScript::ai_readyrangedweapon(std::shared_ptr<zenkit::INpc> npcRef) {

@@ -10,10 +10,12 @@
 #include <cassert>
 #include <charconv>
 #include <cctype>
+#include <cmath>
 
 #include "world/objects/npc.h"
 #include "graphics/mesh/skeleton.h"
 #include "world/objects/item.h"
+#include "world/focus.h"
 #include "world/world.h"
 #include "gothic.h"
 
@@ -487,6 +489,12 @@ bool DirectMemory::isRequired(zenkit::DaedalusScript& vm) {
   }
 
 void DirectMemory::tick(uint64_t dt) {
+  if(lifting) {
+    auto* player = gameScript.world().player();
+    if(!player || !player->isCasting() || !movingItem())
+      finishTelekinesis();
+    }
+
   // LeGo divides callback delays by FACTORMOTION. The timer exposed to the
   // VM has to be populated before the first FrameFunctions callback.
   zTimer.FACTORMOTION       = floatBitsToInt(1.f);
@@ -1841,6 +1849,14 @@ void DirectMemory::setupStringsFunctions() {
       cursor.set_int(pos+n);
       return std::string(src,size_t(n));
       });
+    // The script's byte comparison uses x86 instructions unavailable in
+    // the VM. Compare the original bytes, including case and empty prefixes.
+    if(auto* f=vm.find_symbol_by_name("STR_STARTSWITH"); f && f->count()==2 &&
+       f->type()==zenkit::DaedalusDataType::FUNCTION && f->rtype()==zenkit::DaedalusDataType::INT) {
+      vm.override_function("STR_STARTSWITH",[](std::string_view text,std::string_view prefix) -> int {
+        return text.substr(0,prefix.size())==prefix;
+        });
+      }
     vm.override_function("STR_COMPARE",[](std::string_view a,std::string_view b){
       return a<b ? -1 : a>b ? 1 : 0;
       });
@@ -2052,6 +2068,46 @@ void DirectMemory::setupUtilityFunctions() {
     });
   }
 
+void DirectMemory::musicZoneChanged(std::string_view theme) {
+  if(!zoneHook || theme.empty() || theme.size()>4096)
+    return;
+  auto* edx = vm.find_symbol_by_name("EDX");
+  if(!edx || edx->type()!=zenkit::DaedalusDataType::INT || edx->is_member())
+    return;
+
+  // The script reads the selected music theme as a temporary zSTRING via EDX.
+  const auto self  = vm.global_self()->get_instance();
+  const auto other = vm.global_other()->get_instance();
+  const auto item  = vm.global_item()->get_instance();
+  const auto prev  = edx->get_int();
+  const auto size  = uint32_t(sizeof(zString)+theme.size()+1);
+  const auto addr  = mem32.alloc(size);
+  if(addr == 0)
+    return;
+  auto* str = static_cast<zString*>(mem32.derefv(addr, size));
+  if(str==nullptr) {
+    mem32.free(addr);
+    return;
+    }
+  *str = {};
+  str->ptr = addr + uint32_t(sizeof(zString));
+  str->len = int32_t(theme.size());
+  auto* data = reinterpret_cast<char*>(str+1);
+  std::memcpy(data,theme.data(),theme.size());
+  data[theme.size()] = 0;
+  edx->set_int(int32_t(addr));
+  try {
+    vm.invoke_queued(zoneHook, [] {});
+    } catch(const std::exception& e) {
+    Log::e("Music zone hook failed: ", e.what());
+    }
+  edx->set_int(prev);
+  mem32.free(addr);
+  vm.global_item()->set_instance(item);
+  vm.global_other()->set_instance(other);
+  vm.global_self()->set_instance(self);
+  }
+
 void DirectMemory::eventItemTaken(Item& item) {
   if(!itemTaken || dispatchingItem)
     return;
@@ -2126,6 +2182,11 @@ bool DirectMemory::acceptEnemy(Npc& observer, Npc& candidate) {
 void DirectMemory::setupHookEngine() {
   vm.override_function("HookEngineI", [this](int address, int, zenkit::DaedalusFunction function) {
     auto sym = function.value;
+    if(address==0x6407C2 && sym && sym->name()=="ONZONEMUSICCHANGEDHOOK" &&
+       sym->type()==zenkit::DaedalusDataType::FUNCTION && sym->count()==0) {
+      zoneHook = sym;
+      return;
+      }
     // CoM checks player ownership and unpacking before passing the C_ITEM.
     if(address==0x70C8A8 && sym && sym->name()=="OCNPCINVENTORY__INSERT_HOOK") {
       auto* fn = vm.find_symbol_by_name("B_ONITEMTAKEN");
@@ -2308,7 +2369,34 @@ void DirectMemory::setupInitFileFunctions() {
     });
   }
 
+bool GameScript::inFinalBoards() const {
+  return dma && dma->inFinalBoards();
+  }
+
+std::string_view GameScript::finalBoardImage() const {
+  return dma ? dma->finalBoardImage() : std::string_view{};
+  }
+
+bool DirectMemory::inFinalBoards() const {
+  return boardActive && boardActive->get_int()!=0;
+  }
+
+std::string_view DirectMemory::finalBoardImage() const {
+  if(!boardView.open || !inFinalBoards())
+    return {};
+  return boardView.image;
+  }
+
 void DirectMemory::setupUiFunctions() {
+  // Adapted from the final board flag and zCView lifecycle in touch-ui 8eb9b4a.
+  auto* active = vm.find_symbol_by_name("ISINFINALBOARDS");
+  if(active && active->type()==zenkit::DaedalusDataType::INT && !active->is_member() && active->count()>0)
+    boardActive = active;
+  const int ZCVIEW__DTOR = 8017856;
+  cpu.register_thiscall(ZCVIEW__DTOR,[this](ptr32_t ptr) {
+    if(boardView.ptr==ptr)
+      boardView = {};
+    });
   // https://github.com/Lehona/LeGo/blob/dev/View.d
   const int ZCVIEW__ZCVIEW     = 8017664;
   const int ZCVIEW__OPEN       = 8023040;
@@ -2324,6 +2412,8 @@ void DirectMemory::setupUiFunctions() {
       return;
       }
 
+    if(boardView.ptr==ptr)
+      boardView = {};
     view->VPOSX  = x1;
     view->VPOSY  = y1;
     view->VSIZEX = x2-x1;
@@ -2336,10 +2426,13 @@ void DirectMemory::setupUiFunctions() {
       Log::e("LeGo: zCView__Open - unable to resolve address");
       return;
       }
-    Log::e("LeGo: zCView__Open");
+    if(boardView.ptr==ptr)
+      boardView.open = true;
     });
 
   cpu.register_thiscall(ZCVIEW__CLOSE, [this](ptr32_t ptr) {
+    if(boardView.ptr==ptr)
+      boardView.open = false;
     auto view = mem32.deref<zCView>(ptr);
     if(view==nullptr) {
       Log::e("LeGo: zCView__Close - unable to resolve address");
@@ -2382,7 +2475,15 @@ void DirectMemory::setupUiFunctions() {
       Log::e("LeGo: zCView__InsertBack - unable to resolve address");
       return;
       }
-    Log::e("LeGo: zCView__InsertBack: ", img);
+    // Only the full-screen slideshow uses this path. HUD views have their
+    // own sizes and lifetimes. Keep the name, never a borrowed VM string.
+    if(inFinalBoards() && view->VPOSX==0 && view->VPOSY==0 &&
+       view->VSIZEX==8192 && view->VSIZEY==8192) {
+      if(boardView.ptr!=ptr)
+        boardView = {};
+      boardView.ptr = ptr;
+      boardView.image = std::move(img);
+      }
     });
 
   // ## Textures
@@ -2544,7 +2645,130 @@ void DirectMemory::setupNpcFunctions() {
     });
   }
 
+Item* DirectMemory::movingItem() {
+  auto ref = lifted.lock();
+  if(!ref || !ref->user_ptr)
+    return nullptr;
+  // A script may have removed or collected the target during an invest tick.
+  Focus candidate;
+  candidate.item = static_cast<Item*>(ref->user_ptr);
+  auto* item = gameScript.world().validateFocus(candidate).item;
+  return item && item->handlePtr()==ref ? item : nullptr;
+  }
+
+void DirectMemory::finishTelekinesis() {
+  if(auto* item=movingItem())
+    item->setPhysicsEnable(gameScript.world());
+  lifted.reset();
+  lifting = false;
+  liftStage->set_int(0);
+  }
+
+void DirectMemory::setupTelekinesis() {
+  using Type = zenkit::DaedalusDataType;
+  auto* logic = vm.find_symbol_by_name("SPELL_LOGIC_TELEKINESIS");
+  auto* stop  = vm.find_symbol_by_name("TELEKINESIS_STOP");
+  auto* reset = vm.find_symbol_by_name("SPELL_TELEKINESIS_FOCUS_REMOVER");
+  auto* event = vm.find_symbol_by_name("TELEKINESIS_ISTRIGGERITEM");
+  auto* cost  = vm.find_symbol_by_name("STEP_TELEKINESIS");
+  auto* stage = vm.find_symbol_by_name("STAGE");
+  auto function = [](zenkit::DaedalusSymbol* sym, unsigned args, Type result) {
+    return sym && sym->is_const() && sym->type()==Type::FUNCTION &&
+           sym->count()==args && sym->rtype()==result;
+    };
+  if(!vm.find_symbol_by_name("KM_PERFRAME") ||
+     !function(logic,1,Type::INT) || !function(stop,0,Type::VOID) ||
+     !function(reset,0,Type::INT) || !function(event,1,Type::INT) ||
+     !cost || cost->type()!=Type::INT || cost->is_member() ||
+     !stage || stage->type()!=Type::INT || stage->is_const() || stage->is_member())
+    return;
+  liftStage = stage;
+  // Keep the original cast and quest callbacks. Replace engine memory writes
+  // with world operations, including the release on interrupted casts.
+  vm.override_function("TELEKINESIS_STOP",[this]() { finishTelekinesis(); });
+  vm.override_function("SPELL_TELEKINESIS_FOCUS_REMOVER",[this]() -> int {
+    finishTelekinesis();
+    return 0;
+    });
+  vm.override_function("SPELL_LOGIC_TELEKINESIS",[this,event,cost](int invested) -> int {
+    auto& w = gameScript.world();
+    auto* player = w.player();
+    if(!player || vm.global_self()->get_instance()!=player->handlePtr())
+      return SPL_SENDSTOP;
+    const int price = std::max(1,cost->get_int());
+    auto& mana = player->handle().attribute[ATR_MANA];
+    if(!lifting) {
+      auto* item = w.findFocus(*player,Focus()).item;
+      if(!item || mana<price)
+        return SPL_SENDSTOP;
+      const auto delta = player->position()-item->position();
+      const float distance = delta.length();
+      if(!std::isfinite(distance) || distance<180.f || distance>10000.f)
+        return SPL_SENDSTOP;
+      lifted = item->handlePtr();
+      // Some targets run a quest event instead of moving. It can destroy them.
+      if(vm.call_function<int>(event,int(item->clsId()))!=0) {
+        lifted.reset();
+        return SPL_SENDCAST;
+        }
+      item = movingItem();
+      if(!item) {
+        lifted.reset();
+        return SPL_SENDSTOP;
+        }
+      const float steps = std::floor(distance/10.f);
+      liftStep[0] = delta.x/steps;
+      liftStep[1] = delta.y/steps;
+      liftStep[2] = delta.z/steps;
+      lifting = true;
+      item->setPhysicsDisable();
+      if(auto* bounds=item->bBox()) {
+        auto mat = item->transform();
+        float bottom = 0, top = 0;
+        for(unsigned i=0;i<8;++i) {
+          Vec3 v(bounds[i&1].x,bounds[(i>>1)&1].y,bounds[(i>>2)&1].z);
+          mat.project(v);
+          if(i==0 || v.y<bottom) bottom = v.y;
+          if(i==0 || v.y>top)    top = v.y;
+          }
+        if(std::isfinite(top-bottom)) {
+          mat[3][1] += top-bottom;
+          item->setObjMatrix(mat);
+          }
+        }
+      liftStage->set_int(1);
+      return SPL_NEXTLEVEL;
+      }
+    auto* item = movingItem();
+    if(!item) {
+      finishTelekinesis();
+      return SPL_SENDSTOP;
+      }
+    if((player->position()-item->position()).length()<150.f)
+      return SPL_SENDCAST;
+    if(invested<=price)
+      return SPL_STATUS_CANINVEST_NO_MANADEC;
+    const int step = liftStage->get_int();
+    if(step<1 || step==INT32_MAX)
+      return SPL_SENDCAST;
+    if((step-1)%10==0) {
+      if(mana<price) {
+        mana = 0;
+        return SPL_SENDCAST;
+        }
+      mana -= price;
+      }
+    auto mat = item->transform();
+    for(unsigned i=0;i<3;++i)
+      mat[3][i] += liftStep[i];
+    item->setObjMatrix(mat);
+    liftStage->set_int(step+1);
+    return SPL_STATUS_CANINVEST_NO_MANADEC;
+    });
+  }
+
 void DirectMemory::setupWorldFunctions() {
+  setupTelekinesis();
   if(auto* f = vm.find_symbol_by_name("CHANGEVOBCOLLISION"); f && f->count()==5 && vm.find_symbol_by_name("KM_PERFRAME")) {
     vm.override_function("CHANGEVOBCOLLISION", [this](std::string_view name, int, int, int collide, int show) { gameScript.world().setVobVisual(name, show != 0, collide != 0); });
     }

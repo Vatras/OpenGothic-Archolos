@@ -12,6 +12,8 @@
 
 #include "graphics/mesh/submesh/packedmesh.h"
 #include "world/objects/item.h"
+#include "world/objects/npc.h"
+#include "game/gamescript.h"
 #include "world/bullet.h"
 #include "world/world.h"
 
@@ -1132,7 +1134,14 @@ bool DynamicWorld::hasCollision(const NpcItem& it, CollisionTest& out) {
   if(npcList->hasCollision(it,out.normal,out.npc,out.npcCol)){
     ret = true;
     }
-  if(world->hasCollision(*it.obj,out.normal,out.vob)) {
+  // During a scripted camera shot, a one-sided barrier can face the player
+  // while reinforcements approach its back along the waypoint network.
+  Tempest::Vec3 waypointStep = {};
+  if(auto* npc=it.obj->toNpc(); npc && npc->moveHint()==Npc::GT_Way && !npc->isPlayer()) {
+    if(npc->world().currentCs()!=nullptr && npc->world().script().hasDma())
+      waypointStep = it.obj->pos-npc->position();
+    }
+  if(world->hasCollision(*it.obj,out.normal,out.vob,waypointStep)) {
     out.landCol = true;
     ret = true;
     }

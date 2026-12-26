@@ -5,6 +5,7 @@
 #include <cstring>
 #include <algorithm>
 #include <cstddef>
+#include <stdexcept>
 
 using namespace Tempest;
 
@@ -117,8 +118,9 @@ void Mem32::free(ptr32_t address) {
     if(region[i].address!=address)
       continue;
     std::free(region[i].real);
-    region[i].real   = nullptr;
-    region[i].status = S_Unused;
+    // A free range can be merged and split again. Drop the old callbacks
+    // before ordinary script allocations inherit the region metadata.
+    region[i] = Region(region[i].address, region[i].size);
     compactage();
     return;
     }
@@ -350,8 +352,7 @@ Mem32::ptr32_t Mem32::realloc(ptr32_t address, uint32_t size) {
     if(size>src->size)
       std::memset(reinterpret_cast<uint8_t*>(next->real)+src->size, 0, size-src->size);
 
-    src->real     = nullptr;
-    src->status   = S_Unused;
+    *src = Region(src->address, src->size);
     compactage();
     } else {
     next->real    = std::calloc(next->size, 1);
