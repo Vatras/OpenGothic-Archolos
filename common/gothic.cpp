@@ -1,4 +1,5 @@
 #include "gothic.h"
+#include "ui/spritemap.h"
 
 #include <Tempest/Log>
 #include <Tempest/TextCodec>
@@ -976,6 +977,36 @@ void Gothic::setupVmCommonApi(zenkit::DaedalusVm& vm) {
   vm.register_external("printscreen",      [this](std::string_view msg, int posx, int posy, std::string_view font, int timesec){ return printscreen(msg, posx, posy, font, timesec); });
   vm.register_external("printdialog",      [this](int dialognr, std::string_view msg, int posx, int posy, std::string_view font, int timesec){ return printdialog(dialognr, msg, posx, posy, font, timesec); });
   vm.register_external("print",            [this](std::string_view msg){ print(msg); });
+
+  // Archolos draws maps through LeGo sprites. Keep the item script and
+  // its quest effects intact, replacing just the map presentation.
+  using Type = zenkit::DaedalusDataType;
+  auto init = vm.find_symbol_by_name("SPRITEMAP_INIT");
+  auto destroy = vm.find_symbol_by_name("SPRITEMAP_DESTROY");
+  if(init && destroy && init->type()==Type::FUNCTION && destroy->type()==Type::FUNCTION &&
+     init->is_const() && destroy->is_const() && !init->is_external() && !destroy->is_external() &&
+     !init->has_return() && !destroy->has_return() && init->count()==8 && destroy->count()==0 &&
+     vm.find_symbol_by_name("SPRITEMAP_INIT.MAPTEX") && vm.find_symbol_by_name("_SPRITEMAP_SETSPRITEPOSITION")) {
+    auto params = vm.find_parameters_for_function(init);
+    bool match = params.size()==8;
+    for(size_t i=0; i<params.size(); ++i)
+      match &= params[i].type()==(i==4 ? Type::STRING : Type::INT);
+    if(match) {
+      vm.override_function("SPRITEMAP_INIT",[this](int left,int top,int right,int bottom,std::string_view image,
+                                                    int rotate,int level,int mapLevel) {
+        DocumentMenu::Show map;
+        map.spriteMap  = true;
+        map.rotateMap  = rotate!=0;
+        map.img        = image;
+        const int width  = SpriteMap::extent(left,right);
+        const int height = SpriteMap::extent(top,bottom);
+        map.showPlayer = level==mapLevel && left!=0 && width!=0 && height!=0;
+        map.wbounds = Rect(left,top,width,height);
+        onShowDocument(map);
+        });
+      vm.override_function("SPRITEMAP_DESTROY",[this](){ onCloseSpriteMap(); });
+      }
+    }
 
   vm.register_external("doc_create",          [this](){ return doc_create(); });
   vm.register_external("doc_createmap",       [this](){ return doc_createmap(); });
