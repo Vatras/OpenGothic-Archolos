@@ -219,6 +219,7 @@ class Npc final {
     int32_t    attribute (Attribute a) const;
     bool       changeAttribute(Attribute a, int32_t val);
     void       changeHitpoints(int32_t val, bool allowUnconscious = false);
+    void       dropUnconscious(Npc* attacker);
     int32_t    protection(Protection p) const;
     void       changeProtection(Protection p, int32_t val);
 
@@ -334,6 +335,7 @@ class Npc final {
 
     void      startDive();
     bool      isTransformedBySpell() const { return transformSpl!=nullptr; }
+    size_t    dialogueSymbol() const;
     void      transformBack();
 
     auto      dialogChoices(Npc &player, const std::vector<uint32_t> &except, bool includeImp) -> std::vector<GameScript::DlgChoice>;

@@ -589,8 +589,14 @@ bool Interactive::canSeeNpc(const Npc& npc, bool freeLos) const {
     float tHit = DynamicWorld::rayBox(head, dir, tMax, transform(), bbox[0], bbox[1]);
 
     auto  ray  = w->ray(head, head+dir*tHit);
-    if(ray.hasCol && ray.vob!=this && !isLadder()) // maybe need to trace to closes point of bbox instead?
-      return false;
+    if(ray.hasCol && ray.vob!=this && !isLadder()) {
+      // A thin trigger can sit a few centimetres inside a moving gate.
+      // Still require clear sight to a usable position on this side.
+      constexpr float surfaceTolerance = 5.f;
+      if(!ray.movable || ray.vob!=nullptr || triggerTarget.empty() || attPos.empty() ||
+         (ray.v-(head+dir*tHit)).quadLength()>surfaceTolerance*surfaceTolerance)
+        return false;
+      }
     }
 
   for(auto& i:attPos){
@@ -650,6 +656,12 @@ void Interactive::autoDetachNpc() {
       }
   }
 
+// Lighting a torch removes it from the inventory. The burning item exists
+// only in the hand until the player drops it.
+static bool usesHeldTorch(Npc& npc, size_t item) {
+  return item != size_t(-1) && npc.isUsingTorch() && item == npc.world().script().findSymbolIndex("ItLsTorchburning");
+  }
+
 bool Interactive::checkUseConditions(Npc& npc) {
   const bool isPlayer = npc.isPlayer();
 
@@ -693,7 +705,7 @@ bool Interactive::checkUseConditions(Npc& npc) {
 
     if(!useWithItem.empty()) {
       size_t it = sc.findSymbolIndex(useWithItem);
-      if(it!=size_t(-1) && npc.itemCount(it)==0) {
+      if(it != size_t(-1) && npc.itemCount(it) == 0 && !usesHeldTorch(npc, it)) {
         sc.printMobMissingItem(npc);
         return false;
         }
@@ -782,7 +794,9 @@ bool Interactive::attach(Npc& npc, Interactive::Pos& to) {
 
   if(!useWithItem.empty()) {
     size_t it = world.script().findSymbolIndex(useWithItem);
-    npc.setCurrentItem(it);
+    // Let the held torch supply the visual. A slot event would otherwise
+    // create a second copy of the burning item in the inventory.
+    npc.setCurrentItem(usesHeldTorch(npc, it) ? 0 : it);
     }
 
   if(!setPos(npc,mv))
