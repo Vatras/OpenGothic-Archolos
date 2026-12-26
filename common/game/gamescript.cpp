@@ -1002,6 +1002,33 @@ std::vector<GameScript::DlgChoice> GameScript::updateDialog(const GameScript::Dl
   return ret;
   }
 
+void GameScript::previewDialogChoice(const DlgChoice& dlg, Npc& player, Npc& npc) {
+  // Archolos previews a formation by highlighting a subchoice. Its normal
+  // dialogue action only records the selection. The information manager
+  // hook, absent in OpenGothic, dispatches the corresponding preview.
+  using Type = zenkit::DaedalusDataType;
+  if(!hasDma() || dlg.handle==nullptr || dlg.handle->information==int(dlg.scriptFn))
+    return;
+  auto* puzzle = vm.find_symbol_by_name("DIA_VOLFZACKWARRIOR_PUZZLE");
+  if(puzzle==nullptr || puzzle->index()!=dlg.handle->symbol_index())
+    return;
+  auto* warrior = vm.find_symbol_by_name("VOLFZACKWARRIOR_CURRENTWARRIOR");
+  if(warrior==nullptr || warrior->type()!=Type::INSTANCE || warrior->is_member() ||
+     warrior->get_instance()!=npc.handlePtr())
+    return;
+  auto* option = vm.find_symbol_by_index(dlg.scriptFn);
+  if(option==nullptr || !option->name().starts_with("DIA_VOLFZACKWARRIOR_PUZZLE_"))
+    return;
+  auto* preview = vm.find_symbol_by_name(option->name()+"_FUNC");
+  if(preview==nullptr || preview->type()!=Type::FUNCTION || !preview->is_const() ||
+     preview->count()!=0 || preview->has_return())
+    return;
+
+  ScopeVar self (*vm.global_self(), npc.handlePtr());
+  ScopeVar other(*vm.global_other(), player.handlePtr());
+  vm.call_function(preview);
+  }
+
 void GameScript::exec(const GameScript::DlgChoice &dlg, Npc& player, Npc& npc) {
   ScopeVar self (*vm.global_self(), npc.handlePtr());
   ScopeVar other(*vm.global_other(), player.handlePtr());
