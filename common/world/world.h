@@ -31,6 +31,7 @@ class ParticleFx;
 class Interactive;
 class VersionInfo;
 class GlobalFx;
+class MoveTrigger;
 
 class World final {
   public:
@@ -48,6 +49,7 @@ class World final {
     void                 deferContainerRepair(Interactive& obj, std::string_view contents);
     void                 load(Serialize& fin );
     void                 save(Serialize& fout);
+    auto                 namedMovers() const -> std::vector<const MoveTrigger*>;
     size_t               setMobFocusName(std::string_view name, std::string_view symbol);
     size_t               setVobVisual(std::string_view name, bool show, bool collide);
 

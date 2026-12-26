@@ -99,6 +99,7 @@ class GameScript final {
     bool hasDma() const { return dma!=nullptr; }
     void             dmaItemTaken(Item& item);
     int32_t dmaWorldPointer() const;
+    void    clearMovers();
     bool dmaTrialogFinishPending() const;
     auto damageValue(Npc& attacker, Npc& victim, const Bullet* bullet, bool spell, int32_t spellId,
                      DamageCalculator::Damage& damage, CollideMask mask, bool& dontKill) -> DamageCalculator::Val;

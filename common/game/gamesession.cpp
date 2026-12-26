@@ -413,6 +413,7 @@ auto GameSession::implChangeWorld(std::unique_ptr<GameSession>&& game,
   const bool archolos = vm->hasDma() && vm->hasSymbolName("KM_PERFRAME");
   if(archolos && vm->hasSymbolName("_LEGO_CHANGELEVELHOOKBEGIN"))
     vm->getVm().call_function("_LEGO_CHANGELEVELHOOKBEGIN");
+  vm->clearMovers();
   clearWorld();
 
   vm->resetVarPointers();

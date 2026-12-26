@@ -18,6 +18,7 @@ class MoveTrigger : public AbstractTrigger {
     void onGotoMsg(const TriggerEvent& evt) override;
 
     void tick(uint64_t dt) override;
+    int32_t moverState() const;
 
   private:
     enum State : int32_t {

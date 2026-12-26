@@ -1,4 +1,5 @@
 #include "world.h"
+#include "triggers/movetrigger.h"
 
 #include <functional>
 #include <future>
@@ -242,6 +243,14 @@ static std::string vobKey(std::string_view name) {
 void World::indexVob(std::string_view name, Vob* vob) {
   if(collectingVobs)
     namedVobs.emplace(vobKey(name), vob);
+  }
+
+auto World::namedMovers() const -> std::vector<const MoveTrigger*> {
+  std::vector<const MoveTrigger*> ret;
+  for(const auto& entry:namedVobs)
+    if(auto* mv=dynamic_cast<const MoveTrigger*>(entry.second))
+      ret.push_back(mv);
+  return ret;
   }
 
 // Include every matching interactive, even when a mover shares its name.
