@@ -215,6 +215,19 @@ void MainWindow::paintEvent(PaintEvent& event) {
     if(world!=nullptr && world->view()){
       auto& camera = *Gothic::inst().camera();
 
+      if(world->script().inFinalBoards()) {
+        p.setBrush(Color(0.0));
+        p.drawRect(0,0,w(),h());
+        auto name = world->script().finalBoardImage();
+        if(!name.empty()) {
+          auto* image = Resources::loadTexture(name);
+          if(image && !image->isEmpty()) {
+            p.setBrush(Brush(*image,Painter::NoBlend));
+            p.drawRect(0,0,w(),h(),0,0,image->w(),image->h());
+            }
+          }
+        return;
+        }
       auto vp = camera.viewProj();
       p.setBrush(Color(1.0));
 

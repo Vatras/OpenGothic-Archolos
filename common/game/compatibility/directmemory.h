@@ -20,6 +20,9 @@ class DirectMemory {
     //
     auto        menuMain() const -> std::string_view;
 
+    bool        inFinalBoards() const;
+    std::string_view finalBoardImage() const;
+
     // hooks
     bool        acceptEnemy(Npc& observer, Npc& candidate);
     void        eventItemTaken(Item& item);
@@ -202,6 +205,12 @@ class DirectMemory {
     void        setupzCParserFunctions();
     void        setupInitFileFunctions();
     // gothic-ui
+    const zenkit::DaedalusSymbol* boardActive = nullptr;
+    struct BoardView {
+      ptr32_t     ptr = 0;
+      bool        open = false;
+      std::string image;
+      } boardView;
     void        setupUiFunctions();
     void        setupFontFunctions();
     void        tickUi(uint64_t dt);
