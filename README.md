@@ -54,6 +54,11 @@ route could continue.
 Even at 100%, other choices, optional events and uninterrupted
 playthroughs still need testing.
 
+We also tested a recipe that accepts any vegetable. After a restart, the
+game recognized a carrot, used it for one serving and kept the reusable
+salt. We used a chapter shortcut for this check, so it adds no quest to
+the table.
+
 **Save tip.** Keep several manual saves. We have seen some dialogue choices
 fail to start a quest on a second attempt. Save before important decisions
 and check your journal afterwards. Check your equipment after timed effects
