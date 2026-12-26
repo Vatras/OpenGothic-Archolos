@@ -3561,9 +3561,15 @@ const Npc::Routine& Npc::currentRoutine(bool assertWp) const {
   }
 
 const WayPoint* Npc::currentTaPoint() const {
-  if(routines.empty())
-    return owner.findPoint(hnpc->wp,false);
-  return currentRoutine(true).point;
+  if(!routines.empty()) {
+    auto* point = currentRoutine(true).point;
+    // A mod can insert an NPC at a valid local waypoint while its initial
+    // routine still names a point from a different world. Use the same
+    // exact fallback at insertion and during the subsequent routine reset.
+    if(point || !owner.script().hasDma() || isDead())
+      return point;
+    }
+  return owner.findPoint(hnpc->wp,false);
   }
 
 gtime Npc::endTime(const Npc::Routine &r) const {
