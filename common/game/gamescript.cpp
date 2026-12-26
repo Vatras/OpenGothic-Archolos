@@ -723,7 +723,7 @@ void GameScript::setInfoTold(int info, bool told) {
   auto* hero = world().player();
   if(hero == nullptr || info < 0 || findInfo(size_t(info)) == nullptr)
     return;
-  auto key = std::make_pair(size_t(hero->handle().symbol_index()), size_t(info));
+  auto key = std::make_pair(hero->dialogueSymbol(), size_t(info));
   if(told)
     dlgKnownInfos.insert(key);
   else
@@ -1000,6 +1000,33 @@ std::vector<GameScript::DlgChoice> GameScript::updateDialog(const GameScript::Dl
 
   sort(ret);
   return ret;
+  }
+
+void GameScript::previewDialogChoice(const DlgChoice& dlg, Npc& player, Npc& npc) {
+  // Archolos previews a formation by highlighting a subchoice. Its normal
+  // dialogue action only records the selection. The information manager
+  // hook, absent in OpenGothic, dispatches the corresponding preview.
+  using Type = zenkit::DaedalusDataType;
+  if(!hasDma() || dlg.handle==nullptr || dlg.handle->information==int(dlg.scriptFn))
+    return;
+  auto* puzzle = vm.find_symbol_by_name("DIA_VOLFZACKWARRIOR_PUZZLE");
+  if(puzzle==nullptr || puzzle->index()!=dlg.handle->symbol_index())
+    return;
+  auto* warrior = vm.find_symbol_by_name("VOLFZACKWARRIOR_CURRENTWARRIOR");
+  if(warrior==nullptr || warrior->type()!=Type::INSTANCE || warrior->is_member() ||
+     warrior->get_instance()!=npc.handlePtr())
+    return;
+  auto* option = vm.find_symbol_by_index(dlg.scriptFn);
+  if(option==nullptr || !option->name().starts_with("DIA_VOLFZACKWARRIOR_PUZZLE_"))
+    return;
+  auto* preview = vm.find_symbol_by_name(option->name()+"_FUNC");
+  if(preview==nullptr || preview->type()!=Type::FUNCTION || !preview->is_const() ||
+     preview->count()!=0 || preview->has_return())
+    return;
+
+  ScopeVar self (*vm.global_self(), npc.handlePtr());
+  ScopeVar other(*vm.global_other(), player.handlePtr());
+  vm.call_function(preview);
   }
 
 void GameScript::exec(const GameScript::DlgChoice &dlg, Npc& player, Npc& npc) {
@@ -1299,6 +1326,10 @@ void GameScript::invokePickLock(Npc& npc, int bSuccess, int bBrokenOpen) {
     return;
   ScopeVar self(*vm.global_self(), npc.handlePtr());
   vm.call_function<void>(fn, bSuccess, bBrokenOpen);
+  }
+
+bool GameScript::acceptEnemy(Npc& observer, Npc& candidate) {
+  return !dma || dma->acceptEnemy(observer, candidate);
   }
 
 void GameScript::dmaItemTaken(Item& item) {
@@ -3595,12 +3626,20 @@ void GameScript::sort(std::vector<GameScript::DlgChoice> &dlg) {
     });
   }
 
+size_t GameScript::dialogueListener(const zenkit::INpc& npc) const {
+  auto* w = owner.world();
+  auto* pl = w ? w->player() : nullptr;
+  if(pl && pl->handlePtr().get()==&npc)
+    return pl->dialogueSymbol();
+  return npc.symbol_index();
+  }
+
 void GameScript::setNpcInfoKnown(const zenkit::INpc& npc, const zenkit::IInfo& info) {
-  auto id = std::make_pair(vm.find_symbol_by_instance(npc)->index(),vm.find_symbol_by_instance(info)->index());
+  auto id = std::make_pair(dialogueListener(npc),size_t(info.symbol_index()));
   dlgKnownInfos.insert(id);
   }
 
 bool GameScript::doesNpcKnowInfo(const zenkit::INpc& npc, size_t infoInstance) const {
-  auto id = std::make_pair(vm.find_symbol_by_instance(npc)->index(),infoInstance);
+  auto id = std::make_pair(dialogueListener(npc),infoInstance);
   return dlgKnownInfos.find(id)!=dlgKnownInfos.end();
   }
