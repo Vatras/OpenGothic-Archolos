@@ -519,6 +519,12 @@ Focus World::findFocus(const Npc &pl, const Focus& def) {
   auto it    = policy.item_prio<0 ? nullptr : wobj.findItem       (pl,def.item,       optItm);
   auto inter = policy.mob_prio <0 ? nullptr : wobj.findInteractive(pl,def.interactive,optMob);
   auto ws = pl.weaponState();
+  // An empty corpse can overlap a usable container or a pickup. Keep
+  // normal loot priority until the last takeable item is gone.
+  if(ws==WeaponState::NoWeapon && n && n->isDead() && (it || (inter && inter->isContainer())) &&
+     script().hasDma() && !n->inventory().iterator(Inventory::T_Ransack).isValid())
+    n = nullptr;
+
   if(ws==WeaponState::Bow || ws==WeaponState::CBow) {
     optMob.flags = WorldObjects::SearchFlg(WorldObjects::FcOverride | WorldObjects::NoRay);
     inter = wobj.findInteractive(pl,def.interactive,optMob);
