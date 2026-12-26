@@ -2012,8 +2012,17 @@ bool Npc::implAttack(uint64_t dt) {
   }
 
 bool Npc::implAiTick(uint64_t dt) {
-  // Note AI-action queue takes priority, test case: Vatras pray at night
-  if(aiQueue.size()==0) {
+  // Expose knockouts immediately, then let scripts update guilds before
+  // the unconscious initializer samples attitudes. Until the state starts,
+  // loopNextTime holds its entry tick, independent of Npc_SetStateTime.
+  const bool pendingKnockout = !aiState.started && aiState.funcIni.isValid() &&
+                               !isPlayer() && owner.script().hasDma() && isUnconscious();
+  if(pendingKnockout && aiState.loopNextTime==owner.tickCount())
+    return false;
+
+  // Run the pending initializer before a queued routine change can replace it.
+  // Other states keep queue priority (e.g. Vatras praying at night).
+  if(aiQueue.size()==0 || pendingKnockout) {
     tickRoutine();
     if(aiQueue.size()>0)
       nextAiAction(aiQueue,dt);
@@ -3399,12 +3408,6 @@ void Npc::tickRoutine() {
 
   auto& sc = owner.script();
   if(!aiState.started) {
-    // Publish the knockout immediately, but let the next script tick
-    // update guilds before the unconscious state samples attitudes.
-    // Otherwise the result depends on the attacker's tick order.
-    if(aiState.sTime==owner.tickCount() && sc.hasDma() && !isPlayer() && isUnconscious())
-      return;
-
     aiState.started      = true;
     aiState.loopNextTime = owner.tickCount();
     // WA: for gothic1 dialogs
