@@ -26,6 +26,18 @@ static constexpr uint64_t WAIT_TILL_END_MAX = 30000;
 
 static std::string_view humansTorchOverlay = "_TORCH.MDS";
 
+static bool protectedFromPursuit(GameScript& sc, Npc& target, ScriptFn routine) {
+  if(target.isPlayer() || !routine.isValid() || !sc.hasDma() ||
+     std::string_view(sc.aiState(routine).name())!="ZS_KILLMARVIN")
+    return false;
+
+  auto* slot = sc.findSymbol("AIV_INVINCIBLE");
+  if(!slot || slot->type()!=zenkit::DaedalusDataType::INT || !slot->is_const() || slot->is_member() || slot->count()!=1)
+    return false;
+  const auto index = uint32_t(slot->get_int());
+  return index<std::size(target.handle().aivar) && target.handle().aivar[index]!=0;
+  }
+
 static bool isFollowState(std::string_view state) {
   return state=="ZS_FOLLOW_PLAYER" || state=="ZS_FOLLOW_PLAYER_ONLYDIALOGUE" ||
          state=="ZS_FOLLOW_PLAYER_ONLYFIGHT" || state=="ZS_FOLLOW_PLAYER_DOGGO";
@@ -3417,6 +3429,19 @@ void Npc::tickRoutine() {
       loop = owner.version().hasZSStateLoop() ? 1 : 0;
       }
 
+    // The script can cancel ContinueRoutine after assigning the player
+    // as the next opponent. The old attack then waits forever on a
+    // protected NPC. Resume the schedule only after its queue drains.
+    if(loop==LOOP_CONTINUE && currentTarget && currentOther==currentTarget && aiQueue.size()==0 &&
+       !isPlayer() && !isDown() && !isAttackAnim() && isAttack() &&
+       owner.player() && !owner.player()->isDown() && aiState.funcIni.isValid() &&
+       std::string_view(sc.aiState(aiState.funcIni).name())=="ZS_ATTACK" &&
+       protectedFromPursuit(sc,*currentTarget,currentRoutine().callback)) {
+      setTarget(nullptr);
+      resumeAiRoutine();
+      return;
+      }
+
     if(aiState.eTime<=owner.time()) {
       // Avoid interruption of ZS_TALK/ZS_ATTACK
       if(currentTarget==nullptr && outputPipe->isFinished())
@@ -4622,7 +4647,12 @@ bool Npc::perceptionProcess(Npc &pl) {
   Npc* enem=hasPerc(PERC_ASSESSENEMY) && !deferEnemy ? updateNearestEnemy() : nullptr;
   if(enem!=nullptr){
     float dist=qDistTo(*enem);
-    if(perceptionProcess(*enem,nullptr,dist,PERC_ASSESSENEMY)){
+    // Do not immediately reacquire a protected bystander while
+    // the pursuit script is starting its first attack on the player.
+    const bool bypass = aiState.funcIni.isValid() && owner.script().hasDma() &&
+                        std::string_view(owner.script().aiState(aiState.funcIni).name())=="ZS_RUNTOMARVIN" &&
+                        protectedFromPursuit(owner.script(),*enem,currentRoutine().callback);
+    if(!bypass && perceptionProcess(*enem,nullptr,dist,PERC_ASSESSENEMY)){
       ret          = true;
       } else {
       nearestEnemy = nullptr;

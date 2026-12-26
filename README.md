@@ -46,7 +46,10 @@ Chapter 6 ends without an opportunity to save. For the first quest, we
 verified that the game marked it complete and started the next quest.
 For each final quest, we verified the narration, epilogue images and
 session exit. We used StoryHelper to reach one route and have yet to
-verify that route's entry conditions through normal play.
+verify that route's entry conditions through normal play. We also tested a
+late fight where an opponent could keep targeting a protected character.
+We verified the switch to the player in a test build. Full duels under
+normal play conditions are still pending.
 
 We use separate saves for different routes. Some tests use travel
 shortcuts, extra supplies, damage protection or simulated hits. In one
