@@ -2078,6 +2078,51 @@ void DirectMemory::eventItemTaken(Item& item) {
   vm.global_self()->set_instance(self);
   }
 
+// NextEnemy register convention from borsuczyna/OpenGothic-Android, touch-ui 8eb9b4a.
+// Scripts can reject a sensed enemy based on party membership or visibility.
+bool DirectMemory::acceptEnemy(Npc& observer, Npc& candidate) {
+  if(!nextEnemyHook)
+    return true;
+
+  const auto from = handles.pointerTo(observer.handlePtr());
+  const auto to   = handles.pointerTo(candidate.handlePtr());
+  if(!from || !to)
+    return true;
+
+  auto* ebp = vm.find_symbol_by_name("EBP");
+  auto* edi = vm.find_symbol_by_name("EDI");
+  auto* ecx = vm.find_symbol_by_name("ECX");
+  for(auto* reg : {ebp, edi, ecx})
+    if(!reg || reg->type()!=zenkit::DaedalusDataType::INT || reg->is_member() || reg->count()==0)
+      return true;
+
+  const auto oldEbp = ebp->get_int();
+  const auto oldEdi = edi->get_int();
+  const auto oldEcx = ecx->get_int();
+  const auto self   = vm.global_self()->get_instance();
+  const auto other  = vm.global_other()->get_instance();
+  const auto item   = vm.global_item()->get_instance();
+  const auto gi     = vm.unsafe_get_gi();
+  bool accepted = true;
+  try {
+    ebp->set_int(int32_t(from));
+    edi->set_int(int32_t(to));
+    ecx->set_int(0);
+    vm.invoke_queued(nextEnemyHook, [] {});
+    accepted = ecx->get_int()==0;
+    } catch(const std::exception& e) {
+    Log::e("NextEnemy hook failed: ", e.what());
+    }
+  vm.unsafe_set_gi(gi);
+  vm.global_item()->set_instance(item);
+  vm.global_other()->set_instance(other);
+  vm.global_self()->set_instance(self);
+  ecx->set_int(oldEcx);
+  edi->set_int(oldEdi);
+  ebp->set_int(oldEbp);
+  return accepted;
+  }
+
 void DirectMemory::setupHookEngine() {
   vm.override_function("HookEngineI", [this](int address, int, zenkit::DaedalusFunction function) {
     auto sym = function.value;
@@ -2088,6 +2133,11 @@ void DirectMemory::setupHookEngine() {
         itemTaken = fn;
         return;
         }
+      }
+    if(address==0x734F4D && sym && sym->name()=="OCNPC__GETNEXTENEMY_REPLACEHOOK" &&
+       sym->type()==zenkit::DaedalusDataType::FUNCTION && sym->count()==0) {
+      nextEnemyHook = sym;
+      return;
       }
     if(sym && registerDamageHook(address, *sym))
       return;

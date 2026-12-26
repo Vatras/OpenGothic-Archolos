@@ -21,6 +21,7 @@ class DirectMemory {
     auto        menuMain() const -> std::string_view;
 
     // hooks
+    bool        acceptEnemy(Npc& observer, Npc& candidate);
     void        eventItemTaken(Item& item);
     int32_t     worldPointer() const { return int32_t(memGame._ZCSESSION_WORLD); }
     void        tick(uint64_t dt);
@@ -191,6 +192,7 @@ class DirectMemory {
     void        setupWinapiFunctions();
     void        setupUtilityFunctions();
     void        setupHookEngine();
+    zenkit::DaedalusSymbol*              nextEnemyHook   = nullptr;
     zenkit::DaedalusSymbol*              itemTaken       = nullptr;
     bool                                 dispatchingItem = false;
     bool                                 registerDamageHook(int address, const zenkit::DaedalusSymbol& fn);
