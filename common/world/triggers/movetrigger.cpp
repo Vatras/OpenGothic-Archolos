@@ -289,6 +289,20 @@ uint32_t MoveTrigger::prevFrame(uint32_t i) const {
   return std::max<uint32_t>(i, 1) - 1;
   }
 
+// zTMoverState values read by Gothic II scripts.
+int32_t MoveTrigger::moverState() const {
+  enum : int32_t { Opened=0, Opening=1, Closed=2, Closing=3 };
+  switch(state) {
+    case Idle:      return frame==0 ? Closed : Opened;
+    case Open:
+    case OpenTimed: return frame==targetFrame ? Opened : Opening;
+    case Close:     return frame==0 ? Closed : Closing;
+    case Loop:
+    case SingleKey: return Opening;
+    }
+  return Closed;
+  }
+
 void MoveTrigger::tick(uint64_t dt) {
   assert(state!=Idle);
   frameTime += dt;

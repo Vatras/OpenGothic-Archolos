@@ -18,6 +18,7 @@
 #include "world/objects/interactive.h"
 #include "world/focus.h"
 #include "world/world.h"
+#include "world/triggers/movetrigger.h"
 #include "gothic.h"
 
 using namespace Tempest;
@@ -2888,8 +2889,56 @@ void DirectMemory::setupTelekinesis() {
     });
   }
 
+void DirectMemory::clearMovers() {
+  for(auto& slot:movers)
+    mem32.free(slot.name.ptr);
+  movers.clear();
+  mem32.free(moverBase);
+  moverBase = 0;
+  }
+
+DirectMemory::ptr32_t DirectMemory::findMover(std::string_view name) {
+  if(name.empty())
+    return 0;
+  if(moverBase==0) {
+    auto list = gameScript.world().namedMovers();
+    if(list.empty() || list.size()>UINT32_MAX/sizeof(zCMover))
+      return 0;
+    moverBase = mem32.alloc(uint32_t(list.size()*sizeof(zCMover)),Mem32::Type::mover,"zCMover");
+    if(moverBase==0)
+      return 0;
+    for(auto* trigger:list)
+      movers.push_back({trigger,{}});
+    }
+  for(size_t i=0;i<movers.size();++i) {
+    auto& slot = movers[i];
+    auto  key  = slot.trigger->name();
+    if(key.size()!=name.size() || !std::equal(key.begin(),key.end(),name.begin(),
+         [](unsigned char a,unsigned char b){ return std::toupper(a)==std::toupper(b); }))
+      continue;
+    if(slot.name.ptr==0)
+      memAssignString(slot.name,key);
+    return moverBase+ptr32_t(i*sizeof(zCMover));
+    }
+  return 0;
+  }
+
 void DirectMemory::setupWorldFunctions() {
   setupTelekinesis();
+  // The world owns the objects. Read live state even if the script kept the pointer.
+  mem32.setCallbackR(Mem32::Type::mover,[this](zCMover& m,uint32_t index) {
+    if(index>=movers.size())
+      return;
+    auto& slot = movers[index];
+    m.vtable = 8627324;
+    m.name   = slot.name;
+    m.state  = slot.trigger->moverState();
+    auto& matrix = slot.trigger->transform();
+    for(int row=0;row<4;++row)
+      for(int col=0;col<4;++col)
+        m.transform[4*row+col] = matrix.at(col,row);
+    });
+
   if(auto* f = vm.find_symbol_by_name("CHANGEVOBCOLLISION"); f && f->count()==5 && vm.find_symbol_by_name("KM_PERFRAME")) {
     vm.override_function("CHANGEVOBCOLLISION", [this](std::string_view name, int, int, int collide, int show) { gameScript.world().setVobVisual(name, show != 0, collide != 0); });
     }
@@ -2899,8 +2948,8 @@ void DirectMemory::setupWorldFunctions() {
   cpu.register_thiscall(OCGAME__TRIGGERCHANGELEVEL, [this](ptr32_t, std::string level, std::string point) { gameScript.world().triggerChangeWorld(level, point); });
 
   const ptr32_t OCWORLD__SEARCHVOBBYNAME_G2 = 7865872;
-  cpu.register_thiscall(OCWORLD__SEARCHVOBBYNAME_G2, [](ptr32_t pWorld, std::string vob) {
-    Log::e("LeGo: OCWORLD__SEARCHVOBBYNAME_G2(", vob, ")");
+  cpu.register_thiscall(OCWORLD__SEARCHVOBBYNAME_G2, [this](ptr32_t, std::string vob) -> ptr32_t {
+    return findMover(vob);
     });
 
   const ptr32_t OCWORLD__SEARCHVOBLISTBYNAME_G2 = 7866048;

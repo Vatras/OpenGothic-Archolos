@@ -9,6 +9,8 @@
 #include "mem32.h"
 #include "instancehandles.h"
 
+class MoveTrigger;
+
 class DirectMemory {
   public:
     DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm);
@@ -28,6 +30,7 @@ class DirectMemory {
     int         processLockSpell(Npc& player, zenkit::DaedalusSymbol* fn, int mana);
     bool        acceptEnemy(Npc& observer, Npc& candidate);
     void        eventItemTaken(Item& item);
+    void        clearMovers();
     void        musicZoneChanged(std::string_view theme);
     int32_t     worldPointer() const { return int32_t(memGame._ZCSESSION_WORLD); }
     void        tick(uint64_t dt);
@@ -231,6 +234,14 @@ class DirectMemory {
     ptr32_t     overlayBuffer   = 0;
     uint32_t    overlayCapacity = 0;
     void        restorePersistentStrings();
+    struct MoverSlot {
+      const MoveTrigger* trigger = nullptr;
+      zString            name    = {};
+      };
+    std::vector<MoverSlot> movers;
+    ptr32_t                moverBase = 0;
+    ptr32_t                findMover(std::string_view name);
+
     void        setupWorldFunctions();
 
     void        setupTelekinesis();

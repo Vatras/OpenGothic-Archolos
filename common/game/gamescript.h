@@ -102,6 +102,7 @@ class GameScript final {
     void             dmaItemTaken(Item& item);
     void             musicZoneChanged(std::string_view theme);
     int32_t dmaWorldPointer() const;
+    void    clearMovers();
     bool dmaTrialogFinishPending() const;
     int32_t filterLethalDamage(Npc& npc, int32_t delta);
     bool prepareFallDamage(Npc& npc, float verticalSpeed);

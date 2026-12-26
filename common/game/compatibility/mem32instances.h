@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 //#include "mem32.h"
 
@@ -320,6 +321,18 @@ struct zError {
   int32_t SPYHANDLE;
   int32_t SPYMUTEX;
   };
+
+struct zCMover {
+  int32_t vtable;
+  uint8_t reserved0[12];
+  zString name;
+  uint8_t reserved1[24];
+  float   transform[16];
+  uint8_t reserved2[280];
+  int32_t state;
+  uint8_t reserved3[216];
+  };
+static_assert(offsetof(zCMover,state)==404 && sizeof(zCMover)==624);
 
 struct zCTimer {
   int32_t FACTORMOTION;

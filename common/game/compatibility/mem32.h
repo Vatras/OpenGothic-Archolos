@@ -24,7 +24,8 @@ class Mem32 {
     zCParser_variables,
     zCPar_Symbol,
     instanceHandle,
-    numericArray
+    numericArray,
+    mover
     };
 
     using                     ptr32_t  = Compatibility::ptr32_t;

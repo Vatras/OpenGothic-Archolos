@@ -1379,6 +1379,11 @@ void GameScript::dmaItemTaken(Item& item) {
     dma->eventItemTaken(item);
   }
 
+void GameScript::clearMovers() {
+  if(dma)
+    dma->clearMovers();
+  }
+
 int32_t GameScript::dmaWorldPointer() const {
   return dma ? dma->worldPointer() : 0;
   }
