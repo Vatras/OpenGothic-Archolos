@@ -4752,6 +4752,11 @@ void Npc::startDive() {
   mvAlgo.startDive();
   }
 
+size_t Npc::dialogueSymbol() const {
+  // A spell replaces the live instance, but the listener keeps their history.
+  return transformSpl ? transformSpl->hnpc->symbol_index() : hnpc->symbol_index();
+  }
+
 void Npc::transformBack() {
   if(transformSpl==nullptr)
     return;
