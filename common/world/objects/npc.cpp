@@ -3674,6 +3674,13 @@ void Npc::aiPush(AiQueue::AiAction&& a) {
   }
 
 void Npc::resumeAiRoutine() {
+  // A scripted routine refresh can arrive during an important greeting.
+  // Let the talk loop release the player first. tickRoutine then picks up
+  // the new schedule without holding up queued speech or the close action.
+  if(!isPlayer() && currentOther && currentOther->isPlayer() && owner.script().hasDma() &&
+     isTalk() && Gothic::inst().isNpcInDialog(*this))
+    return;
+
   clearState(false);
   auto& r = currentRoutine();
   if(r.callback.isValid()) {
