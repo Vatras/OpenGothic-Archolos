@@ -121,6 +121,7 @@ void DialogMenu::tick(uint64_t dt) {
     }
 
   if(isChoiceMenuActive()) {
+    previewSelection();
     if(choiceAnimTime+dt>ANIM_TIME)
       choiceAnimTime = ANIM_TIME; else
       choiceAnimTime+=dt;
@@ -433,6 +434,7 @@ void DialogMenu::onDoneText() {
   }
 
 void DialogMenu::close() {
+  previewedChoice = 0;
   auto prevPl  = pl;
   auto prevNpc = other;
   if(pl) {
@@ -646,12 +648,25 @@ bool DialogMenu::isChoiceMenuActive() const {
   return choice.size()!=0 && current.time==0 && !haveToWaitOutput() && !haveToWaitQueues() && trade.isOpen()==InventoryMenu::State::Closed;
   }
 
+void DialogMenu::previewSelection() {
+  if(pl==nullptr || other==nullptr || dlgSel>=choice.size())
+    return;
+  auto& entry = choice[dlgSel];
+  if(previewedChoice==entry.scriptFn)
+    return;
+  previewedChoice = entry.scriptFn;
+  pl->world().script().previewDialogChoice(entry,*pl,*other);
+  }
+
 void DialogMenu::onSelect() {
   if(current.time>0 || haveToWaitOutput() || haveToWaitQueues()){
     return;
     }
 
   if(dlgSel<choice.size()) {
+    // Navigation and confirmation can arrive in the same frame.
+    previewSelection();
+    previewedChoice = 0;
     onEntry(choice[dlgSel]);
     choiceAnimTime = dlgAnimation ? ANIM_TIME : 0;
     }

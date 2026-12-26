@@ -156,6 +156,7 @@ class MainWindow : public Tempest::Window {
 #endif
     RuntimeMode               runtimeMode = R_Normal;
 
+    bool                      closingMap=false;
     Tempest::Widget*          uiKeyUp=nullptr;
     Tempest::Point            dMouse;
     PlayerControl             player;

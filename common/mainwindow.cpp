@@ -164,6 +164,7 @@ void MainWindow::setupUi() {
 
   Gothic::inst().onIntroChapter.bind(&chapter, &ChapterScreen::show);
   Gothic::inst().onShowDocument.bind(&document,&DocumentMenu::show);
+  Gothic::inst().onCloseSpriteMap.bind(&document,&DocumentMenu::closeSpriteMap);
   }
 
 void MainWindow::paintEvent(PaintEvent& event) {
@@ -326,6 +327,11 @@ void MainWindow::metricsEvent(DisplayMetricsEvent& event) {
   }
 
 void MainWindow::mouseDownEvent(MouseEvent &event) {
+  if(event.button==MouseEvent::ButtonRight && document.isSpriteMap()) {
+    closingMap=true;
+    document.closeSpriteMap();
+    return;
+    }
   if(event.button<sizeof(mouseP))
     mouseP[event.button]=true;
   auto act     = keycodec.tr(event);
@@ -334,6 +340,10 @@ void MainWindow::mouseDownEvent(MouseEvent &event) {
   }
 
 void MainWindow::mouseUpEvent(MouseEvent &event) {
+  if(event.button==MouseEvent::ButtonRight && closingMap) {
+    closingMap=false;
+    return;
+    }
   auto act     = keycodec.tr(event);
   auto mapping = keycodec.mapping(event);
   player.onKeyReleased(act,mapping);
