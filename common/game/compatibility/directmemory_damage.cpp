@@ -8,6 +8,7 @@
 #include <bit>
 
 #include "world/bullet.h"
+#include "world/world.h"
 #include "world/objects/item.h"
 #include "world/objects/npc.h"
 
@@ -23,16 +24,44 @@ auto GameScript::damageValue(Npc& attacker, Npc& victim, const Bullet* bullet, b
 bool DirectMemory::registerDamageHook(int address, const zenkit::DaedalusSymbol& fn) {
   if(fn.type() != zenkit::DaedalusDataType::FUNCTION || fn.count() != 0)
     return false;
-  if((address != 0x6660E0 || fn.name() != "ONDAMAGE_HOOK") &&
-     (address != 0x66E220 || fn.name() != "ONDAMAGESCRIPT_HOOK")) {
+  DamagePhase phase;
+  if(address == 0x6660E0 && fn.name() == "ONDAMAGE_HOOK")
+    phase = BeforeDamage;
+  else if(address == 0x66E220 && fn.name() == "ONDAMAGESCRIPT_HOOK")
+    phase = AfterDamage;
+  else if(address == 0x681DA0 && fn.name() == "CREATEFALLDAMAGE_HOOK")
+    phase = FallDamage;
+  else
     return false;
-    }
   const auto* enabled = std::getenv("ARCHOLOS_DAMAGE_HOOKS");
   if(!enabled || std::string_view(enabled) != "1")
     return false;
-  auto& hooks = damageHooks[address == 0x6660E0 ? BeforeDamage : AfterDamage];
+  auto& hooks = damageHooks[phase];
   if(std::find(hooks.begin(), hooks.end(), fn.index()) == hooks.end())
     hooks.push_back(fn.index());
+  return true;
+  }
+
+bool GameScript::prepareFallDamage(Npc& npc, float verticalSpeed) {
+  return dma && dma->prepareFallDamage(npc, verticalSpeed);
+  }
+
+bool DirectMemory::prepareFallDamage(Npc& npc, float verticalSpeed) {
+  if(damageHooks[FallDamage].empty())
+    return false;
+  // MoveAlgo reports every landing, including harmless steps. The callback
+  // can kill an actor directly, so only dispatch on a damaging drop.
+  const auto& guild = npc.world().script().guildVal();
+  const auto id = npc.guild();
+  const float height = verticalSpeed*verticalSpeed/(2.f*DynamicWorld::gravity);
+  if((height-float(guild.falldown_height[id]))*float(guild.falldown_damage[id]) < 100.f)
+    return true;
+  // oCNpc::CreateFallDamage takes the falling NPC in ECX. The script
+  // updates its protection before the damage calculator reads it.
+  const auto ptr = handles.pointerTo(npc.handlePtr());
+  if(ptr==0)
+    return false;
+  fireDamage(FallDamage, ptr, 0);
   return true;
   }
 

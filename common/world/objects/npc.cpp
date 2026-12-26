@@ -620,6 +620,13 @@ void Npc::checkHealth(bool allowUnconscious, HitSound sndMask) {
   onNoHealth(death,sndMask);
   }
 
+void Npc::dropUnconscious(Npc* attacker) {
+  if(isDown() || attribute(ATR_HITPOINTS)<=0)
+    return;
+  lastHit = attacker;
+  onNoHealth(false,HS_Dead);
+  }
+
 void Npc::onNoHealth(bool death, HitSound sndMask) {
   invent.switchActiveWeapon(*this,Item::NSLOT);
   visual.dropWeapon(*this);
@@ -2240,7 +2247,9 @@ void Npc::takeFallDamage(const Vec3& fallSpeed) {
       setAnim(lastHitType=='A' ? Anim::FallenA : Anim::FallenB);
       }
     }
-  auto dmg = DamageCalculator::damageFall(*this,fallSpeed.length());
+  // Lateral speed does not contribute to the drop height.
+  const bool scripted = owner.script().prepareFallDamage(*this,fallSpeed.y);
+  auto dmg = DamageCalculator::damageFall(*this,scripted ? std::abs(fallSpeed.y) : fallSpeed.length());
   if(!dmg.hasHit)
     return;
   int32_t hp = attribute(ATR_HITPOINTS);
@@ -2258,7 +2267,8 @@ Npc *Npc::updateNearestEnemy() {
   Npc*  ret  = nullptr;
   float dist = std::numeric_limits<float>::max();
   if(nearestEnemy != nullptr && !nearestEnemy->isDown() && isEnemy(*nearestEnemy) &&
-     canSenseNpc(*nearestEnemy, true) != SensesBit::SENSE_NONE) {
+     canSenseNpc(*nearestEnemy, true) != SensesBit::SENSE_NONE &&
+     owner.script().acceptEnemy(*this,*nearestEnemy)) {
     ret  = nearestEnemy;
     dist = qDistTo(*ret);
     }
@@ -2268,7 +2278,7 @@ Npc *Npc::updateNearestEnemy() {
       return;
 
     float d = qDistTo(n);
-    if(d<dist && canSenseNpc(n,true)!=SensesBit::SENSE_NONE) {
+    if(d<dist && canSenseNpc(n,true)!=SensesBit::SENSE_NONE && owner.script().acceptEnemy(*this,n)) {
       ret  = &n;
       dist = d;
       }
@@ -2429,6 +2439,41 @@ void Npc::tick(uint64_t dt) {
 
   assert(go2.flag!=GoToHint::GT_Enemy && go2.flag!=GoToHint::GT_EnemyG);
 
+  // A routine walker can end up swimming directly below a bridge after a
+  // fight. At zero horizontal distance steering cannot reach the deck.
+  // Resume at the current intermediate point, keeping the remaining route.
+  const auto belowDeck = [this]() {
+    if(aiPolicy!=NpcProcessPolicy::AiFar2 || !isSwim() || isDive() || !go2.wp ||
+       go2.flag!=GT_Way || go2.npc || go2.wp->underWater || go2.wp->ladder ||
+       !wayPath.first() || !owner.script().hasDma() || !owner.player() ||
+       isPlayer() || isDown() || isTalk() || interactive() || isAttack() || isAttackAnim() ||
+       aiQueue.size()!=0 || !aiState.funcIni.isValid() || !isInRoutine(aiState.funcIni) ||
+       wayPath.last()!=currentRoutine().point)
+      return false;
+    const auto& deck = go2.wp->groundPos;
+    const auto diff = deck-position();
+    return diff.y>1000.f && diff.x*diff.x+diff.z*diff.z<25.f &&
+           go2.wp->position().y>position().y+1000.f &&
+           (owner.player()->position()-deck).quadLength()>6000.f*6000.f;
+    };
+  if(belowDeck()) {
+    if(watchedPoint!=go2.wp || (position()-watchedPos).quadLength()>60.f*60.f) {
+      watchedPoint=go2.wp;
+      watchedPos=position();
+      stationaryMs=0;
+      }
+    stationaryMs+=dt;
+    if(stationaryMs>=12000) {
+      stationaryMs=0;
+      const auto& deck = go2.wp->groundPos;
+      const auto hit = owner.physic()->landRay(deck+Vec3(0,50,0),100.f);
+      if(hit.hasCol && !hit.movable && std::abs(hit.v.y-deck.y)<20.f) {
+        setPosition(hit.v);
+        updateTransform();
+        watchedPoint=nullptr;
+        }
+      }
+    } else
   // Observe nearby blocked walks. Never teleport a character through a quest gate.
   if(go2.wp && !go2.npc && !isPlayer() && !isTalk() && owner.script().hasDma() &&
      (go2.flag==GT_Way || go2.flag==GT_NextFp || go2.flag==GT_Point) &&
@@ -2989,9 +3034,19 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         queue.pushFront(std::move(act));
         }
       break;
-    case AI_ContinueRoutine:
+    case AI_ContinueRoutine: {
+      // Like AI_StartState, resuming a routine can clear the queue. A DMA
+      // script may already have queued synchronized dialogue after this
+      // action. Keep those commands ahead of work added by the new routine.
+      if(&queue==&aiQueue && queue.size()>0 && owner.script().hasDma()) {
+        auto pending = queue.take();
+        resumeAiRoutine();
+        queue.restore(std::move(pending));
+        break;
+        }
       resumeAiRoutine();
       break;
+      }
     case AI_AlignToWp:
     case AI_AlignToFp:{
       if(auto fp = currentFp){
@@ -3033,7 +3088,8 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         clearGoTo();
         queue.pushFront(std::move(act));
         }
-      else if(!implTurnTo(*act.target,dt)) {
+      // As in AI_TurnToNpc, a true result means the turn is still in progress.
+      else if(!isRotationAllowed() || implTurnTo(*act.target,dt)) {
         queue.pushFront(std::move(act));
         }
       else if(canFinish(*act.target)){
@@ -4757,6 +4813,11 @@ Npc::JumpStatus Npc::tryJump() {
 
 void Npc::startDive() {
   mvAlgo.startDive();
+  }
+
+size_t Npc::dialogueSymbol() const {
+  // A spell replaces the live instance, but the listener keeps their history.
+  return transformSpl ? transformSpl->hnpc->symbol_index() : hnpc->symbol_index();
   }
 
 void Npc::transformBack() {
