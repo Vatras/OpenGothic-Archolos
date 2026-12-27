@@ -26,16 +26,20 @@ static constexpr uint64_t WAIT_TILL_END_MAX = 30000;
 
 static std::string_view humansTorchOverlay = "_TORCH.MDS";
 
-static bool protectedFromPursuit(GameScript& sc, Npc& target, ScriptFn routine) {
-  if(target.isPlayer() || !routine.isValid() || !sc.hasDma() ||
-     std::string_view(sc.aiState(routine).name())!="ZS_KILLMARVIN")
-    return false;
-
+static bool scriptInvincible(GameScript& sc, Npc& target) {
   auto* slot = sc.findSymbol("AIV_INVINCIBLE");
   if(!slot || slot->type()!=zenkit::DaedalusDataType::INT || !slot->is_const() || slot->is_member() || slot->count()!=1)
     return false;
   const auto index = uint32_t(slot->get_int());
   return index<std::size(target.handle().aivar) && target.handle().aivar[index]!=0;
+  }
+
+static bool protectedFromPursuit(GameScript& sc, Npc& target, ScriptFn routine) {
+  if(target.isPlayer() || !routine.isValid() || !sc.hasDma() ||
+     std::string_view(sc.aiState(routine).name())!="ZS_KILLMARVIN")
+    return false;
+
+  return scriptInvincible(sc,target);
   }
 
 static bool isFollowState(std::string_view state) {
@@ -2322,7 +2326,16 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
     }
 
   if(!isDown() && (!isSpell || splCat==SpellCategory::SPELL_BAD)) {
-    perceptionProcess(other,this,0,PERC_ASSESSDAMAGE);
+    // An escort can intercept a scripted shot aimed at the player. Retaliating
+    // against an invincible shooter would leave both actors fighting forever.
+    const bool stray = b!=nullptr && !isSpell && !isPlayer() && !other.isPlayer() &&
+                       isImmortal() && other.isImmortal() && owner.script().hasDma() &&
+                       other.target()!=nullptr && other.target()==owner.player() &&
+                       aiState.funcIni.isValid() &&
+                       std::string_view(owner.script().aiState(aiState.funcIni).name())=="ZS_GUIDE_PLAYER_NOTALK" &&
+                       scriptInvincible(owner.script(),other);
+    if(!stray)
+      perceptionProcess(other,this,0,PERC_ASSESSDAMAGE);
     fghAlgo.onTakeHit();
     implFaiWait(0);
     checkHealth(false,HS_NoSound);
