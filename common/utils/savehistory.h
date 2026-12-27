@@ -86,6 +86,15 @@ static void preserve(const std::string& slot, const std::string& staged) {
   fs::rename(tmp, entry);
   }
 
+static bool useStaging() {
+#ifdef __APPLE__
+  return true;
+#else
+  // Linux keeps its original direct writes unless history is requested.
+  return std::getenv("ARCHOLOS_SAVE_HISTORY") != nullptr;
+#endif
+  }
+
 static void commit(const std::string& slot, const std::string& staged) {
   if(std::getenv("ARCHOLOS_SAVE_HISTORY") != nullptr)
     preserve(slot, staged);

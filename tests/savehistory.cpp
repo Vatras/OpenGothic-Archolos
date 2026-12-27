@@ -114,6 +114,28 @@ static void testRotation(const std::string& slot, int limit) {
     }
   }
 
+static void testStaging() {
+  const std::string slot = "save_slot_5.sav";
+  check(unsetenv("ARCHOLOS_SAVE_HISTORY") == 0, "Cannot disable save history");
+#ifdef __APPLE__
+  check(SaveHistory::useStaging(), "Mac saves must always be staged");
+#else
+  check(!SaveHistory::useStaging(), "Disabled history changed the Linux save path");
+#endif
+  check(setenv("ARCHOLOS_SAVE_HISTORY", "1", 1) == 0, "Cannot enable save history");
+  check(SaveHistory::useStaging(), "Save history requires a staged file");
+  const auto initial = slot + ".pending-2";
+  makeSave(initial, "first");
+  const auto first = readFile(initial);
+  SaveHistory::commit(slot, initial);
+  check(readFile(slot) == first && backups(slot).empty(), "First save created a spurious backup");
+  const auto next = slot + ".pending-3";
+  makeSave(next, "second");
+  SaveHistory::commit(slot, next);
+  check(backups(slot) == std::set<std::string>{first}, "Overwriting a slot lost the first save");
+  check(!fs::equivalent(slot, "save-history/save_slot_5.sav.1.bak"), "Live slot aliases its backup");
+  }
+
 static void testCommit(bool history) {
   const std::string slot = history ? "save_slot_3.sav" : "save_slot_4.sav";
   makeSave(slot, "old");
@@ -162,6 +184,7 @@ int main() {
       testValidation();
       testRotation("save_slot_0.sav", 12);
       testRotation("save_slot_2.sav", 3);
+      testStaging();
       testCommit(false);
       testCommit(true);
       }

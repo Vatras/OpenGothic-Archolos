@@ -1,5 +1,5 @@
 #include "mainwindow.h"
-#ifdef __APPLE__
+#if defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
 #include "utils/savehistory.h"
 #include <cstdio>
 #include <unistd.h>
@@ -1168,9 +1168,9 @@ void MainWindow::saveGame(std::string_view slot, std::string_view name) {
     if(!game)
       return std::move(game);
 
-#ifdef __APPLE__
-    // Keep the previous slot intact if script serialization or ZIP finalization fails.
-    const auto path = slot+".pending-"+std::to_string(getpid())+"-"+std::to_string(Application::tickCount());
+#if defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
+    const bool stage = SaveHistory::useStaging();
+    const auto path  = stage ? slot+".pending-"+std::to_string(getpid())+"-"+std::to_string(Application::tickCount()) : slot;
 #else
     const auto& path = slot;
 #endif
@@ -1179,9 +1179,10 @@ void MainWindow::saveGame(std::string_view slot, std::string_view name) {
     Serialize s(f);
     game->save(s,name,pm);
     }
-#ifdef __APPLE__
+#if defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
     try {
-      SaveHistory::commit(slot, path);
+      if(stage)
+        SaveHistory::commit(slot, path);
       }
     catch(const std::exception& e) {
       Log::e("ARCHWATCH save slot=", slot, " reason=", e.what());

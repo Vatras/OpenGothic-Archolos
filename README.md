@@ -93,6 +93,18 @@ The focus is Archolos 2.0.x. For the original Gothic II campaign, start with
 [upstream OpenGothic](https://github.com/Try/OpenGothic). Use separate save
 directories. Compatibility with original game saves is unverified.
 
+## Optional save history on macOS and Linux
+
+Set `ARCHOLOS_SAVE_HISTORY=1` when launching the game to keep up to 12
+previous quicksaves and three previous saves per manual slot. Unset the
+variable to disable history. Any value, including `0`, enables it.
+
+The engine validates each new save before replacing the slot. The working
+directory must support hard links. To restore a save, quit the game, keep
+a separate copy of the current slot, then copy the desired file from
+`save-history/` back to its original name (for example, `save_slot_0.sav`).
+Choose by modification time. The numbers on the `.bak` files are reused.
+
 ## Recovering missing items in older saves
 
 New worlds read item names with spaces around them correctly. Older
