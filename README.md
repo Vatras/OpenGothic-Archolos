@@ -100,7 +100,12 @@ previous quicksaves and three previous saves per manual slot. Unset the
 variable to disable history. Any value, including `0`, enables it.
 
 The engine validates each new save before replacing the slot. The working
-directory must support hard links. To restore a save, quit the game, keep
+directory must support hard links and, on Linux, directory locking. Use
+a separate working directory for each running game. On Linux, if the
+game stops between replacing a slot and publishing its backup, check
+`save-history/` for a `.link` file with the previous save.
+
+To restore a save, quit the game, keep
 a separate copy of the current slot, then copy the desired file from
 `save-history/` back to its original name (for example, `save_slot_0.sav`).
 Choose by modification time. The numbers on the `.bak` files are reused.

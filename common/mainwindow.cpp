@@ -1,8 +1,10 @@
 #include "mainwindow.h"
-#if defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
+#ifdef __APPLE__
 #include "utils/savehistory.h"
 #include <cstdio>
 #include <unistd.h>
+#elif defined(__linux__) && !defined(__ANDROID__)
+#include "utils/linuxsave.h"
 #endif
 
 #include <Tempest/Except>
@@ -1168,9 +1170,12 @@ void MainWindow::saveGame(std::string_view slot, std::string_view name) {
     if(!game)
       return std::move(game);
 
-#if defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
-    const bool stage = SaveHistory::useStaging();
-    const auto path  = stage ? slot+".pending-"+std::to_string(getpid())+"-"+std::to_string(Application::tickCount()) : slot;
+#ifdef __APPLE__
+    // Keep the previous slot intact if script serialization or ZIP finalization fails.
+    const auto path = slot+".pending-"+std::to_string(getpid())+"-"+std::to_string(Application::tickCount());
+#elif defined(__linux__) && !defined(__ANDROID__)
+    SaveHistory::LinuxSave save(slot);
+    const auto& path = save.path();
 #else
     const auto& path = slot;
 #endif
@@ -1181,8 +1186,11 @@ void MainWindow::saveGame(std::string_view slot, std::string_view name) {
     }
 #if defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
     try {
-      if(stage)
-        SaveHistory::commit(slot, path);
+#ifdef __APPLE__
+      SaveHistory::commit(slot, path);
+#else
+      save.commit();
+#endif
       }
     catch(const std::exception& e) {
       Log::e("ARCHWATCH save slot=", slot, " reason=", e.what());

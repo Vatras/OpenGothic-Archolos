@@ -1,9 +1,10 @@
-#include "utils/savehistory.h"
+#include "utils/linuxsave.h"
 
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <iostream>
 #include <iterator>
 #include <set>
@@ -114,26 +115,59 @@ static void testRotation(const std::string& slot, int limit) {
     }
   }
 
-static void testStaging() {
+static void testLinuxSave() {
   const std::string slot = "save_slot_5.sav";
   check(unsetenv("ARCHOLOS_SAVE_HISTORY") == 0, "Cannot disable save history");
-#ifdef __APPLE__
-  check(SaveHistory::useStaging(), "Mac saves must always be staged");
-#else
-  check(!SaveHistory::useStaging(), "Disabled history changed the Linux save path");
-#endif
+  {
+  SaveHistory::LinuxSave direct(slot);
+  check(direct.path() == slot, "Disabled history changed the Linux save path");
+  direct.commit();
+  }
+
   check(setenv("ARCHOLOS_SAVE_HISTORY", "1", 1) == 0, "Cannot enable save history");
-  check(SaveHistory::useStaging(), "Save history requires a staged file");
-  const auto initial = slot + ".pending-2";
-  makeSave(initial, "first");
-  const auto first = readFile(initial);
-  SaveHistory::commit(slot, initial);
+  SaveHistory::LinuxSave initial(slot);
+  SaveHistory::LinuxSave next(slot);
+  check(initial.path() != slot && initial.path() != next.path(), "Expected distinct staged files");
+  makeSave(initial.path(), "first");
+  const auto first = readFile(initial.path());
+  makeSave(next.path(), "second");
+  initial.commit();
   check(readFile(slot) == first && backups(slot).empty(), "First save created a spurious backup");
-  const auto next = slot + ".pending-3";
-  makeSave(next, "second");
-  SaveHistory::commit(slot, next);
+  next.commit();
   check(backups(slot) == std::set<std::string>{first}, "Overwriting a slot lost the first save");
   check(!fs::equivalent(slot, "save-history/save_slot_5.sav.1.bak"), "Live slot aliases its backup");
+
+  const auto live = readFile(slot);
+  std::string failed;
+  try {
+    SaveHistory::LinuxSave attempt(slot);
+    failed = attempt.path();
+    makeSave(failed, "broken", "header");
+    attempt.commit();
+    }
+  catch(const std::runtime_error&) {
+    check(!failed.empty() && !fs::exists(failed), "Failed save left a pending archive");
+    check(readFile(slot) == live && backups(slot) == std::set<std::string>{first}, "Failed save rotated history");
+    return;
+    }
+  throw std::runtime_error("Invalid staged save accepted");
+  }
+
+static void testConcurrentSaves() {
+  check(setenv("ARCHOLOS_SAVE_HISTORY", "1", 1) == 0, "Cannot enable save history");
+  const std::string slot = "save_slot_6.sav";
+  SaveHistory::LinuxSave a(slot);
+  SaveHistory::LinuxSave b(slot);
+  makeSave(a.path(), "a");
+  makeSave(b.path(), "b");
+  const std::set<std::string> expected = {readFile(a.path()), readFile(b.path())};
+  auto writer = std::async(std::launch::async, [&a] { a.commit(); });
+  b.commit();
+  writer.get();
+  auto versions = backups(slot);
+  check(versions.size() == 1, "Concurrent first saves lost a revision");
+  versions.insert(readFile(slot));
+  check(versions == expected, "Concurrent writers did not preserve both revisions");
   }
 
 static void testCommit(bool history) {
@@ -184,7 +218,8 @@ int main() {
       testValidation();
       testRotation("save_slot_0.sav", 12);
       testRotation("save_slot_2.sav", 3);
-      testStaging();
+      testLinuxSave();
+      testConcurrentSaves();
       testCommit(false);
       testCommit(true);
       }

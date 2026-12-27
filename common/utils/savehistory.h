@@ -47,12 +47,11 @@ static void validate(const std::string& path) {
     throw std::runtime_error("Staged save failed ZIP or CRC validation");
   }
 
-static void preserve(const std::string& slot, const std::string& staged) {
+static auto historyEntry(const std::string& slot) -> std::filesystem::path {
   namespace fs = std::filesystem;
-  validate(staged);
   const auto status = fs::symlink_status(slot);
   if(!fs::exists(status))
-    return;
+    return {};
   if(!fs::is_regular_file(status) || fs::path(slot).has_parent_path())
     throw std::runtime_error("Invalid save slot path");
 
@@ -73,26 +72,26 @@ static void preserve(const std::string& slot, const std::string& staged) {
     if(!fs::is_regular_file(kind))
       throw std::runtime_error("Invalid save history entry");
     if(fs::equivalent(slot, candidate))
-      return;
+      return {};
     const auto stamp = fs::last_write_time(candidate);
     if(stamp<oldest) {
       oldest = stamp;
       entry  = candidate;
       }
     }
-  // Slots are always replaced by rename, never written in place.
-  const auto tmp = dir / (staged + ".link");
-  fs::create_hard_link(slot, tmp);
-  fs::rename(tmp, entry);
+  return entry;
   }
 
-static bool useStaging() {
-#ifdef __APPLE__
-  return true;
-#else
-  // Linux keeps its original direct writes unless history is requested.
-  return std::getenv("ARCHOLOS_SAVE_HISTORY") != nullptr;
-#endif
+static void preserve(const std::string& slot, const std::string& staged) {
+  namespace fs = std::filesystem;
+  validate(staged);
+  const auto entry = historyEntry(slot);
+  if(entry.empty())
+    return;
+  // Slots are always replaced by rename, never written in place.
+  const auto tmp = entry.parent_path() / (staged + ".link");
+  fs::create_hard_link(slot, tmp);
+  fs::rename(tmp, entry);
   }
 
 static void commit(const std::string& slot, const std::string& staged) {
