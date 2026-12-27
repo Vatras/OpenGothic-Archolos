@@ -3071,6 +3071,15 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         if(!drawWeaponBow())
           queue.pushFront(std::move(act));
         }
+      else if(bodyStateMasked()==BS_STUMBLE && owner.script().hasDma() && !isPlayer() && !isDown() &&
+              invent.currentRangedWeapon()!=nullptr && weaponState()==WeaponState::NoWeapon) {
+        // A hit can interrupt the draw just before AI_Attack falls back to fists.
+        // Bound retries even if repeated hits keep the archer staggering.
+        if(act.i0>=0 && act.i0<1000 && dt<uint64_t(1000-act.i0)) {
+          act.i0 += int(dt);
+          queue.pushFront(std::move(act));
+          }
+        }
       break;
     case AI_DrawSpell: {
       if(canSwitchWeapon()) {

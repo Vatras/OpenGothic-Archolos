@@ -36,9 +36,11 @@ within the chapter and one more later. The Chapter 4 total includes quests
 we finished in Chapter 5. We also verified that a transformation
 spell preserves what the player learned in earlier conversations.
 
-In Chapter 4, we replayed a fight where a crossbow user kept sidestepping
-behind a wall. After the fix, the fight ended and the next conversation
-started. This repeats a quest already counted in the 97.5% above.
+We replayed two Chapter 4 fights. A crossbow user found a clear shot
+around a wall, allowing the next conversation to start. In a separate
+fight, we reloaded a save just before an archer took a hit. The archer
+recovered, drew the weapon and defeated both opponents. Both tests
+cover a quest already counted in the 97.5% above.
 
 We also test saving immediately after a world transition and loading that
 save in a new process. These checks do not increase the quest count.
