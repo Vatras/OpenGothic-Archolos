@@ -219,7 +219,8 @@ struct DynamicWorld::NpcBodyList final {
       if(arr[i].body!=b)
         continue;
       if(preserveOrder) {
-        arr.erase(arr.begin()+ptrdiff_t(i));
+        // Other bodies cache their frozen indices until tickAabbs compacts the list.
+        arr[i].body = nullptr;
         } else {
         arr[i]=arr.back();
         arr.pop_back();
@@ -1153,11 +1154,12 @@ bool DynamicWorld::hasCollision(const NpcItem& it, CollisionTest& out) {
   }
 
 DynamicWorld::NpcItem::~NpcItem() {
-  if(owner==nullptr)
+  if(owner==nullptr || obj==nullptr)
     return;
   owner->world->touchAabbs();
   if(!owner->npcList->del(obj))
     owner->world->removeCollisionObject(obj);
+  delete obj;
   }
 
 void DynamicWorld::NpcItem::setPosition(const Tempest::Vec3& pos) {
