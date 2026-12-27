@@ -59,10 +59,14 @@ after a knockout. We shortened the fight for the conversation test.
 Full duels under normal play conditions are still pending.
 
 We use separate saves for different routes. Some tests use travel
-shortcuts, extra supplies, damage protection or simulated hits. In one
-Chapter 5 test, a travel shortcut skipped a switch. We verified the
-switch on an earlier save and replayed its signal on the test copy so the
-route could continue.
+shortcuts, extra supplies, damage protection or simulated hits. In Chapter 5, we repeated a section
+where a shortcut had skipped a switch. Using normal controls, we activated
+the switch, restarted the game and walked through the gate. We still need
+to check the later crossing by a companion on that same route.
+
+The Chapter 5 count remains **23/23**. Retesting one of those quests
+revealed a portal that immediately sent the player back. With the fix,
+the same movement took the player through the portal once.
 
 Even at 100%, other choices, optional events and uninterrupted
 playthroughs still need testing.
