@@ -153,6 +153,48 @@ static void testLinuxSave() {
   throw std::runtime_error("Invalid staged save accepted");
   }
 
+static void testPreservationFailure() {
+  check(setenv("ARCHOLOS_SAVE_HISTORY", "1", 1) == 0, "Cannot enable save history");
+  const std::string slot = "save_slot_7.sav";
+  makeSave(slot, "old");
+  const auto old = readFile(slot);
+  SaveHistory::LinuxSave first(slot);
+  makeSave(first.path(), "current");
+  first.commit();
+  const auto live = readFile(slot);
+  const auto history = backups(slot);
+  check(history == std::set<std::string>{old}, "Missing initial revision");
+
+  // A collision forces hard-link creation to fail even when testing as root.
+  std::string pending;
+  fs::path blocker;
+  bool rejected = false;
+  try {
+    SaveHistory::LinuxSave attempt(slot);
+    pending = attempt.path();
+    makeSave(pending, "valid");
+    SaveHistory::validate(pending);
+    blocker = fs::path("save-history") / (pending + ".link");
+    check(fs::create_directory(blocker), "Cannot block preservation");
+    attempt.commit();
+    }
+  catch(const fs::filesystem_error& e) {
+    if(e.code()!=std::errc::file_exists || e.path2()!=blocker)
+      throw;
+    rejected = true;
+    }
+  check(rejected && !fs::exists(pending), "Failed preservation left a staged archive");
+  check(fs::remove(blocker), "Missing collision fixture");
+  check(readFile(slot)==live && backups(slot)==history, "Preservation failure changed saves");
+
+  SaveHistory::LinuxSave retry(slot);
+  makeSave(retry.path(), "valid");
+  const auto replacement = readFile(retry.path());
+  retry.commit();
+  check(readFile(slot)==replacement && !fs::exists(retry.path()), "Retry failed");
+  check(backups(slot)==std::set<std::string>{old, live}, "Retry lost a revision");
+  }
+
 static void testConcurrentSaves() {
   check(setenv("ARCHOLOS_SAVE_HISTORY", "1", 1) == 0, "Cannot enable save history");
   const std::string slot = "save_slot_6.sav";
@@ -219,6 +261,7 @@ int main() {
       testRotation("save_slot_0.sav", 12);
       testRotation("save_slot_2.sav", 3);
       testLinuxSave();
+      testPreservationFailure();
       testConcurrentSaves();
       testCommit(false);
       testCommit(true);
