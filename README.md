@@ -36,11 +36,10 @@ within the chapter and one more later. The Chapter 4 total includes quests
 we finished in Chapter 5. We also verified that a transformation
 spell preserves what the player learned in earlier conversations.
 
-We replayed two Chapter 4 fights. A crossbow user found a clear shot
-around a wall, allowing the next conversation to start. In a separate
-fight, we reloaded a save just before an archer took a hit. The archer
-recovered, drew the weapon and defeated both opponents. Both tests
-cover a quest already counted in the 97.5% above.
+Our Chapter 4 regression tests cover an archer finding a clear shot
+around a wall, drawing a weapon after a hit and continuing an escort
+after intercepting a shot aimed at the player. These scenarios belong
+to a quest already counted in the 97.5% above.
 
 We also test saving immediately after a world transition and loading that
 save in a new process. These checks do not increase the quest count.
