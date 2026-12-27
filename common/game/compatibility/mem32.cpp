@@ -20,7 +20,8 @@ Mem32::Mem32() {
 
 Mem32::~Mem32() {
   for(auto& rgn:region) {
-    if(rgn.status==S_Allocated && rgn.real!=nullptr) {
+    // translate() owns the lazy storage for callbacks. S_Pin borrows its buffer.
+    if(rgn.status==S_Allocated || rgn.status==S_Callback) {
       std::free(rgn.real);
       rgn.real = nullptr;
       }

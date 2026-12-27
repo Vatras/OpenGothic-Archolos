@@ -29,5 +29,18 @@ int main() {
   if(mapped!=pool || memory.readInt(mapped)!=42 || reads!=2)
     return 4;
   memory.free(mapped);
+
+  // Session teardown owns both kinds of lazy callback storage. LeakSanitizer
+  // checks that it is released even when scripts never call free explicitly.
+  int32_t borrowed = 17;
+  for(int i=0; i<4; ++i) {
+    Mem32 session;
+    session.setCallbackR(Mem32::Type::numericArray, [](int32_t& word, uint32_t) { word = 42; });
+    const auto fixed = session.pin(0x10000, 4096, Mem32::Type::numericArray);
+    const auto pool2 = session.alloc(8192, Mem32::Type::numericArray);
+    const auto alias = session.pin(&borrowed, sizeof(borrowed));
+    if(session.readInt(fixed)!=42 || session.readInt(pool2)!=42 || session.readInt(alias)!=17)
+      return 5;
+    }
   return 0;
   }
