@@ -1686,6 +1686,41 @@ bool Npc::implGoTo(uint64_t dt, float destDist) {
   return false;
   }
 
+bool Npc::seekFiringPosition() {
+  // A sidestep rarely clears the wall of a building. Follow the waynet only
+  // as far as the first point with a clear shot at the stationary opponent.
+  if(!owner.script().hasDma() || !go2.empty() || isSwim() || isDive() ||
+     currentTarget->isPlayer() || !currentTarget->isStanding()) {
+    return false;
+    }
+
+  const auto target = currentTarget->collosionCenter();
+  if(!owner.physic()->ray(collosionCenter(), target).hasCol)
+    return false;
+
+  auto near = owner.findWayPoint(currentTarget->position(),[this](const WayPoint& wp) { return wp.isConnected() && !wp.ladder && currentTarget->canRayHitPoint(wp.pos, true); });
+  if(!near)
+    return false;
+
+  auto       path   = owner.wayTo(*this, *near);
+  const auto offset = collosionCenter() - position();
+  WayPath    route;
+  while(auto wp = path.pop()) {
+    if(wp->ladder || wp->underWater)
+      return false;
+    route.add(*wp);
+    if(owner.physic()->ray(wp->groundPos + offset, target).hasCol)
+      continue;
+    if(MoveAlgo::isClose(*this, *wp))
+      return false;
+    route.reverse();
+    go2.set(route.pop(), GT_Way);
+    wayPath = std::move(route);
+    return true;
+    }
+  return false;
+  }
+
 bool Npc::implAttack(uint64_t dt) {
   if(currentTarget==nullptr || isPlayer() || isTalk())
     return false;
@@ -1794,6 +1829,10 @@ bool Npc::implAttack(uint64_t dt) {
       if(currentTarget!=nullptr) {
         auto hit = owner.physic()->rayNpc(this->mapWeaponBone(),currentTarget->centerPosition(),this);
         if(hit.hasCol && hit.npcHit!=currentTarget) {
+          if(!hit.npcHit && (ws==WeaponState::Bow || ws==WeaponState::CBow) && seekFiringPosition()) {
+            fghAlgo.consumeAction();
+            return false;
+            }
           obsticle = true;
           // if(hit.npcHit!=nullptr && owner.script().personAttitude(*this,*hit.npcHit)==ATT_HOSTILE)
           //   obsticle = false;
