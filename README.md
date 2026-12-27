@@ -87,11 +87,30 @@ expire, too.
 | --- | --- |
 | macOS · M1 Pro | Tested with a native ARM64 build and Metal |
 | macOS · other Apple Silicon Macs | Expected to work with the same ARM64 build instructions. Testing on other chips is welcome. |
-| Linux | May work with Vulkan, as supported by upstream. Untested with Archolos on this fork. |
+| Linux x86-64 | Experimental. Early gameplay tested with Mesa Vulkan. Full campaign verification is still open. |
 
 The focus is Archolos 2.0.x. For the original Gothic II campaign, start with
 [upstream OpenGothic](https://github.com/Try/OpenGothic). Use separate save
 directories. Compatibility with original game saves is unverified.
+
+### Linux and Mesa Vulkan
+
+The [Linux CI setup](.github/actions/linux-build/action.yml) lists the build
+dependencies and Vulkan headers. Run `./scripts/prepare-zenkit.sh` after
+initializing the submodules. In the [launch example](#command-line-arguments),
+set `ENGINE` to the absolute path of the Linux executable and use a separate
+save directory such as `STATE="${XDG_STATE_HOME:-$HOME/.local/state}/opengothic-archolos"`.
+
+If the menu and game both run unusually slowly on Mesa, try changing
+[presentation mode](https://docs.mesa3d.org/envvars.html#envvar-MESA_VK_WSI_PRESENT_MODE)
+for one launch. Replace only the command that starts the game inside the example.
+
+```sh
+MESA_VK_WSI_PRESENT_MODE=immediate "$ENGINE" -g "$GAME" -game:TheChroniclesOfMyrtana.ini -bl 0
+```
+
+Compare the same scene with and without the override. Immediate presentation
+can cause screen tearing. Remove the prefix to restore the driver default.
 
 ## Optional save history on macOS and Linux
 
