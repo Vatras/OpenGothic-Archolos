@@ -148,7 +148,7 @@ struct DynamicWorld::NpcBodyList final {
     frozen.reserve(1024);
     }
 
-  NpcBody* create(const Tempest::Vec3 &min, const Tempest::Vec3 &max) {
+  std::shared_ptr<NpcBody> create(const Tempest::Vec3 &min, const Tempest::Vec3 &max) {
     auto  size    = max - min;
     float radius  = std::min(size.y*0.5f, std::min(size.x, size.z))*0.5f; // npc-to-landscape collision size
     float height  = size.y;
@@ -158,10 +158,9 @@ struct DynamicWorld::NpcBodyList final {
     float cHeight      = std::max(height-2.f*radius-ghostPadding, 0.f);
 
     //NOTE: it seem vanilla uses elipsoids at some point, at least for npc-2-npc collisions
-    btCollisionShape* shape = new HumShape(radius, cHeight);
-    //btCollisionShape* shape = new btCylinderShape(CollisionWorld::toMeters(Tempest::Vec3(radius, height*0.5f, radius)));
-    //btCollisionShape* shape = new btCapsuleShape(CollisionWorld::toMeters(radius), CollisionWorld::toMeters(height));
-    NpcBody*          obj   = new NpcBody(shape);
+    auto shape = std::make_unique<HumShape>(radius,cHeight);
+    auto obj   = std::make_shared<NpcBody>(shape.get());
+    shape.release(); // NpcBody now owns the collision shape.
 
     btTransform trans;
     trans.setIdentity();
@@ -195,7 +194,7 @@ struct DynamicWorld::NpcBodyList final {
 
     obj->maxR = std::max(obj->maxRXZ, obj->maxRY);
 
-    add(obj);
+    add(obj.get());
     return obj;
     }
 
@@ -219,8 +218,11 @@ struct DynamicWorld::NpcBodyList final {
       if(arr[i].body!=b)
         continue;
       if(preserveOrder) {
-        // Other bodies cache their frozen indices until tickAabbs compacts the list.
-        arr[i].body = nullptr;
+        // Keep the search order and repair cached indices before the next move.
+        arr.erase(arr.begin()+ptrdiff_t(i));
+        for(size_t j=i;j<arr.size();++j)
+          if(arr[j].body!=nullptr)
+            arr[j].body->frozen = j;
         } else {
         arr[i]=arr.back();
         arr.pop_back();
@@ -348,7 +350,7 @@ struct DynamicWorld::NpcBodyList final {
     if(disable)
       return false;
 
-    const NpcBody* pn = dynamic_cast<const NpcBody*>(obj.obj);
+    const NpcBody* pn = obj.obj.get();
     if(pn==nullptr)
       return false;
 
@@ -494,12 +496,18 @@ struct DynamicWorld::BulletsList final {
       }
     }
 
-  void onMoveNpc(NpcBody& npc, NpcBodyList& list){
+  void onMoveNpc(const std::shared_ptr<NpcBody>& current, NpcBodyList& list){
+    if(body.empty())
+      return;
+    // A hit script can replace the visual and detach the body mid-iteration.
+    auto npc = current;
     for(auto& i:body) {
+      if(npc->toNpc()==nullptr)
+        break;
       float proj = 0;
       auto  dp = i.pos - i.lastPos; // move is symetrical: move of npc and move of projectile is the same
-      if(i.cb!=nullptr && list.rayTest(npc, i.pos, Tempest::Vec3::normalize(dp), dp.length(), i.tgRange, proj)) {
-        if(i.cb->onCollide(*npc.toNpc()))
+      if(i.cb!=nullptr && list.rayTest(*npc, i.pos, Tempest::Vec3::normalize(dp), dp.length(), i.tgRange, proj)) {
+        if(i.cb->onCollide(*npc->toNpc()))
           i.cb->onStop();
         }
       }
@@ -867,7 +875,7 @@ DynamicWorld::NpcItem DynamicWorld::addGhostObj(const Skeleton* src) {
     max.y += src->rootTr.y;
     }
   auto obj = npcList->create(min,max);
-  return NpcItem(this,obj);
+  return NpcItem(this,std::move(obj));
   }
 
 DynamicWorld::Item DynamicWorld::addStaticObj(const PhysicMeshShape *shape, const Tempest::Matrix4x4 &m) {
@@ -1157,9 +1165,9 @@ DynamicWorld::NpcItem::~NpcItem() {
   if(owner==nullptr || obj==nullptr)
     return;
   owner->world->touchAabbs();
-  if(!owner->npcList->del(obj))
-    owner->world->removeCollisionObject(obj);
-  delete obj;
+  obj->setUserPointer(nullptr);
+  if(!owner->npcList->del(obj.get()))
+    owner->world->removeCollisionObject(obj.get());
   }
 
 void DynamicWorld::NpcItem::setPosition(const Tempest::Vec3& pos) {
@@ -1167,7 +1175,7 @@ void DynamicWorld::NpcItem::setPosition(const Tempest::Vec3& pos) {
     implSetPosition(pos);
     owner->npcList->onMove(*obj);
     //NOTE: not very usefull, but can create non-trivial cases, for spells
-    // owner->bulletList->onMoveNpc(*obj,*owner->npcList);
+    // owner->bulletList->onMoveNpc(obj,*owner->npcList);
     }
   }
 
@@ -1290,7 +1298,7 @@ DynamicWorld::MoveCode DynamicWorld::NpcItem::tryMove(const Tempest::Vec3& to, C
       return MoveCode::MC_Partial;
     case MoveCode::MC_OK:
       owner->npcList->onMove(*obj);
-      owner->bulletList->onMoveNpc(*obj,*owner->npcList);
+      owner->bulletList->onMoveNpc(obj,*owner->npcList);
       return MoveCode::MC_OK;
     }
   return code;
