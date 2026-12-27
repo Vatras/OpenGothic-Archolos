@@ -11,7 +11,7 @@ foreach(test IN ITEMS legostring containercontents containerrepair scriptinvento
   add_test(NAME ${test} COMMAND test-${test})
 endforeach()
 
-if(APPLE)
+if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
   enable_language(C)
   set(miniz_dir "${CMAKE_CURRENT_SOURCE_DIR}/../lib/miniz")
   add_executable(test-savehistory savehistory.cpp "${miniz_dir}/miniz.c")

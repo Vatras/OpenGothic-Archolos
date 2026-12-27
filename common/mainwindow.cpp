@@ -3,6 +3,8 @@
 #include "utils/savehistory.h"
 #include <cstdio>
 #include <unistd.h>
+#elif defined(__linux__) && !defined(__ANDROID__)
+#include "utils/linuxsave.h"
 #endif
 
 #include <Tempest/Except>
@@ -1171,6 +1173,9 @@ void MainWindow::saveGame(std::string_view slot, std::string_view name) {
 #ifdef __APPLE__
     // Keep the previous slot intact if script serialization or ZIP finalization fails.
     const auto path = slot+".pending-"+std::to_string(getpid())+"-"+std::to_string(Application::tickCount());
+#elif defined(__linux__) && !defined(__ANDROID__)
+    SaveHistory::LinuxSave save(slot);
+    const auto& path = save.path();
 #else
     const auto& path = slot;
 #endif
@@ -1179,9 +1184,13 @@ void MainWindow::saveGame(std::string_view slot, std::string_view name) {
     Serialize s(f);
     game->save(s,name,pm);
     }
-#ifdef __APPLE__
+#if defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
     try {
+#ifdef __APPLE__
       SaveHistory::commit(slot, path);
+#else
+      save.commit();
+#endif
       }
     catch(const std::exception& e) {
       Log::e("ARCHWATCH save slot=", slot, " reason=", e.what());
