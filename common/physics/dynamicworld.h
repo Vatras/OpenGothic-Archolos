@@ -5,6 +5,7 @@
 #include <Tempest/Matrix4x4>
 #include <memory>
 #include <limits>
+#include <utility>
 
 class btTriangleIndexVertexArray;
 class btCollisionShape;
@@ -83,8 +84,8 @@ class DynamicWorld final {
     struct NpcItem {
       public:
         NpcItem()=default;
-        NpcItem(DynamicWorld* owner, NpcBody* obj):owner(owner),obj(obj){}
-        NpcItem(NpcItem&& it):owner(it.owner),obj(it.obj){it.obj=nullptr;}
+        NpcItem(DynamicWorld* owner, std::shared_ptr<NpcBody> obj):owner(owner),obj(std::move(obj)){}
+        NpcItem(NpcItem&& it) noexcept = default;
         ~NpcItem();
 
         NpcItem& operator = (NpcItem&& it){
@@ -119,7 +120,7 @@ class DynamicWorld final {
 
       private:
         DynamicWorld*       owner  = nullptr;
-        NpcBody*            obj    = nullptr;
+        std::shared_ptr<NpcBody> obj;
 
         auto  implTryMove    (const Tempest::Vec3& dp, const Tempest::Vec3& pos0, CollisionTest& out) -> DynamicWorld::MoveCode;
         void  implSetPosition(const Tempest::Vec3& pos);
