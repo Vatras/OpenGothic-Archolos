@@ -115,6 +115,7 @@ class Npc final {
     auto       processPolicy() const -> NpcProcessPolicy { return aiPolicy; }
 
     bool       isPlayer() const;
+    bool       landedAtPortal() const { return portalLanding; }
     void       setWalkMode(WalkBit m);
     WalkBit    walkMode() const;
     void       tick(uint64_t dt);
@@ -628,6 +629,7 @@ class Npc final {
     NpcProcessPolicy               aiPolicy=NpcProcessPolicy::AiNormal;
     AiState                        aiState;
     bool                           stateEnding = false;
+    bool                           portalLanding = false;
     const WayPoint*                watchedPoint = nullptr;
     Tempest::Vec3                  watchedPos = {};
     uint64_t                       stationaryMs = 0;

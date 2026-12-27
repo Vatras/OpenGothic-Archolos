@@ -2528,6 +2528,7 @@ void Npc::tickAnimationTags() {
   }
 
 void Npc::tick(uint64_t dt) {
+  portalLanding = false;
   static bool dbg = false;
   static int  kId = 432;
   if(dbg && !isPlayer() && hnpc->id!=kId)
@@ -3006,6 +3007,7 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
       break;
     case AI_Teleport: {
       const bool groundPlayer = isPlayer() && owner.script().hasDma();
+      portalLanding = groundPlayer && act.point->name.find("_TELEPORT_")!=std::string::npos;
       setPosition(groundPlayer ? Compatibility::playerLanding(*act.point, *owner.physic()) : act.point->position());
       setDirection(act.point->direction());
       if(isPlayer()) {
