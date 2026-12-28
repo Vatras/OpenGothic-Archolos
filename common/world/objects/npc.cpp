@@ -421,7 +421,7 @@ void Npc::loadAiState(Serialize& fin) {
     }
 #endif
 
-  aiQueue.load(fin);
+  aiQueue.load(fin,!isPlayer() && owner.script().hasDma());
   aiQueueOverlay.load(fin);
 
   uint32_t size=0;
@@ -2847,7 +2847,7 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         setVictim(act.victim);
         }
       if(keep)
-        queue.restore(std::move(saved));
+        queue.restore(std::move(saved),!isPlayer());
       break;
       }
     case AI_ForceFall: {
@@ -3200,7 +3200,7 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
       if(&queue==&aiQueue && queue.size()>0 && owner.script().hasDma()) {
         auto pending = queue.take();
         resumeAiRoutine();
-        queue.restore(std::move(pending));
+        queue.restore(std::move(pending),!isPlayer());
         break;
         }
       resumeAiRoutine();
@@ -3853,7 +3853,7 @@ void Npc::aiWaitTillEnd(Npc& other) {
 void Npc::aiPush(AiQueue::AiAction&& a) {
   if(a.act==AI_OutputSvmOverlay)
     aiQueueOverlay.pushBack(std::move(a)); else
-    aiQueue.pushBack(std::move(a));
+    aiQueue.pushBack(std::move(a),!isPlayer() && owner.script().hasDma());
   }
 
 void Npc::resumeAiRoutine() {

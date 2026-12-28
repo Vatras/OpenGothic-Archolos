@@ -31,11 +31,11 @@ class AiQueue {
       };
 
     void     save(Serialize& fout) const;
-    void     load(Serialize& fin);
+    void     load(Serialize& fin, bool coalesceResumes=false);
 
     size_t   size() const { return aiActions.size(); }
     void     clear();
-    void     pushBack (AiAction&& a);
+    void     pushBack (AiAction&& a, bool coalesceResumes=false);
     void     pushFront(AiAction&& a);
     AiAction pop();
     bool     hasAction(Action act) const;
@@ -58,7 +58,7 @@ class AiQueue {
       };
     auto     take() -> Saved;
     uint32_t syncDone() const { return syncCompleted; }
-    void     restore(Saved&& s);
+    void     restore(Saved&& s, bool coalesceResumes=false);
 
     void     onWldItemRemoved(const Item& itm);
 
