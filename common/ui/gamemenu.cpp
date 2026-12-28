@@ -119,7 +119,9 @@ struct GameMenu::ListViewDialog : Dialog {
 
     ListContentDialog dlg(*next);
     dlg.resize(owner.owner.size());
+    owner.questContent = next;
     dlg.exec();
+    owner.questContent = nullptr;
     next->visible = vis;
     owner.curItem = prev;
     }
@@ -389,6 +391,12 @@ void GameMenu::paintEvent(PaintEvent &e) {
     p.setBrush(*back);
     p.drawRect(0,0,w(),h(),
                0,0,back->w(),back->h());
+    }
+
+  // Mod menus may declare additional tabs after the modal quest text.
+  if(questContent!=nullptr) {
+    drawItem(p,*questContent);
+    return;
     }
 
   for(auto& hItem:hItems)

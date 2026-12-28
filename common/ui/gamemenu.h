@@ -77,6 +77,7 @@ class GameMenu : public Tempest::Widget {
     std::vector<char>                     textBuf;
 
     Item                                  hItems[zenkit::IMenu::item_count];
+    Item*                                 questContent = nullptr;
     Item*                                 ctrlInput = nullptr;
     Item*                                 touchSlider = nullptr;
     bool                                  touchActive = false;
