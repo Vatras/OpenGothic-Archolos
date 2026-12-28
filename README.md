@@ -100,6 +100,14 @@ directories. Compatibility with original game saves is unverified.
 
 ### Linux and Mesa Vulkan
 
+**Keep a separate copy of your saves before testing a new build.** In a
+Chapter 4 test with GCC 13, an older build opened a save but lost all
+eight recurring script timers on the next save. The new file still
+passed its archive checks. This build fixes the order of arguments
+passed to script callbacks. It cannot reconstruct missing timers.
+If you encounter this issue, return to a copy made before the loss.
+The Chapter 4 count above includes earlier checks on macOS.
+
 The [Linux CI setup](.github/actions/linux-build/action.yml) lists the build
 dependencies and Vulkan headers. Run `./scripts/prepare-zenkit.sh` after
 initializing the submodules. In the [launch example](#command-line-arguments),

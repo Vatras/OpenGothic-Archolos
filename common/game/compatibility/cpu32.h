@@ -5,6 +5,7 @@
 #include <vector>
 #include <functional>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 
 #include "mem32instances.h"
@@ -83,7 +84,9 @@ class Cpu32 {
 
     template<class R, class...Args>
     void     callExternal(const std::function<R(Args...)>& callback) {
-      auto v = std::make_tuple(this->pop<Args>()...);
+      // Each pop consumes a stack entry. List initialization evaluates the
+      // arguments left to right, including the receiver pushed by thiscall.
+      std::tuple<Args...> v{this->pop<Args>()...};
       if constexpr(std::is_same<void,R>::value) {
         std::apply(callback, std::move(v));
         } else {
