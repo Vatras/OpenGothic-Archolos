@@ -17,6 +17,9 @@ acting, fullscreen play, a mouse and keyboard, and saves across restarts.
 
 ## Test progress
 
+**223 of 227 checks passed (98.2%)** across builds. These include
+184 quests and 39 gameplay mechanics.
+
 We test the Polish GOG release **2.0.1 (96192)** on an M1 Pro. The table
 combines results from several builds. We repeat affected tests when the
 engine changes.
@@ -113,6 +116,14 @@ MESA_VK_WSI_PRESENT_MODE=immediate "$ENGINE" -g "$GAME" -game:TheChroniclesOfMyr
 
 Compare the same scene with and without the override. Immediate presentation
 can cause screen tearing. Remove the prefix to restore the driver default.
+
+## Temporary defense bonuses
+
+Archolos can now apply temporary defense bonuses to NPC protection values.
+When loading an older save with one of these effects active, the engine keeps
+the previous behavior for that session. This prevents a penalty when an
+uncredited bonus expires. Let the effect expire, then save in a new slot
+and reload to enable the fix.
 
 ## Optional save history on macOS and Linux
 

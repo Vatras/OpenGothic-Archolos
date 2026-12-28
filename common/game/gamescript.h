@@ -75,7 +75,7 @@ class GameScript final {
     void         loadQuests(Serialize& fin);
     void         saveVar(Serialize& fout);
     void         loadVar(Serialize& fin);
-    void         restoreLeGo(Serialize& fin);
+    void         initLeGo(Serialize* fin);
     void         savePerc(Serialize& fout);
     void         loadPerc(Serialize& fin);
 

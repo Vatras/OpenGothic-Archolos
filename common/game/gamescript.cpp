@@ -597,9 +597,13 @@ void GameScript::saveVar(Serialize &fout) {
     }
   }
 
-void GameScript::restoreLeGo(Serialize& fin) {
-  if(dma)
-    dma->archiveLeGo(fin,true);
+void GameScript::initLeGo(Serialize* fin) {
+  if(!dma)
+    return;
+  if(fin)
+    dma->archiveLeGo(*fin,true);
+  else
+    dma->bindNpcProtection();
   }
 
 void GameScript::loadVar(Serialize &fin) {
