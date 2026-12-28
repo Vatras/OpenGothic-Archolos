@@ -1,4 +1,5 @@
 #include "aiqueue.h"
+#include "routineresume.h"
 
 #include <algorithm>
 #include <limits>
@@ -20,16 +21,18 @@ void AiQueue::save(Serialize& fout) const {
   fout.write(syncIssued,syncCompleted);
   }
 
-void AiQueue::load(Serialize& fin) {
+void AiQueue::load(Serialize& fin, bool coalesceResumes) {
   uint32_t size = 0;
   fin.read(size);
-  aiActions.resize(size);
-  for(auto& i:aiActions){
+  aiActions.clear();
+  for(uint32_t n=0; n<size; ++n) {
+    AiAction i;
     fin.read(reinterpret_cast<uint32_t&>(i.act));
     fin.read(i.target,i.victim);
     fin.read(i.point,i.func,i.i0,i.i1,i.s0);
     if(i.act==AI_PrintScreen)
       fin.read(i.i2,i.s1);
+    RoutineResume::append(aiActions,std::move(i),coalesceResumes);
     }
   syncIssued = syncCompleted = 0;
   if(fin.version()>=56)
@@ -42,14 +45,14 @@ void AiQueue::clear() {
   syncCompleted = syncIssued;
   }
 
-void AiQueue::pushBack(AiAction&& a) {
+void AiQueue::pushBack(AiAction&& a, bool coalesceResumes) {
   if(aiActions.size()>0) {
     if(aiActions.back().act==AI_LookAtNpc && a.act==AI_LookAtNpc) {
       aiActions.back() = a;
       return;
       }
     }
-  aiActions.push_back(a);
+  RoutineResume::append(aiActions,std::move(a),coalesceResumes);
   }
 
 void AiQueue::pushFront(AiQueue::AiAction&& a) {
@@ -84,9 +87,9 @@ auto AiQueue::take() -> Saved {
   return s;
   }
 
-void AiQueue::restore(Saved&& s) {
+void AiQueue::restore(Saved&& s, bool coalesceResumes) {
   for(auto& i:aiActions)
-    s.actions.push_back(std::move(i));
+    RoutineResume::append(s.actions,std::move(i),coalesceResumes);
   aiActions     = std::move(s.actions);
   syncCompleted = s.completed;
   }

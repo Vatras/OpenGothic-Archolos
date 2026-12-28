@@ -33,6 +33,11 @@ engine changes.
 | 5 | 23 / 23 | 100% | All 9 main quests and 14 side quests |
 | 6 | 3 / 3 | 100% | All three quests, including one tested from a StoryHelper checkpoint |
 
+Across all builds, we verified **223 of 227 checks (98.2%)**, including
+47 of 47 main quest scenarios. One starts from a StoryHelper checkpoint.
+We also test how the engine handles long queues of repeated NPC routine
+requests when loading older saves. These checks do not add quest credit.
+
 **How to read these numbers.** Chapter 1 had 70 of 73 checks confirmed
 within the chapter. Two more passed later. Chapter 2 had 49 of 52 confirmed
 within the chapter and one more later. The Chapter 4 total includes quests
