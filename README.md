@@ -122,8 +122,13 @@ can cause screen tearing. Remove the prefix to restore the driver default.
 Archolos can now apply temporary defense bonuses to NPC protection values.
 When loading an older save with one of these effects active, the engine keeps
 the previous behavior for that session. This prevents a penalty when an
-uncredited bonus expires. Let the effect expire, then save in a new slot
-and reload to enable the fix.
+uncredited bonus expires. Wait until **all** temporary defense bonuses
+have expired, including those on other NPCs. Save in a new slot and reload
+to enable the fix.
+
+**Keep separate saves for different builds.** An older build can lose the
+marker that tracks credited bonuses and leave protection permanently higher
+after the timer expires. If you switch back, use a backup from that build.
 
 ## Optional save history on macOS and Linux
 

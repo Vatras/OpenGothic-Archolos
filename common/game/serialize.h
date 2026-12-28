@@ -69,6 +69,8 @@ class Serialize {
     void setContext(World* ctx) { this->ctx=ctx; }
     std::string_view worldName() const;
 
+    bool hasMarker(const char* name, uint8_t expected);
+
     std::span<const uint8_t> unreadEntry() const {
       return std::span<const uint8_t>(entryBuf).subspan(size_t(readOffset));
       }

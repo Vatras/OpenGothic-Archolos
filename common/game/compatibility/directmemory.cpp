@@ -439,10 +439,7 @@ void DirectMemory::archiveLeGo(Serialize& file, bool reading) {
     constexpr char marker[] = "game/lego-protection";
     const bool active = Compatibility::hasDefenseTimer(text);
     if(reading) {
-      std::span<const uint8_t> version;
-      if(active && file.setEntry(marker))
-        version = file.unreadEntry();
-      if(Compatibility::canBindProtection(active, version))
+      if(!active || file.hasMarker(marker, 1))
         bindNpcProtection();
       else
         Log::i("Legacy protection timer: save and reload after expiry to enable protection bonuses");

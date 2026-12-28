@@ -4,6 +4,7 @@
 #include <exception>
 
 #include "savegameheader.h"
+#include "utils/savemarker.h"
 #include "world/world.h"
 #include "world/fplock.h"
 #include "world/waypoint.h"
@@ -115,6 +116,10 @@ void Serialize::closeEntry() {
   entryName.clear();
   if(!status)
     throw std::runtime_error("unable to write entry in game archive");
+  }
+
+bool Serialize::hasMarker(const char* name, uint8_t expected) {
+  return fin!=nullptr && SaveMarker::matches(impl, name, expected);
   }
 
 bool Serialize::implSetEntry(std::string_view fname) {
