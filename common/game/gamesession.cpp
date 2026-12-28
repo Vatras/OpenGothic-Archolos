@@ -75,6 +75,7 @@ GameSession::GameSession(std::string file) {
   setTime(gtime(8,0));
 
   vm.reset(new GameScript(*this));
+  vm->initLeGo(nullptr);
   initPerceptions();
 
   setWorld(std::unique_ptr<World>(new World(*this,std::move(file),true,[&](int v){
@@ -170,7 +171,7 @@ GameSession::GameSession(Serialize &fin) {
   // alone cannot restore the instances belonging to this new VM.
   if(DirectMemory::isRequired(vm->getVm())) {
     initPerceptions();
-    vm->restoreLeGo(fin);
+    vm->initLeGo(&fin);
     // Legacy slots do not have a frame list. FF_ApplyOnceGT also avoids duplicates.
     // Register the Anim8 loop through the script's own FF_ApplyOnceGT path.
     auto& script = vm->getVm();
@@ -185,7 +186,7 @@ GameSession::GameSession(Serialize &fin) {
       // Old slots can contain _MOD_LOADED=0. Without this guard INIT_GAMESTART
       // queues Wld_SetTime(18,20), which resets positions to the daily routine.
       loaded->set_int(1);
-      // restoreLeGo reads the private archive directly. BR_SAVEGAME is empty
+      // initLeGo reads the private archive directly. BR_SAVEGAME is empty
       // in GOG 2.0.1. Do not reopen an unrelated Win32 save slot on this VM.
       script.override_function("_BR_LOADGAME",[](){ Log::i("LeGo: using session archive"); });
       initScripts(false,true);

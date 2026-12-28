@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(OpenGothicTests LANGUAGES CXX)
+project(OpenGothicTests LANGUAGES C CXX)
 
 enable_testing()
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -11,9 +11,14 @@ foreach(test IN ITEMS legostring containercontents containerrepair scriptinvento
   add_test(NAME ${test} COMMAND test-${test})
 endforeach()
 
+set(miniz_dir "${CMAKE_CURRENT_SOURCE_DIR}/../lib/miniz")
+add_executable(test-protection protection.cpp "${miniz_dir}/miniz.c")
+target_compile_features(test-protection PRIVATE cxx_std_20)
+target_compile_definitions(test-protection PRIVATE MINIZ_NO_STDIO MINIZ_NO_TIME)
+target_include_directories(test-protection PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../common" "${miniz_dir}")
+add_test(NAME protection COMMAND test-protection)
+
 if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  enable_language(C)
-  set(miniz_dir "${CMAKE_CURRENT_SOURCE_DIR}/../lib/miniz")
   add_executable(test-savehistory savehistory.cpp "${miniz_dir}/miniz.c")
   target_compile_features(test-savehistory PRIVATE cxx_std_20)
   target_compile_definitions(test-savehistory PRIVATE MINIZ_NO_TIME)

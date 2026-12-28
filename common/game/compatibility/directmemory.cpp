@@ -1,5 +1,6 @@
 #include "directmemory.h"
 #include "legocall.h"
+#include "protection.h"
 #include "scriptteleport.h"
 #include "game/serialize.h"
 #undef zError // miniz alias conflicts with Compatibility::zError
@@ -339,6 +340,18 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
   }
 
 
+void DirectMemory::bindNpcProtection() {
+  using N = zenkit::INpc;
+  if(protectionBound || !vm.find_symbol_by_name("KM_PERFRAME"))
+    return;
+  if(auto* field = vm.find_symbol_by_name("OCNPC.PROTECTION");
+     field && field->is_member() && field->type()==zenkit::DaedalusDataType::INT &&
+     field->count()==std::extent_v<decltype(N::protection)>) {
+    vm.register_member("OCNPC.PROTECTION", &N::protection);
+    protectionBound = true;
+    }
+  }
+
 // Archolos 2.0.1 uses LeGo's text archive. Give its existing reader/writer
 // a temporary stream in Mem32 instead of exposing any host filesystem paths.
 void DirectMemory::archiveLeGo(Serialize& file, bool reading) {
@@ -423,12 +436,22 @@ void DirectMemory::archiveLeGo(Serialize& file, bool reading) {
     const std::string_view text(data,size);
     if(!text.starts_with("PermMem::v2") || !text.ends_with("PermMem::End\r\n"))
       throw std::runtime_error("Incomplete LeGo archive");
+    constexpr char marker[] = "game/lego-protection";
+    const bool active = Compatibility::hasDefenseTimer(text);
     if(reading) {
+      if(!active || file.hasMarker(marker, 1))
+        bindNpcProtection();
+      else
+        Log::i("Legacy protection timer: save and reload after expiry to enable protection bonuses");
       vm.call_function("_PM_UNARCHIVE");
       } else {
       file.setEntry(entry);
       file.write(size);
       file.writeBytes(data,size);
+      if(active && protectionBound) {
+        file.setEntry(marker);
+        file.write(uint8_t(1));
+        }
       }
     Log::i("LeGo: ",reading ? "restored " : "saved ",size," bytes, objects=",value("_PM_DATAPOOLNUM").get_int());
     }

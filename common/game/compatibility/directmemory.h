@@ -35,6 +35,7 @@ class DirectMemory {
     int32_t     worldPointer() const { return int32_t(memGame._ZCSESSION_WORLD); }
     void        tick(uint64_t dt);
     void        eventPlayAni(Npc& npc, std::string_view ani);
+    void        bindNpcProtection();
     void        archiveLeGo(Serialize& file, bool reading);
     Npc*        triaRedirect(Npc* npc);
     bool        trialogFinishPending() const;
@@ -229,6 +230,7 @@ class DirectMemory {
     void        setupFontFunctions();
     void        tickUi(uint64_t dt);
     //
+    bool        protectionBound = false;
     void        setupNpcFunctions();
     int32_t     readActiveOverlays(bool count);
     ptr32_t     overlayBuffer   = 0;
