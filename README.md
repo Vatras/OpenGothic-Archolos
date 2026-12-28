@@ -42,7 +42,10 @@ after intercepting a shot aimed at the player. These scenarios belong
 to a quest already counted in the 97.5% above.
 
 We also test saving immediately after a world transition and loading that
-save in a new process. These checks do not increase the quest count.
+save in a new process. In Chapter 1 we checked that journal tabs stay
+out of the way while reading an entry and return when it closes. All six
+Linux display checks passed with the fix. These checks leave the quest
+counts unchanged.
 
 For Chapters 2–5 we count a quest once after verifying one ending and its
 journal entries across a save, quit and restart.
