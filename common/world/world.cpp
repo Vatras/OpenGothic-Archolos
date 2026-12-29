@@ -116,7 +116,8 @@ World::World(GameSession& game, std::string_view file, bool startup, std::functi
     globFx.reset(new GlobalEffects(*this));
     wmatrix.reset(new WayMatrix(*this, *world.way_net));
     // Only the ZEN tree lives as long as wobj. Temporary item bundles must not enter the index.
-    collectingVobs = script().hasSymbolName("CHANGEVOBCOLLISION") || script().hasSymbolName("MOB_CHANGEFOCUSNAME");
+    collectingVobs = script().hasSymbolName("CHANGEVOBCOLLISION") || script().hasSymbolName("MOB_CHANGEFOCUSNAME") ||
+                     (script().hasSymbolName("KM_PERFRAME") && script().hasSymbolName("MORPHMESH_STARTANIMATION"));
     containerRepair.begin(startup, std::getenv("ARCHOLOS_REPAIR_CONTAINERS"), script().hasDma());
     for(auto& vob:world.world_vobs)
       wobj.addRoot(vob,startup);
