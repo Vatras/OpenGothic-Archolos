@@ -43,6 +43,8 @@ within the chapter. Two more passed later. Chapter 2 had 49 of 52 confirmed
 within the chapter and one more later. The Chapter 4 total includes quests
 we finished in Chapter 5. We also verified that a transformation
 spell preserves what the player learned in earlier conversations.
+On Linux a targeted spell hit an obstacle that lacked the requested
+attachment point. The path stayed open after a save and restart.
 
 Our Chapter 4 regression tests cover an archer finding a clear shot
 around a wall, drawing a weapon after a hit and continuing an escort
