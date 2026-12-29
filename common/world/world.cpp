@@ -785,7 +785,8 @@ Bullet& World::shootSpell(const Item &itm, const Npc &npc, const Npc *target) {
       pos = npc.mapBone(vfx->emTrjOriginNode);
       }
     if(vfx!=nullptr && !vfx->emTrjTargetNode.empty()) {
-      tgPos = target->mapBone(vfx->emTrjTargetNode);
+      // Some targets lack the requested attachment. Keep the collision center.
+      tgPos = target->mapBone(vfx->emTrjTargetNode,tgPos);
       }
     dir = tgPos-pos;
     } else {
