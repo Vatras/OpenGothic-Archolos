@@ -215,6 +215,12 @@ bool MoveAlgo::trySwimExit(const Tempest::Vec3& pos, const Tempest::Vec3& dp) {
   if(!top.hasCol || top.surfaceNormal.y<0.7f || top.v.y<=pos.y || top.v.y-pos.y>chest)
     return false;
 
+  // The surface can change across the bank. Use the same threshold
+  // as the normal transition to swimming, including its tolerance.
+  const float landingWater = waterRay(top.v);
+  if(top.v.y+chest<=landingWater+0.01f)
+    return false;
+
   const auto clearance = Tempest::Vec3(0,step*0.5f,0);
   const auto high      = Tempest::Vec3(pos.x,top.v.y,pos.z)+clearance;
   const auto across    = top.v+clearance;
