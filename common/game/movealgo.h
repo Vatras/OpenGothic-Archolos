@@ -97,6 +97,7 @@ class MoveAlgo final {
     void    tickMobsi (uint64_t dt);
     void    tickClimb (uint64_t dt);
     void    tickJumpup(uint64_t dt);
+    bool    trySwimExit(const Tempest::Vec3& pos, const Tempest::Vec3& dp);
     bool    implTick  (uint64_t dt, MvFlags fai);
 
     bool    tryMove   (float x, float y, float z);
