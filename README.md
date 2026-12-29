@@ -38,6 +38,9 @@ Across all builds, we verified **223 of 227 checks (98.2%)**, including
 We also test how the engine handles long queues of repeated NPC routine
 requests when loading older saves. These checks do not add quest credit.
 
+On Linux we also checked that the active spell survives a restart on
+keys 0, 9 and 4, and that a spent scroll leaves no active selection.
+
 **How to read these numbers.** Chapter 1 had 70 of 73 checks confirmed
 within the chapter. Two more passed later. Chapter 2 had 49 of 52 confirmed
 within the chapter and one more later. The Chapter 4 total includes quests
