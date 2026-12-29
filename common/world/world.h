@@ -51,6 +51,7 @@ class World final {
     void                 save(Serialize& fout);
     auto                 namedMovers() const -> std::vector<const MoveTrigger*>;
     size_t               setMobFocusName(std::string_view name, std::string_view symbol);
+    void                 startVobMorph(std::string_view name, std::string_view animation);
     size_t               setVobVisual(std::string_view name, bool show, bool collide);
 
     uint32_t             npcId(const Npc* ptr) const;

@@ -16,6 +16,7 @@
 #include "world/objects/npc.h"
 #include "world/objects/item.h"
 #include "world/objects/interactive.h"
+#include "world/objects/staticobj.h"
 #include "world/triggers/abstracttrigger.h"
 #include "world/triggers/cscamera.h"
 #include "game/globaleffects.h"
@@ -265,6 +266,15 @@ size_t World::setMobFocusName(std::string_view name,std::string_view symbol) {
       }
     }
   return changed;
+  }
+
+void World::startVobMorph(std::string_view name, std::string_view animation) {
+  if(name.empty() || animation.empty())
+    return;
+  const auto range = namedVobs.equal_range(vobKey(name));
+  for(auto it=range.first; it!=range.second; ++it)
+    if(auto* obj=dynamic_cast<StaticObj*>(it->second))
+      obj->startMorph(animation);
   }
 
 size_t World::setVobVisual(std::string_view name, bool show, bool collide) {

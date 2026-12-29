@@ -10,6 +10,8 @@
 #include <Tempest/Log>
 #include <Tempest/Color>
 
+#include <zenkit/Stream.hh>
+#include <zenkit/MorphMesh.hh>
 #include <zenkit/MultiResolutionMesh.hh>
 #include <zenkit/ModelHierarchy.hh>
 #include <zenkit/Model.hh>
@@ -172,6 +174,7 @@ void Resources::unloadAll() {
   inst->texCache.clear();
   inst->pixCache.clear();
   inst->aniMeshCache.clear();
+  inst->morphPoseCache.clear();
   inst->decalMeshCache.clear();
   inst->skeletonCache.clear();
   inst->animCache.clear();
@@ -860,6 +863,40 @@ Texture2d Resources::loadTexturePm(const Pixmap &pm) {
 
 Material Resources::loadMaterial(const zenkit::Material& src, bool enableAlphaTest) {
   return Material(src,enableAlphaTest);
+  }
+
+// A single frame defines a static pose. Build rendering and collision
+// from the original mesh so repeated script calls never add offsets twice.
+const ProtoMesh* Resources::morphPose(std::string_view file, std::string_view animation) {
+  std::lock_guard<std::recursive_mutex> g(inst->sync);
+  const auto key = std::make_pair(std::string(file),std::string(animation));
+  if(auto it=inst->morphPoseCache.find(key); it!=inst->morphPoseCache.end())
+    return it->second.get();
+
+  const auto* entry = vdfsIndex().find(file);
+  if(entry==nullptr)
+    return nullptr;
+  zenkit::MorphMesh source;
+  auto reader = entry->open_read();
+  source.load(reader.get());
+  if(source.mesh.sub_meshes.empty())
+    return nullptr;
+
+  for(const auto& anim : source.animations) {
+    if(anim.name!=animation || anim.frame_count!=1 || anim.vertices.size()!=anim.samples.size())
+      continue;
+    auto& pos = source.mesh.positions;
+    for(size_t i=0; i<anim.vertices.size(); ++i) {
+      if(anim.vertices[i]>=pos.size())
+        return nullptr;
+      for(unsigned j=0; j<3; ++j)
+        pos[anim.vertices[i]][j] += anim.samples[i][j];
+      }
+    PackedMesh mesh(source.mesh,PackedMesh::PK_Visual);
+    auto pose = std::make_unique<ProtoMesh>(std::move(mesh),file);
+    return inst->morphPoseCache.emplace(key,std::move(pose)).first->second.get();
+    }
+  return nullptr;
   }
 
 const ProtoMesh* Resources::loadMesh(std::string_view name) {
