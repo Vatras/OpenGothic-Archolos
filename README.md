@@ -33,6 +33,9 @@ engine changes.
 | 5 | 23 / 23 | 100% | All 9 main quests and 14 side quests |
 | 6 | 3 / 3 | 100% | All three quests, including one tested from a StoryHelper checkpoint |
 
+A Linux test build let the player swim onto a previously blocked ramp.
+We have tested one shoreline so far.
+
 Across all builds, we verified **223 of 227 checks (98.2%)**, including
 47 of 47 main quest scenarios. One starts from a StoryHelper checkpoint.
 We also test how the engine handles long queues of repeated NPC routine

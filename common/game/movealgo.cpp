@@ -1,5 +1,6 @@
 #include "movealgo.h"
 
+#include <cmath>
 #include <Tempest/Log>
 
 #include "utils/versioninfo.h"
@@ -195,6 +196,54 @@ void MoveAlgo::tick(uint64_t dt, MvFlags moveFlg) {
     }
   }
 
+// A submerged bank can block the swimmer before the depth probe reaches
+// shallow water. Only step forward onto a walkable surface within reach.
+bool MoveAlgo::trySwimExit(const Tempest::Vec3& pos, const Tempest::Vec3& dp) {
+  const float rot = npc.rotationRad();
+  const auto forward = Tempest::Vec3(std::cos(rot),0,std::sin(rot));
+  if(Tempest::Vec3::dotProduct(dp,forward)<=0.f)
+    return false;
+
+  const float water = waterRay(pos);
+  const float step  = stepHeight();
+  const float chest = waterDepthChest();
+  if(!std::isfinite(water) || step<=0.f || chest<=0.f || canFlyOverWater())
+    return false;
+
+  const auto edge = pos+forward*climbMove;
+  const auto top  = npc.world().physic()->landRay(Tempest::Vec3(edge.x,water+step,edge.z),chest+step);
+  if(!top.hasCol || top.surfaceNormal.y<0.7f || top.v.y<=pos.y || top.v.y-pos.y>chest)
+    return false;
+
+  // The surface can change across the bank. Use the same threshold
+  // as the normal transition to swimming, including its tolerance.
+  // Probe without replacing the swimmer's cached water if the exit fails.
+  const float landingWater = npc.world().physic()->waterRay(top.v,step).wdepth;
+  if(top.v.y+chest<=landingWater+0.01f)
+    return false;
+
+  const auto clearance = Tempest::Vec3(0,step*0.5f,0);
+  const auto high      = Tempest::Vec3(pos.x,top.v.y,pos.z)+clearance;
+  const auto across    = top.v+clearance;
+  DynamicWorld::CollisionTest probe;
+  if(!npc.physic.testMove(high,pos,probe) || !npc.physic.testMove(across,high,probe) ||
+     !npc.physic.testMove(top.v,across,probe))
+    return false;
+
+  // tryTranslate also reports partial movement as success.
+  for(const auto& to : {high,across,top.v}) {
+    if(!npc.tryTranslate(to) || npc.isDown() || (npc.position()-to).quadLength()>0.01f) {
+      npc.setPosition(pos);
+      return false;
+      }
+    }
+  // tick() reads the cached sector immediately after a successful exit.
+  rayMain(npc.position());
+  waterRay(npc.position());
+  setState(Run);
+  return true;
+  }
+
 bool MoveAlgo::implTick(uint64_t dt, MvFlags moveFlg) {
   if(flags==ClimbUp) {
     tickClimb(dt);
@@ -226,17 +275,13 @@ bool MoveAlgo::implTick(uint64_t dt, MvFlags moveFlg) {
       onGravityFailed(info,dt);
       }
     else if(swim) {
-      // Khorinis port hack
-      /*
-      for(int i=0; i<=50; i+=10) {
-        if(tryMove(Tempest::Vec3(dp.x,dp.y+float(i),dp.z), info))
-          break;
-        if(i==50) {
-          onMoveFailed(dp,info,dt);
+      if(!npc.isDown() && info.npcCol==0.f && npc.isPlayer() && npc.world().script().hasDma()) {
+        if(trySwimExit(pos0,dp))
+          return true;
+        // A translation can trigger a projectile hit mid-exit.
+        if(npc.isDown())
           return false;
-          }
         }
-      */
       onMoveFailed(dp,info,dt);
       return false;
       }
