@@ -2962,6 +2962,12 @@ void DirectMemory::setupWorldFunctions() {
         m.transform[4*row+col] = matrix.at(col,row);
     });
 
+  if(auto* f = vm.find_symbol_by_name("MORPHMESH_STARTANIMATION"); f && f->count()==2 && vm.find_symbol_by_name("KM_PERFRAME")) {
+    vm.override_function("MORPHMESH_STARTANIMATION", [this](std::string_view name, std::string_view animation) {
+      gameScript.world().startVobMorph(name,animation);
+      });
+    }
+
   if(auto* f = vm.find_symbol_by_name("CHANGEVOBCOLLISION"); f && f->count()==5 && vm.find_symbol_by_name("KM_PERFRAME")) {
     vm.override_function("CHANGEVOBCOLLISION", [this](std::string_view name, int, int, int collide, int show) { gameScript.world().setVobVisual(name, show != 0, collide != 0); });
     }

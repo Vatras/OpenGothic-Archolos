@@ -25,6 +25,7 @@ class ObjVisual {
     void setSlotItem(MeshObjects::Mesh&& itm, std::string_view slot);
 
     void setInteractive(Interactive* it);
+    void startMorph(World& world, const Tempest::Matrix4x4& obj, std::string_view animation);
     bool setShown(bool show, bool collide, World& world, const Tempest::Matrix4x4& obj);
 
     const Animation::Sequence* startAnimAndGet(std::string_view name, uint64_t tickCount, bool force = false);

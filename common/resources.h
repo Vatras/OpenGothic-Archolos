@@ -103,6 +103,7 @@ class Resources final {
     static       Material            loadMaterial(const zenkit::Material& src, bool enableAlphaTest);
 
     static const AttachBinder*       bindMesh       (const ProtoMesh& anim, const Skeleton& s);
+    static const ProtoMesh*          morphPose      (std::string_view file, std::string_view animation);
     static const ProtoMesh*          loadMesh       (std::string_view name);
     static const PfxEmitterMesh*     loadEmiterMesh (std::string_view name);
     static const Skeleton*           loadSkeleton   (std::string_view name);
@@ -249,6 +250,7 @@ class Resources final {
     TextureCache                                                      texCache;
     std::map<Tempest::Color,std::unique_ptr<Tempest::Texture2d>,Less> pixCache;
     std::unordered_map<std::string,std::unique_ptr<ProtoMesh>>        aniMeshCache;
+    std::map<std::pair<std::string,std::string>,std::unique_ptr<ProtoMesh>> morphPoseCache;
     std::unordered_map<DecalK,std::unique_ptr<ProtoMesh>,Hash>        decalMeshCache;
     std::unordered_map<std::string,std::unique_ptr<Skeleton>>         skeletonCache;
     std::unordered_map<std::string,std::unique_ptr<Animation>>        animCache;

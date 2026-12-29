@@ -16,6 +16,7 @@
 #include "world/objects/npc.h"
 #include "world/objects/item.h"
 #include "world/objects/interactive.h"
+#include "world/objects/staticobj.h"
 #include "world/triggers/abstracttrigger.h"
 #include "world/triggers/cscamera.h"
 #include "game/globaleffects.h"
@@ -115,7 +116,8 @@ World::World(GameSession& game, std::string_view file, bool startup, std::functi
     globFx.reset(new GlobalEffects(*this));
     wmatrix.reset(new WayMatrix(*this, *world.way_net));
     // Only the ZEN tree lives as long as wobj. Temporary item bundles must not enter the index.
-    collectingVobs = script().hasSymbolName("CHANGEVOBCOLLISION") || script().hasSymbolName("MOB_CHANGEFOCUSNAME");
+    collectingVobs = script().hasSymbolName("CHANGEVOBCOLLISION") || script().hasSymbolName("MOB_CHANGEFOCUSNAME") ||
+                     (script().hasSymbolName("KM_PERFRAME") && script().hasSymbolName("MORPHMESH_STARTANIMATION"));
     containerRepair.begin(startup, std::getenv("ARCHOLOS_REPAIR_CONTAINERS"), script().hasDma());
     for(auto& vob:world.world_vobs)
       wobj.addRoot(vob,startup);
@@ -265,6 +267,15 @@ size_t World::setMobFocusName(std::string_view name,std::string_view symbol) {
       }
     }
   return changed;
+  }
+
+void World::startVobMorph(std::string_view name, std::string_view animation) {
+  if(name.empty() || animation.empty())
+    return;
+  const auto range = namedVobs.equal_range(vobKey(name));
+  for(auto it=range.first; it!=range.second; ++it)
+    if(auto* obj=dynamic_cast<StaticObj*>(it->second))
+      obj->startMorph(animation);
   }
 
 size_t World::setVobVisual(std::string_view name, bool show, bool collide) {

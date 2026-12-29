@@ -57,6 +57,9 @@ around a wall, drawing a weapon after a hit and continuing an escort
 after intercepting a shot aimed at the player. These scenarios belong
 to a quest already counted in the 97.5% above.
 
+In a Linux test, a script restored a passage after a restart. We verified
+that the visible opening and the collision shape both let the player through.
+
 We also test saving immediately after a world transition and loading that
 save in a new process. In Chapter 1 we checked that journal tabs stay
 out of the way while reading an entry and return when it closes. All six

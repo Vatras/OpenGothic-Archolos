@@ -2,6 +2,8 @@
 
 #include <Tempest/Log>
 
+#include "graphics/mesh/protomesh.h"
+
 #include "world/world.h"
 #include "game/serialize.h"
 #include "graphics/mesh/pose.h"
@@ -239,6 +241,24 @@ void ObjVisual::setObjMatrix(const Tempest::Matrix4x4& obj) {
 void ObjVisual::setSlotItem(MeshObjects::Mesh&& itm, std::string_view slot) {
   if(type==M_Mdl)
     mdl.view.setSlotItem(std::move(itm), slot);
+  }
+
+void ObjVisual::startMorph(World& world, const Tempest::Matrix4x4& obj, std::string_view animation) {
+  if(type!=M_Mdl || mdl.proto==nullptr || !FileExt::hasExt(mdl.proto->fname,"MMB"))
+    return;
+
+  const auto* pose = Resources::morphPose(mdl.proto->fname,animation);
+  if(pose==nullptr || pose==mdl.proto)
+    return;
+  mdl.proto = pose;
+  if(mdl.shown) {
+    mdl.view.setVisualBody(world,world.addStaticView(pose,mdl.staticMesh));
+    mdl.view.setObjMatrix(obj,true);
+    }
+  if(!mdl.physic.isEmpty()) {
+    mdl.physic = PhysicMesh(*pose,*world.physic(),true);
+    mdl.physic.setObjMatrix(obj);
+    }
   }
 
 bool ObjVisual::setShown(bool show, bool collide, World& world, const Tempest::Matrix4x4& obj) {

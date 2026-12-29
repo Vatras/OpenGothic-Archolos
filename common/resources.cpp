@@ -1,5 +1,9 @@
 #include "resources.h"
 
+#include <algorithm>
+#include <cctype>
+#include <exception>
+
 #include <Tempest/MemReader>
 #include <Tempest/Pixmap>
 #include <Tempest/Device>
@@ -10,6 +14,8 @@
 #include <Tempest/Log>
 #include <Tempest/Color>
 
+#include <zenkit/Stream.hh>
+#include <zenkit/MorphMesh.hh>
 #include <zenkit/MultiResolutionMesh.hh>
 #include <zenkit/ModelHierarchy.hh>
 #include <zenkit/Model.hh>
@@ -172,6 +178,7 @@ void Resources::unloadAll() {
   inst->texCache.clear();
   inst->pixCache.clear();
   inst->aniMeshCache.clear();
+  inst->morphPoseCache.clear();
   inst->decalMeshCache.clear();
   inst->skeletonCache.clear();
   inst->animCache.clear();
@@ -860,6 +867,65 @@ Texture2d Resources::loadTexturePm(const Pixmap &pm) {
 
 Material Resources::loadMaterial(const zenkit::Material& src, bool enableAlphaTest) {
   return Material(src,enableAlphaTest);
+  }
+
+static std::string morphKey(std::string_view name) {
+  std::string key(name);
+  for(auto& c : key)
+    c = char(std::toupper(static_cast<unsigned char>(c)));
+  return key;
+  }
+
+// A single frame defines a static pose. Build rendering and collision
+// from the original mesh so repeated script calls never add offsets twice.
+const ProtoMesh* Resources::morphPose(std::string_view file, std::string_view animation) {
+  std::lock_guard<std::recursive_mutex> g(inst->sync);
+  const auto key = std::make_pair(morphKey(file),morphKey(animation));
+  if(auto it=inst->morphPoseCache.find(key); it!=inst->morphPoseCache.end())
+    return it->second.get();
+
+  const auto* entry = vdfsIndex().find(file);
+  if(entry==nullptr)
+    return nullptr;
+  zenkit::MorphMesh source;
+  try {
+    auto reader = entry->open_read();
+    if(!reader)
+      return nullptr;
+    source.load(reader.get());
+    }
+  catch(const std::exception& e) {
+    Log::e("Unable to read morph pose for ",file,": ",e.what());
+    return nullptr;
+    }
+  if(source.mesh.sub_meshes.empty())
+    return nullptr;
+
+  for(const auto& anim : source.animations) {
+    if(anim.frame_count!=1 || morphKey(anim.name)!=key.second || anim.vertices.size()!=anim.samples.size())
+      continue;
+    auto& pos = source.mesh.positions;
+    for(size_t i=0; i<anim.vertices.size(); ++i) {
+      if(anim.vertices[i]>=pos.size())
+        return nullptr;
+      for(unsigned j=0; j<3; ++j)
+        pos[anim.vertices[i]][j] += anim.samples[i][j];
+      }
+    // PackedMesh takes its overall bounds from the source mesh.
+    if(pos.empty())
+      return nullptr;
+    auto& box = source.mesh.bbox;
+    box.min = box.max = pos.front();
+    for(const auto& vertex : pos)
+      for(unsigned j=0; j<3; ++j) {
+        box.min[j] = std::min(box.min[j],vertex[j]);
+        box.max[j] = std::max(box.max[j],vertex[j]);
+        }
+    PackedMesh mesh(source.mesh,PackedMesh::PK_Visual);
+    auto pose = std::make_unique<ProtoMesh>(std::move(mesh),file);
+    return inst->morphPoseCache.emplace(key,std::move(pose)).first->second.get();
+    }
+  return nullptr;
   }
 
 const ProtoMesh* Resources::loadMesh(std::string_view name) {
