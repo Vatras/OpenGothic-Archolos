@@ -151,12 +151,7 @@ void Inventory::implLoad(Npc* owner, World& world, Serialize &s) {
 
   uint8_t id=255;
   s.read(id);
-  if(id==1)
-    active=&melee;
-  else if(id==2)
-    active=&range;
-  else if(3<=id && id<10)
-    active=&numslot[id-3];
+  active = ScriptInventory::restoreActive(id, melee, range, numslot);
   s.read(curItem,stateItem);
 
   if(owner!=nullptr)
@@ -196,15 +191,7 @@ void Inventory::save(Serialize &fout) const {
   for(auto& i:numslot)
     fout.write(indexOf(i));
 
-  uint8_t id=255;
-  if(active==&melee)
-    id=1;
-  else if(active==&range)
-    id=2;
-  for(int i=0;i<8;++i)
-    if(active==&numslot[i])
-      id = uint8_t(3+i);
-  fout.write(id);
+  fout.write(ScriptInventory::activeId(active, melee, range, numslot));
   fout.write(curItem,stateItem);
   }
 

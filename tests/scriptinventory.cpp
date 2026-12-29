@@ -72,6 +72,28 @@ struct TestWorld {
   };
 
 int main() {
+  Stack scroll{};
+  Stack* melee = nullptr;
+  Stack* range = nullptr;
+  Stack* spells[8] = {};
+  for(bool occupied : {false,true}) {
+    for(auto& slot : spells)
+      slot = occupied ? &scroll : nullptr;
+    for(unsigned id=0; id<256; ++id) {
+      auto** active = ScriptInventory::restoreActive(uint8_t(id),melee,range,spells);
+      auto** expected = id==1 ? &melee : id==2 ? &range :
+                        (occupied && id>=3 && id<=10 ? &spells[id-3] : nullptr);
+      if(active!=expected || ScriptInventory::activeId(active,melee,range,spells)!=(expected ? id : 255u))
+        return 20;
+      }
+    }
+  for(auto& slot : spells) {
+    auto** selected = &slot;
+    slot = nullptr;
+    if(ScriptInventory::activeId(selected,melee,range,spells)!=255)
+      return 21;
+    }
+
   Vm        vm;
   TestWorld world;
   auto create = [&](int id, int amount, std::string_view tag = "CHEST") {

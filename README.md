@@ -41,11 +41,16 @@ Across all builds, we verified **223 of 227 checks (98.2%)**, including
 We also test how the engine handles long queues of repeated NPC routine
 requests when loading older saves. These checks do not add quest credit.
 
+On Linux we also checked that the active spell survives a restart on
+keys 0, 9 and 4, and that a spent scroll leaves no active selection.
+
 **How to read these numbers.** Chapter 1 had 70 of 73 checks confirmed
 within the chapter. Two more passed later. Chapter 2 had 49 of 52 confirmed
 within the chapter and one more later. The Chapter 4 total includes quests
 we finished in Chapter 5. We also verified that a transformation
 spell preserves what the player learned in earlier conversations.
+On Linux a targeted spell hit an obstacle that lacked the requested
+attachment point. The path stayed open after a save and restart.
 
 Our Chapter 4 regression tests cover an archer finding a clear shot
 around a wall, drawing a weapon after a hit and continuing an escort
