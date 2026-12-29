@@ -4036,15 +4036,18 @@ Vec3 Npc::mapHeadBone() const {
   }
 
 Vec3 Npc::mapBone(std::string_view bone) const {
+  Vec3 ret = {};
+  ret.y = physic.centerY()-y;
+  return mapBone(bone,ret+position());
+  }
+
+Vec3 Npc::mapBone(std::string_view bone, const Vec3& fallback) const {
   if(auto sk = visual.visualSkeleton()) {
-    size_t id = sk->findNode(bone);
+    const auto id = sk->findNode(bone);
     if(id!=size_t(-1))
       return visual.mapBone(id);
     }
-
-  Vec3 ret = {};
-  ret.y = physic.centerY()-y;
-  return ret+position();
+  return fallback;
   }
 
 bool Npc::turnTo(float dx, float dz, bool noAnim, uint64_t dt) {

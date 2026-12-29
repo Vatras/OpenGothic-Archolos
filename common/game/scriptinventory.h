@@ -6,6 +6,31 @@
 #include <utility>
 
 namespace ScriptInventory {
+  // IDs 1 and 2 select weapons. Spell shortcuts 3 through 0 use IDs 3..10.
+  // An empty melee slot means fists. A spent scroll must leave no selection.
+  template<class T, size_t N>
+  T** restoreActive(uint8_t id, T*& melee, T*& range, T* (&spells)[N]) {
+    if(id==1)
+      return &melee;
+    if(id==2)
+      return &range;
+    if(id>=3 && id<3+N && spells[id-3]!=nullptr)
+      return &spells[id-3];
+    return nullptr;
+    }
+
+  template<class T, size_t N>
+  uint8_t activeId(T* const* active, T* const& melee, T* const& range, T* const (&spells)[N]) {
+    if(active==&melee)
+      return 1;
+    if(active==&range)
+      return 2;
+    for(size_t i=0; i<N; ++i)
+      if(active==&spells[i] && spells[i]!=nullptr)
+        return uint8_t(3+i);
+    return 255;
+    }
+
   // Bulk transfers repeatedly read slot zero as the source inventory shrinks.
   template <class Inventory, class Store>
   int readSlot(Inventory& inventory, int slot, Store store) {
