@@ -1,5 +1,6 @@
 #include "resources.h"
 
+#include <algorithm>
 #include <cctype>
 #include <exception>
 
@@ -910,6 +911,16 @@ const ProtoMesh* Resources::morphPose(std::string_view file, std::string_view an
       for(unsigned j=0; j<3; ++j)
         pos[anim.vertices[i]][j] += anim.samples[i][j];
       }
+    // PackedMesh takes its overall bounds from the source mesh.
+    if(pos.empty())
+      return nullptr;
+    auto& box = source.mesh.bbox;
+    box.min = box.max = pos.front();
+    for(const auto& vertex : pos)
+      for(unsigned j=0; j<3; ++j) {
+        box.min[j] = std::min(box.min[j],vertex[j]);
+        box.max[j] = std::max(box.max[j],vertex[j]);
+        }
     PackedMesh mesh(source.mesh,PackedMesh::PK_Visual);
     auto pose = std::make_unique<ProtoMesh>(std::move(mesh),file);
     return inst->morphPoseCache.emplace(key,std::move(pose)).first->second.get();
