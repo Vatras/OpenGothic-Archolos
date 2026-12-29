@@ -217,7 +217,8 @@ bool MoveAlgo::trySwimExit(const Tempest::Vec3& pos, const Tempest::Vec3& dp) {
 
   // The surface can change across the bank. Use the same threshold
   // as the normal transition to swimming, including its tolerance.
-  const float landingWater = waterRay(top.v);
+  // Probe without replacing the swimmer's cached water if the exit fails.
+  const float landingWater = npc.world().physic()->waterRay(top.v,step).wdepth;
   if(top.v.y+chest<=landingWater+0.01f)
     return false;
 
@@ -231,13 +232,14 @@ bool MoveAlgo::trySwimExit(const Tempest::Vec3& pos, const Tempest::Vec3& dp) {
 
   // tryTranslate also reports partial movement as success.
   for(const auto& to : {high,across,top.v}) {
-    if(!npc.tryTranslate(to) || (npc.position()-to).quadLength()>0.01f) {
+    if(!npc.tryTranslate(to) || npc.isDown() || (npc.position()-to).quadLength()>0.01f) {
       npc.setPosition(pos);
       return false;
       }
     }
   // tick() reads the cached sector immediately after a successful exit.
   rayMain(npc.position());
+  waterRay(npc.position());
   setState(Run);
   return true;
   }
@@ -273,8 +275,13 @@ bool MoveAlgo::implTick(uint64_t dt, MvFlags moveFlg) {
       onGravityFailed(info,dt);
       }
     else if(swim) {
-      if(!dead && info.npcCol==0.f && npc.isPlayer() && npc.world().script().hasDma() && trySwimExit(pos0,dp))
-        return true;
+      if(!npc.isDown() && info.npcCol==0.f && npc.isPlayer() && npc.world().script().hasDma()) {
+        if(trySwimExit(pos0,dp))
+          return true;
+        // A translation can trigger a projectile hit mid-exit.
+        if(npc.isDown())
+          return false;
+        }
       onMoveFailed(dp,info,dt);
       return false;
       }
