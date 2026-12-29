@@ -236,6 +236,8 @@ bool MoveAlgo::trySwimExit(const Tempest::Vec3& pos, const Tempest::Vec3& dp) {
       return false;
       }
     }
+  // tick() reads the cached sector immediately after a successful exit.
+  rayMain(npc.position());
   setState(Run);
   return true;
   }
