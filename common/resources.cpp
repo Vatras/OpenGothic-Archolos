@@ -1,5 +1,8 @@
 #include "resources.h"
 
+#include <cctype>
+#include <exception>
+
 #include <Tempest/MemReader>
 #include <Tempest/Pixmap>
 #include <Tempest/Device>
@@ -865,11 +868,18 @@ Material Resources::loadMaterial(const zenkit::Material& src, bool enableAlphaTe
   return Material(src,enableAlphaTest);
   }
 
+static std::string morphKey(std::string_view name) {
+  std::string key(name);
+  for(auto& c : key)
+    c = char(std::toupper(static_cast<unsigned char>(c)));
+  return key;
+  }
+
 // A single frame defines a static pose. Build rendering and collision
 // from the original mesh so repeated script calls never add offsets twice.
 const ProtoMesh* Resources::morphPose(std::string_view file, std::string_view animation) {
   std::lock_guard<std::recursive_mutex> g(inst->sync);
-  const auto key = std::make_pair(std::string(file),std::string(animation));
+  const auto key = std::make_pair(morphKey(file),morphKey(animation));
   if(auto it=inst->morphPoseCache.find(key); it!=inst->morphPoseCache.end())
     return it->second.get();
 
@@ -877,13 +887,21 @@ const ProtoMesh* Resources::morphPose(std::string_view file, std::string_view an
   if(entry==nullptr)
     return nullptr;
   zenkit::MorphMesh source;
-  auto reader = entry->open_read();
-  source.load(reader.get());
+  try {
+    auto reader = entry->open_read();
+    if(!reader)
+      return nullptr;
+    source.load(reader.get());
+    }
+  catch(const std::exception& e) {
+    Log::e("Unable to read morph pose for ",file,": ",e.what());
+    return nullptr;
+    }
   if(source.mesh.sub_meshes.empty())
     return nullptr;
 
   for(const auto& anim : source.animations) {
-    if(anim.name!=animation || anim.frame_count!=1 || anim.vertices.size()!=anim.samples.size())
+    if(anim.frame_count!=1 || morphKey(anim.name)!=key.second || anim.vertices.size()!=anim.samples.size())
       continue;
     auto& pos = source.mesh.positions;
     for(size_t i=0; i<anim.vertices.size(); ++i) {
