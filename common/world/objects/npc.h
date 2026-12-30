@@ -442,6 +442,7 @@ class Npc final {
     void      runEffect  (Effect&& e);
 
   private:
+    bool drawSpellImpl(int32_t spell, uint8_t slot);
     Item* notifyItemTaken(Item* item);
     struct Routine final {
       gtime            start;

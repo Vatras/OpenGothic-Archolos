@@ -43,6 +43,8 @@ requests when loading older saves. These checks do not add quest credit.
 
 On Linux we also checked that the active spell survives a restart on
 keys 0, 9 and 4, and that a spent scroll leaves no active selection.
+With a rune and a scroll for the same spell on different keys, choosing
+the scroll consumed one scroll and kept the rune.
 
 **How to read these numbers.** Chapter 1 had 70 of 73 checks confirmed
 within the chapter. Two more passed later. Chapter 2 had 49 of 52 confirmed
