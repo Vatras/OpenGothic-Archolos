@@ -3161,7 +3161,12 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         }
 
       if(act.target->qDistTo(*this)>PERC_DIST_DIALOG*PERC_DIST_DIALOG) {
-        break;
+        // A script can start ZS_Talk before its speaker reaches normal dialogue range.
+        if(!act.target->isPlayer() || !isTalk() || !owner.script().hasDma())
+          break;
+        auto* forced = owner.script().findSymbol("DIALOGUE_FORCEDIALOG");
+        if(!forced || !forced->is_instance_of<zenkit::INpc>() || forced->get_instance()!=handlePtr())
+          break;
         }
 
       if(act.target->interactive()==nullptr && !act.target->isAiBusy())
