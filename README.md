@@ -66,7 +66,8 @@ We also test saving immediately after a world transition and loading that
 save in a new process. In Chapter 1 we checked that journal tabs stay
 out of the way while reading an entry and return when it closes. All six
 Linux display checks passed with the fix. These checks leave the quest
-counts unchanged.
+counts unchanged. We also verified that scripts read the virtual screen
+size as 800 × 600 pixels after a restart.
 
 For Chapters 2–5 we count a quest once after verifying one ending and its
 journal entries across a save, quit and restart.
