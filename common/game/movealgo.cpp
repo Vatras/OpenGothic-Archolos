@@ -1,6 +1,7 @@
 #include "movealgo.h"
 
 #include <cmath>
+#include <limits>
 #include <Tempest/Log>
 
 #include "utils/versioninfo.h"
@@ -252,6 +253,17 @@ bool MoveAlgo::implTick(uint64_t dt, MvFlags moveFlg) {
   if(flags==JumpUp) {
     tickJumpup(dt);
     return true;
+    }
+
+  // A scripted relocation can leave a diver on dry ground.
+  if(flags==Dive && npc.isPlayer() && !npc.isDown() && npc.world().script().hasDma() &&
+     waterRay(npc.position())==-std::numeric_limits<float>::infinity()) {
+    bool valid = false;
+    const auto floor = dropRay(npc.position(),valid);
+    if(valid && std::abs(npc.position().y-floor)<=stepHeight()) {
+      npc.setDirectionY(0);
+      setState(InAir);
+      }
     }
 
   const auto state = flags;
