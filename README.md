@@ -59,6 +59,8 @@ to a quest already counted in the 97.5% above.
 
 In a Linux test, a script restored a passage after a restart. We verified
 that the visible opening and the collision shape both let the player through.
+A separate test confirmed the position of an item on a moving object
+after a restart. Picking it up still needs an in-game check.
 
 We also test saving immediately after a world transition and loading that
 save in a new process. In Chapter 1 we checked that journal tabs stay
