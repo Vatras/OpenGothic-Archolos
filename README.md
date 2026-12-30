@@ -40,15 +40,21 @@ Across all builds, we verified **223 of 227 checks (98.2%)**, including
 47 of 47 main quest scenarios. One starts from a StoryHelper checkpoint.
 We also test how the engine handles long queues of repeated NPC routine
 requests when loading older saves. These checks do not add quest credit.
+In a Linux test build, dismissing two types of summoned creatures no
+longer crashed the game. Persistence of summons still needs testing.
 
 On Linux we also checked that the active spell survives a restart on
 keys 0, 9 and 4, and that a spent scroll leaves no active selection.
+With a rune and a scroll for the same spell on different keys, choosing
+the scroll consumed one scroll and kept the rune.
 
 **How to read these numbers.** Chapter 1 had 70 of 73 checks confirmed
 within the chapter. Two more passed later. Chapter 2 had 49 of 52 confirmed
 within the chapter and one more later. The Chapter 4 total includes quests
 we finished in Chapter 5. We also verified that a transformation
 spell preserves what the player learned in earlier conversations.
+A Linux test also confirmed that a scripted conversation could start
+beyond the usual 20 metre interaction range.
 On Linux a targeted spell hit an obstacle that lacked the requested
 attachment point. The path stayed open after a save and restart.
 
@@ -66,7 +72,8 @@ We also test saving immediately after a world transition and loading that
 save in a new process. In Chapter 1 we checked that journal tabs stay
 out of the way while reading an entry and return when it closes. All six
 Linux display checks passed with the fix. These checks leave the quest
-counts unchanged.
+counts unchanged. We also verified that scripts read the virtual screen
+size as 800 × 600 pixels after a restart.
 
 For Chapters 2–5 we count a quest once after verifying one ending and its
 journal entries across a save, quit and restart.

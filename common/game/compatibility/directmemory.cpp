@@ -1383,12 +1383,8 @@ void DirectMemory::memoryCallback(zCPar_Symbol& s, uint32_t index, std::memory_o
   }
 
 void DirectMemory::memAssignString(zString& str, std::string_view cstr) {
-  str.ptr = mem32.realloc(str.ptr, uint32_t(cstr.size()+1));
-  str.len = int32_t(cstr.size());
-
-  auto* chr  = reinterpret_cast<char*>(mem32.derefv(str.ptr, uint32_t(str.len)));
-  std::memcpy(chr, cstr.data(), cstr.length());
-  chr[str.len] = '\0';
+  if(!mem32.assignString(str, cstr))
+    Log::e("DMA: could not assign script string");
   }
 
 void DirectMemory::memFromString(std::string& dst, const zString& str) {
