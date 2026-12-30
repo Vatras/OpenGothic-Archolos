@@ -50,6 +50,8 @@ within the chapter. Two more passed later. Chapter 2 had 49 of 52 confirmed
 within the chapter and one more later. The Chapter 4 total includes quests
 we finished in Chapter 5. We also verified that a transformation
 spell preserves what the player learned in earlier conversations.
+A Linux test also confirmed that a scripted conversation could start
+beyond the usual 20 metre interaction range.
 On Linux a targeted spell hit an obstacle that lacked the requested
 attachment point. The path stayed open after a save and restart.
 
@@ -65,7 +67,8 @@ We also test saving immediately after a world transition and loading that
 save in a new process. In Chapter 1 we checked that journal tabs stay
 out of the way while reading an entry and return when it closes. All six
 Linux display checks passed with the fix. These checks leave the quest
-counts unchanged.
+counts unchanged. We also verified that scripts read the virtual screen
+size as 800 × 600 pixels after a restart.
 
 For Chapters 2–5 we count a quest once after verifying one ending and its
 journal entries across a save, quit and restart.
