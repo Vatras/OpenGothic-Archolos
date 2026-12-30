@@ -729,6 +729,7 @@ DynamicWorld::RayWaterResult DynamicWorld::implWaterRay(const Tempest::Vec3& fro
     const float waterY = callback.m_hitPointWorld.y()*100.f;
     const auto  cave   = ray(from,Tempest::Vec3(to.x,std::max(waterY,from.y),to.z));
     if(cave.hasCol && cave.v.y<waterY) {
+      ret.surfaceBlocked = true;
       ret.wdepth = -std::numeric_limits<float>::infinity();
       ret.hasCol = false;
       } else {

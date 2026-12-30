@@ -171,6 +171,7 @@ class DynamicWorld final {
     struct RayWaterResult {
       float               wdepth  = 0.f;
       bool                hasCol = false;
+      bool                surfaceBlocked = false;
       };
 
     struct RayCamResult {

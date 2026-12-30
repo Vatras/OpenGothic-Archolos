@@ -34,7 +34,8 @@ engine changes.
 | 6 | 3 / 3 | 100% | All three quests, including one tested from a StoryHelper checkpoint |
 
 A Linux test build let the player swim onto a previously blocked ramp.
-We have tested one shoreline so far.
+We have tested one shoreline so far. Two scripted returns to dry land
+also left the player able to walk again after diving.
 
 Across all builds, we verified **223 of 227 checks (98.2%)**, including
 47 of 47 main quest scenarios. One starts from a StoryHelper checkpoint.
