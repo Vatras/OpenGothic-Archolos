@@ -50,5 +50,28 @@ int main() {
     if(session.readInt(fixed)!=42 || session.readInt(pool2)!=42 || session.readInt(alias)!=17)
       return 5;
     }
+  Mem32 strings;
+  Compatibility::zString value{};
+  if(!strings.assignString(value,"scroll") || value.len!=6)
+    return 6;
+  auto* data = static_cast<char*>(strings.derefv(value.ptr,7));
+  if(!data || data[6]!=0 || !strings.assignString(value,{data+1,5}) ||
+     value.len!=5 || std::string_view(data,6)!=std::string_view("croll\0",6))
+    return 7;
+  if(!strings.assignString(value,{}) || value.len!=0 || *data!=0)
+    return 8;
+  if(!strings.assignString(value,"a longer name") || value.len!=13)
+    return 9;
+  auto invalid = value;
+  ++invalid.ptr;
+  if(strings.assignString(invalid,"bad") || invalid.ptr!=value.ptr+1 || invalid.len!=13)
+    return 10;
+  strings.free(value.ptr);
+  if(strings.assignString(value,"stale"))
+    return 11;
+  int32_t external = 123;
+  value.ptr = strings.pin(&external,sizeof(external));
+  if(strings.assignString(value,"x") || external!=123)
+    return 12;
   return 0;
   }

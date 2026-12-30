@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string_view>
 #include <vector>
 #include <cstdint>
 #include <functional>
@@ -62,6 +63,7 @@ class Mem32 {
     void    free (ptr32_t at);
 
     ptr32_t realloc(ptr32_t address, uint32_t size);
+    bool    assignString(Compatibility::zString& str, std::string_view text);
 
     auto        deref (ptr32_t address) -> std::tuple<void*, uint32_t>;
     const void* deref (ptr32_t address, uint32_t size);

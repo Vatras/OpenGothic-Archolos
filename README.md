@@ -40,6 +40,8 @@ Across all builds, we verified **223 of 227 checks (98.2%)**, including
 47 of 47 main quest scenarios. One starts from a StoryHelper checkpoint.
 We also test how the engine handles long queues of repeated NPC routine
 requests when loading older saves. These checks do not add quest credit.
+In a Linux test build, dismissing two types of summoned creatures no
+longer crashed the game. Persistence of summons still needs testing.
 
 On Linux we also checked that the active spell survives a restart on
 keys 0, 9 and 4, and that a spent scroll leaves no active selection.
