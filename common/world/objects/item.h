@@ -37,7 +37,8 @@ class Item : public Vob {
 
     void    setPosition  (float x,float y,float z);
     void    setDirection (float x,float y,float z);
-    void    setObjMatrix (const Tempest::Matrix4x4& m);
+    void    setObjMatrix (const Tempest::Matrix4x4& m, uint32_t mover = uint32_t(-1));
+    uint32_t moverId() const { return carriedBy; }
 
     bool    isMission() const;
     bool    isEquipped() const { return equipped>0; }
@@ -101,6 +102,7 @@ class Item : public Vob {
     std::shared_ptr<zenkit::IItem> hitem={};
     Tempest::Vec3                  pos={};
 
+    uint32_t                       carriedBy = uint32_t(-1);
     uint32_t                       amount   = 0;
     uint8_t                        equipped = 0;
     uint8_t                        itSlot   = NSLOT;

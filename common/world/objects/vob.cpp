@@ -137,7 +137,7 @@ namespace {
         : Vob(parent,owner,v,flags), instance(v.instance), initial(position()) {
         if(flags)
           if(auto* it = owner.addItem(v))
-            binding = it->handlePtr();
+            bind(*it);
         }
 
       void save(Serialize& out) const override {
@@ -147,7 +147,7 @@ namespace {
         auto h = binding.lock();
         auto id = h ? world.itmId(h.get()) : uint32_t(-1);
         auto* it = world.itmById(id);
-        if(!it || it->isDynamic())
+        if(!it || it->isDynamic() || it->moverId()!=vobObjectID)
           id = uint32_t(-1);
         out.setEntry("worlds/",out.worldName(),"/mobsi/",vobObjectID,"/movingItem");
         out.write(id);
@@ -162,10 +162,8 @@ namespace {
         if(fin.setEntry("worlds/",fin.worldName(),"/mobsi/",vobObjectID,"/movingItem")) {
           fin.read(index);
           auto* it = world.itmById(index);
-          if(it && !it->isDynamic() && it->clsId()==id && it->position()==position()) {
-            binding = it->handlePtr();
-            it->setObjMatrix(transform());
-            }
+          if(it && !it->isDynamic() && it->clsId()==id && it->position()==position())
+            bind(*it);
           return;
           }
         // Older saves may still have the item at its authored transform.
@@ -181,13 +179,18 @@ namespace {
           found = it;
           index = i;
           }
-        if(found!=nullptr) {
-          binding = found->handlePtr();
-          found->setObjMatrix(transform());
-          }
+        if(found!=nullptr)
+          bind(*found);
         }
 
     private:
+      void bind(Item& it) {
+        if(vobObjectID==uint32_t(-1) || it.moverId()!=uint32_t(-1) || it.isDynamic())
+          return;
+        binding = it.handlePtr();
+        it.setObjMatrix(transform(),vobObjectID);
+        }
+
       void moveEvent() override {
         auto h = binding.lock();
         if(!h)
@@ -198,8 +201,8 @@ namespace {
           index = world.itmId(h.get());
           it = world.itmById(index);
           }
-        if(it && !it->isDynamic())
-          it->setObjMatrix(transform());
+        if(it && it->moverId()==vobObjectID && !it->isDynamic())
+          it->setObjMatrix(transform(),vobObjectID);
         else
           binding.reset();
         }
