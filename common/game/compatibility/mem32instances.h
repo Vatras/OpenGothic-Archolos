@@ -371,8 +371,9 @@ struct zCView {
   int32_t VSIZEY;
   int32_t PPOSX;
   int32_t PPOSY;
-  float   PSIZEX;
-  float   PSIZEY;
+  // Scripts read pixel sizes as signed integers, just like pixel positions.
+  int32_t PSIZEX;
+  int32_t PSIZEY;
   int32_t FONT;
   int32_t FONTCOLOR;
   int32_t PX1;

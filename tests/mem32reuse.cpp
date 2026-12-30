@@ -1,5 +1,13 @@
 #include "game/compatibility/mem32.h"
 
+#include <cstddef>
+#include <type_traits>
+
+static_assert(std::is_same_v<decltype(Compatibility::zCView::PSIZEX), int32_t>);
+static_assert(std::is_same_v<decltype(Compatibility::zCView::PSIZEY), int32_t>);
+static_assert(offsetof(Compatibility::zCView, PSIZEX)==92);
+static_assert(offsetof(Compatibility::zCView, PSIZEY)==96);
+
 int main() {
   Mem32 memory;
   int reads = 0;
