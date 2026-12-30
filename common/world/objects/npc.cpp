@@ -4259,15 +4259,21 @@ bool Npc::drawWeaponBow() {
 bool Npc::drawMage(uint8_t slot) {
   if(!canSwitchWeapon())
     return false;
+  if(slot<3 || slot>10)
+    return false;
   Item* it = invent.currentSpell(uint8_t(slot-3));
   if(it==nullptr) {
     closeWeapon(false);
     return true;
     }
-  return drawSpell(it->spellId());
+  return drawSpellImpl(it->spellId(),slot);
   }
 
 bool Npc::drawSpell(int32_t spell) {
+  return drawSpellImpl(spell,Item::NSLOT);
+  }
+
+bool Npc::drawSpellImpl(int32_t spell, uint8_t slot) {
   if(mvAlgo.isFalling() || mvAlgo.isSwim() || bodyStateMasked()==BS_CASTING)
     return false;
   auto weaponSt=weaponState();
@@ -4282,7 +4288,14 @@ bool Npc::drawSpell(int32_t spell) {
   if(!visual.startAnim(*this,WeaponState::Mage))
     return false;
 
-  invent.switchActiveSpell(spell,*this);
+  // A rune and a scroll can cast the same spell. A shortcut selects
+  // the item in that slot, while script calls only supply the spell ID.
+  if(slot==Item::NSLOT) {
+    invent.switchActiveSpell(spell,*this);
+    } else {
+    invent.switchActiveWeapon(*this,slot);
+    invent.updateRuneView(*this);
+    }
   hnpc->weapon = 7;
 
   updateWeaponSkeleton();
