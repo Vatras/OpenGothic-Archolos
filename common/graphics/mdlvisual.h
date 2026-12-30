@@ -85,6 +85,7 @@ class MdlVisual final {
 
     bool                           isStanding() const;
 
+    const Animation::Sequence*     solveAnim(AnimationSolver::Anim a, WeaponState st, WalkBit wlk) const;
     bool                           hasAnim(AnimationSolver::Anim a, WeaponState st, WalkBit wlk) const;
     bool                           hasAnim(std::string_view scheme) const;
 

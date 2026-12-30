@@ -1690,6 +1690,25 @@ bool Npc::implGoTo(uint64_t dt, float destDist) {
   return false;
   }
 
+bool Npc::tryMeleeStrafe() {
+  // Two duelists in reach may keep discarding the same swing across a corner.
+  if(!owner.script().hasDma() || currentTarget->isPlayer() || currentTarget->target()!=this ||
+     !isHuman() || !currentTarget->isHuman() || !isStanding() || !currentTarget->isStanding() ||
+     !go2.empty() || wayPath.first()!=nullptr || interactive()!=nullptr ||
+     qDistTo(*currentTarget)>250.f*250.f || std::abs(position().y-currentTarget->position().y)>25.f)
+    return false;
+
+  for(auto anim : {Anim::MoveR,Anim::MoveL}) {
+    if(!mvAlgo.canStrafePastObstacle(anim,*currentTarget) || !setAnim(anim))
+      continue;
+    visual.setAnimRotate(*this,0);
+    fghAlgo.onClearTarget(); // Re-evaluate the combo from the new position.
+    implFaiWait(std::max<uint64_t>(1,visual.pose().animationTotalTime()));
+    return true;
+    }
+  return false;
+  }
+
 bool Npc::seekFiringPosition() {
   // A sidestep rarely clears the wall of a building. Follow the waynet only
   // as far as the first point with a clear shot at the stationary opponent.
@@ -1876,8 +1895,8 @@ bool Npc::implAttack(uint64_t dt) {
     else if(ws==WeaponState::Fist || ws==WeaponState::W1H || ws==WeaponState::W2H) {
       const auto hit = owner.physic()->ray(this->collosionCenter(),currentTarget->collosionCenter());
       if(hit.hasCol) {
-        // blocked by wall
-        fghAlgo.consumeAction();
+        if(!tryMeleeStrafe())
+          fghAlgo.consumeAction();
         return true;
         }
       const auto atkType = (ws==WeaponState::Fist) ? Anim::Attack : ani[act-FightAlgo::MV_ATTACK];
