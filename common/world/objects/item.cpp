@@ -145,6 +145,7 @@ bool Item::isTorchBurn() const {
   }
 
 void Item::setPosition(float x, float y, float z) {
+  carriedBy = uint32_t(-1);
   pos={x,y,z};
   updateMatrix();
   }
@@ -152,7 +153,8 @@ void Item::setPosition(float x, float y, float z) {
 void Item::setDirection(float, float, float) {
   }
 
-void Item::setObjMatrix(const Tempest::Matrix4x4 &m) {
+void Item::setObjMatrix(const Tempest::Matrix4x4 &m, uint32_t mover) {
+  carriedBy = mover;
   pos.x = m.at(3,0);
   pos.y = m.at(3,1);
   pos.z = m.at(3,2);
@@ -176,11 +178,14 @@ void Item::setAsEquipped(bool e) {
   }
 
 void Item::setPhysicsEnable(World& world) {
+  carriedBy = uint32_t(-1);
   setPhysicsEnable(visual);
   world.invalidateVobIndex();
   }
 
 void Item::setPhysicsDisable() {
+  // Pickup and telekinesis take control even before the first movement.
+  carriedBy = uint32_t(-1);
   physic = DynamicWorld::Item();
   world.invalidateVobIndex();
   }

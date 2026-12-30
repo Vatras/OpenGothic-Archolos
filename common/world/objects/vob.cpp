@@ -1,5 +1,8 @@
 #include "vob.h"
 
+#include "game/gamescript.h"
+#include "world/objects/item.h"
+
 #include <Tempest/Log>
 #include <Tempest/Vec>
 
@@ -126,6 +129,91 @@ void Vob::recalculateTransform() {
   }
 
 
+namespace {
+  // The scene graph owns a transform, while WorldObjects owns the takeable item.
+  class MovingItemNode final : public Vob {
+    public:
+      MovingItemNode(Vob* parent, World& owner, const zenkit::VItem& v, Flags flags)
+        : Vob(parent,owner,v,flags), instance(v.instance), initial(position()) {
+        if(flags)
+          if(auto* it = owner.addItem(v))
+            bind(*it);
+        }
+
+      void save(Serialize& out) const override {
+        Vob::save(out);
+        // Keep the original VOB record intact. An explicit missing binding
+        // prevents a dropped copy from taking the place of a collected item.
+        auto h = binding.lock();
+        auto id = h ? world.itmId(h.get()) : uint32_t(-1);
+        auto* it = world.itmById(id);
+        if(!it || it->isDynamic() || it->moverId()!=vobObjectID)
+          id = uint32_t(-1);
+        out.setEntry("worlds/",out.worldName(),"/mobsi/",vobObjectID,"/movingItem");
+        out.write(id);
+        }
+
+      void load(Serialize& fin) override {
+        binding.reset();
+        Vob::load(fin);
+        const size_t id = world.script().findSymbolIndex(instance);
+        if(id==size_t(-1))
+          return;
+        if(fin.setEntry("worlds/",fin.worldName(),"/mobsi/",vobObjectID,"/movingItem")) {
+          fin.read(index);
+          auto* it = world.itmById(index);
+          if(it && !it->isDynamic() && it->clsId()==id && it->position()==position())
+            bind(*it);
+          return;
+          }
+        // Older saves may still have the item at its authored transform.
+        // Never reconstruct a collected item or guess between stacked copies.
+        Item* found = nullptr;
+        for(uint32_t i=0; auto* it = world.itmById(i); ++i) {
+          if(it->clsId()!=id || it->isDynamic())
+            continue;
+          if(it->position()!=initial && it->position()!=position())
+            continue;
+          if(found!=nullptr)
+            return;
+          found = it;
+          index = i;
+          }
+        if(found!=nullptr)
+          bind(*found);
+        }
+
+    private:
+      void bind(Item& it) {
+        if(vobObjectID==uint32_t(-1) || it.moverId()!=uint32_t(-1) || it.isDynamic())
+          return;
+        binding = it.handlePtr();
+        it.setObjMatrix(transform(),vobObjectID);
+        }
+
+      void moveEvent() override {
+        auto h = binding.lock();
+        if(!h)
+          return;
+        auto* it = world.itmById(index);
+        if(it==nullptr || it->handlePtr()!=h) {
+          // Removing another world item can reorder the array.
+          index = world.itmId(h.get());
+          it = world.itmById(index);
+          }
+        if(it && it->moverId()==vobObjectID && !it->isDynamic())
+          it->setObjMatrix(transform(),vobObjectID);
+        else
+          binding.reset();
+        }
+
+      std::string instance;
+      Tempest::Vec3 initial;
+      std::weak_ptr<zenkit::IItem> binding;
+      uint32_t index = 0;
+    };
+  }
+
 std::unique_ptr<Vob> Vob::load(Vob* parent, World& world, const zenkit::VirtualObject& vob, Flags flags) {
   switch(vob.type) {
     case zenkit::VirtualObjectType::UNKNOWN:
@@ -196,6 +284,11 @@ std::unique_ptr<Vob> Vob::load(Vob* parent, World& world, const zenkit::VirtualO
       return std::unique_ptr<Vob>(new Vob(parent,world,vob,flags));
       }
     case zenkit::VirtualObjectType::oCItem: {
+      if(parent && world.script().hasDma()) {
+        for(auto* a=parent; a; a=a->parent)
+          if(a->vobType==zenkit::VirtualObjectType::zCMover)
+            return std::make_unique<MovingItemNode>(parent,world,reinterpret_cast<const zenkit::VItem&>(vob),flags);
+        }
       if(flags)
         world.addItem(reinterpret_cast<const zenkit::VItem&>(vob));
       // FIXME
