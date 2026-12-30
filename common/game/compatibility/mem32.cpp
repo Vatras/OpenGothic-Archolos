@@ -325,6 +325,42 @@ Mem32::Region* Mem32::implAlloc(uint32_t size) {
   return nullptr;
   }
 
+bool Mem32::assignString(Compatibility::zString& str, std::string_view text) {
+  if(text.size()>INT32_MAX)
+    return false;
+
+  // A script can leave a stale or borrowed pointer in a string. Never
+  // reallocate a mapped region, an interior address or the descriptor itself.
+  const auto old = str.ptr;
+  const auto size = uint32_t(text.size()+1);
+  auto* block = old==0 ? nullptr : implTranslate(old);
+  if(old!=0) {
+    if(!block || block->address!=old || block->status!=S_Allocated || !block->real)
+      return false;
+    if(uintptr_t(&str)>=uintptr_t(block->real) && uintptr_t(&str)-uintptr_t(block->real)<block->size)
+      return false;
+    }
+
+  // Keep the source alive until the copy completes, including self-assignment.
+  const auto ptr = block && size<=block->size ? old : alloc(size);
+  if(!ptr)
+    return false;
+  auto* dst = static_cast<char*>(derefv(ptr, size));
+  if(!dst) {
+    if(ptr!=old)
+      free(ptr);
+    return false;
+    }
+  if(!text.empty())
+    std::memmove(dst, text.data(), text.size());
+  dst[text.size()] = 0;
+  str.ptr = ptr;
+  str.len = int32_t(text.size());
+  if(old!=0 && old!=ptr)
+    free(old);
+  return true;
+  }
+
 Mem32::ptr32_t Mem32::realloc(ptr32_t address, uint32_t size) {
   size = ((size+memAlign-1)/memAlign)*memAlign;
   if(implRealloc(address,size))
