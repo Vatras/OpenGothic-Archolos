@@ -1379,6 +1379,11 @@ bool GameScript::acceptEnemy(Npc& observer, Npc& candidate) {
   return !dma || dma->acceptEnemy(observer, candidate);
   }
 
+void GameScript::dmaCameraChanged(uint32_t id, bool active) {
+  if(dma)
+    dma->cameraChanged(id,active);
+  }
+
 void GameScript::dmaItemTaken(Item& item) {
   if(dma)
     dma->eventItemTaken(item);

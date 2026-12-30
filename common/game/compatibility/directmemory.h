@@ -30,6 +30,7 @@ class DirectMemory {
     int         processLockSpell(Npc& player, zenkit::DaedalusSymbol* fn, int mana);
     bool        acceptEnemy(Npc& observer, Npc& candidate);
     void        eventItemTaken(Item& item);
+    void        cameraChanged(uint32_t id, bool active);
     void        clearMovers();
     void        musicZoneChanged(std::string_view theme);
     int32_t     worldPointer() const { return int32_t(memGame._ZCSESSION_WORLD); }
@@ -213,6 +214,7 @@ class DirectMemory {
     zenkit::DaedalusSymbol*              zoneHook        = nullptr;
     zenkit::DaedalusSymbol*              itemTaken       = nullptr;
     bool                                 dispatchingItem = false;
+    bool                                 dispatchingCamera = false;
     bool                                 registerDamageHook(int address, const zenkit::DaedalusSymbol& fn);
     enum DamagePhase : uint8_t { BeforeDamage, AfterDamage, FallDamage, ChangeAttribute, PhaseCount };
     std::array<std::vector<uint32_t>, PhaseCount> damageHooks;

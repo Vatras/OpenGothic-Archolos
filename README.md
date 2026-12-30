@@ -66,6 +66,9 @@ out of the way while reading an entry and return when it closes. All six
 Linux display checks passed with the fix. These checks leave the quest
 counts unchanged.
 
+A Linux test build restored saving after two table games. We still need
+to verify every game from start to finish.
+
 For Chapters 2–5 we count a quest once after verifying one ending and its
 journal entries across a save, quit and restart.
 

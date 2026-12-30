@@ -3,6 +3,8 @@
 #include <Tempest/Log>
 #include <cassert>
 #include "game/definitions/cameradefinitions.h"
+#include "game/gamescript.h"
+#include "world/world.h"
 #include "utils/dbgpainter.h"
 #include "gothic.h"
 
@@ -168,6 +170,7 @@ void CsCamera::onTrigger(const TriggerEvent& evt) {
     camera.setPosition(cPos);
     camera.setAngles(spin(cPos));
     }
+  world.script().dmaCameraChanged(vobObjectID,true);
   }
 
 void CsCamera::onUntrigger(const TriggerEvent& evt) {
@@ -188,6 +191,7 @@ void CsCamera::onUntrigger(const TriggerEvent& evt) {
     camera.setMarvinMode(Camera::M_Free);
     }
 
+  world.script().dmaCameraChanged(vobObjectID,false);
   if(Gothic::inst().isBenchmarkMode())
     Gothic::inst().onBenchmarkFinished();
   }
