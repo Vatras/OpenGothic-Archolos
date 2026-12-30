@@ -2103,6 +2103,41 @@ void DirectMemory::setupUtilityFunctions() {
     });
   }
 
+void DirectMemory::cameraChanged(uint32_t id, bool active) {
+  if(dispatchingCamera || id==uint32_t(-1))
+    return;
+  using Type = zenkit::DaedalusDataType;
+  auto* enter = vm.find_symbol_by_name("ZCCSCAMERA__ONTRIGGER_HOOK");
+  auto* leave = vm.find_symbol_by_name("ZCCSCAMERA__ONUNTRIGGER_HOOK");
+  auto* eax   = vm.find_symbol_by_name("EAX");
+  if(!eax || eax->type()!=Type::INT || eax->is_const() || eax->is_member() || eax->count()!=1)
+    return;
+  for(auto* f : {enter,leave})
+    if(!f || f->type()!=Type::FUNCTION || f->count()!=0 || f->has_return() || !f->is_const() || f->is_external())
+      return;
+
+  // This pair compares camera identities in EAX. Use the same nonzero
+  // token for both notifications without passing a native pointer.
+  const auto saved = eax->get_int();
+  const auto self  = vm.global_self()->get_instance();
+  const auto other = vm.global_other()->get_instance();
+  const auto item  = vm.global_item()->get_instance();
+  const auto gi    = vm.unsafe_get_gi();
+  dispatchingCamera = true;
+  try {
+    eax->set_int(int32_t(id+1u));
+    vm.invoke_queued(active ? enter : leave, [] {});
+    } catch(const std::exception& e) {
+    Log::e("Camera hook failed: ", e.what());
+    }
+  vm.unsafe_set_gi(gi);
+  vm.global_item()->set_instance(item);
+  vm.global_other()->set_instance(other);
+  vm.global_self()->set_instance(self);
+  eax->set_int(saved);
+  dispatchingCamera = false;
+  }
+
 void DirectMemory::musicZoneChanged(std::string_view theme) {
   if(!zoneHook || theme.empty() || theme.size()>4096)
     return;

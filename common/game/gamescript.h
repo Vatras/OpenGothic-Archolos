@@ -100,6 +100,7 @@ class GameScript final {
     bool             isLockSpell(int32_t spellId) const;
     bool             acceptEnemy(Npc& observer, Npc& candidate);
     void             dmaItemTaken(Item& item);
+    void             dmaCameraChanged(uint32_t id, bool active);
     void             musicZoneChanged(std::string_view theme);
     int32_t dmaWorldPointer() const;
     void    clearMovers();
