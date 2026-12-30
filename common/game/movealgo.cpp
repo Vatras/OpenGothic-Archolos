@@ -255,9 +255,10 @@ bool MoveAlgo::implTick(uint64_t dt, MvFlags moveFlg) {
     return true;
     }
 
-  // A scripted relocation can leave a diver on dry ground.
+  // A scripted relocation can leave a diver on dry ground. A blocked
+  // surface under a rock returns the same depth as a miss, so exclude it.
   if(flags==Dive && npc.isPlayer() && !npc.isDown() && npc.world().script().hasDma() &&
-     waterRay(npc.position())==-std::numeric_limits<float>::infinity()) {
+     waterRay(npc.position())==-std::numeric_limits<float>::infinity() && !cacheW.surfaceBlocked) {
     bool valid = false;
     const auto floor = dropRay(npc.position(),valid);
     if(valid && std::abs(npc.position().y-floor)<=stepHeight()) {
