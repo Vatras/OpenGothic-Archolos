@@ -49,6 +49,8 @@ within the chapter. Two more passed later. Chapter 2 had 49 of 52 confirmed
 within the chapter and one more later. The Chapter 4 total includes quests
 we finished in Chapter 5. We also verified that a transformation
 spell preserves what the player learned in earlier conversations.
+A Linux test also confirmed that a scripted conversation could start
+beyond the usual 20 metre interaction range.
 On Linux a targeted spell hit an obstacle that lacked the requested
 attachment point. The path stayed open after a save and restart.
 
