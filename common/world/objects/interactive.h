@@ -58,6 +58,7 @@ class Interactive : public Vob {
     bool                setMobState(std::string_view scheme,int32_t st) override;
     void                emitTriggerEvent(TriggerEvent::Type type, const Npc& actor) const;
     void                emitSoundEffect(std::string_view sound, float range, bool freeSlot);
+    void                previewBoardCell(int cell);
     std::string_view    schemeName() const;
     std::string_view    posSchemeName() const;
 
@@ -178,6 +179,8 @@ class Interactive : public Vob {
 
     uint64_t            waitAnim      = 0;
     bool                animChanged   = false;
+
+    int                 previewCell   = -1;
 
     std::vector<Pos>    attPos;
     ObjVisual           visual;

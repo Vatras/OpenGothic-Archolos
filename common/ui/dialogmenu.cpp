@@ -9,6 +9,8 @@
 #include "utils/gthfont.h"
 #include "utils/string_frm.h"
 #include "world/objects/npc.h"
+#include "world/objects/interactive.h"
+#include "game/compatibility/boardpreview.h"
 #include "world/world.h"
 #include "gothic.h"
 #include "inventorymenu.h"
@@ -434,6 +436,8 @@ void DialogMenu::onDoneText() {
   }
 
 void DialogMenu::close() {
+  if(pl && pl->interactive())
+    pl->interactive()->previewBoardCell(-1);
   previewedChoice = 0;
   auto prevPl  = pl;
   auto prevNpc = other;
@@ -655,6 +659,14 @@ void DialogMenu::previewSelection() {
   if(previewedChoice==entry.scriptFn)
     return;
   previewedChoice = entry.scriptFn;
+  // Empty cells form a sparse menu. Resolve the cell from the option
+  // without invoking its action or changing the board.
+  auto* table = pl->interactive();
+  auto& script = pl->world().script();
+  if(table && table->schemeName()=="TTT" && script.hasDma()) {
+    auto* fn = script.findSymbol(size_t(entry.scriptFn));
+    table->previewBoardCell(fn ? BoardPreview::cell(fn->name()) : -1);
+    }
   pl->world().script().previewDialogChoice(entry,*pl,*other);
   }
 
@@ -667,6 +679,8 @@ void DialogMenu::onSelect() {
     // Navigation and confirmation can arrive in the same frame.
     previewSelection();
     previewedChoice = 0;
+    if(pl && pl->interactive())
+      pl->interactive()->previewBoardCell(-1);
     onEntry(choice[dlgSel]);
     choiceAnimTime = dlgAnimation ? ANIM_TIME : 0;
     }

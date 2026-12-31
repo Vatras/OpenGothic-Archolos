@@ -1,4 +1,5 @@
 #include "interactive.h"
+#include "game/compatibility/boardpreview.h"
 
 #include <Tempest/Painter>
 #include <Tempest/Log>
@@ -214,6 +215,21 @@ void Interactive::drawVobRay(DbgPainter& p, const Npc& npc) const {
     p.setPen(Tempest::Color(1,1,0));
     p.drawLine(head+dir*tHit, at);
     }
+  }
+
+void Interactive::previewBoardCell(int cell) {
+  if(schemeName()!="TTT")
+    return;
+  BoardPreview::update(previewCell,cell,[this](int n, bool show) {
+    string_frm place("R_PLACE_X_",n);
+    string_frm reset("R_PLACE_X_",n,"_RESTART");
+    if(!visual.hasAnim(reset) || (show && !visual.hasAnim(place)))
+      return false;
+    if(visual.startAnimAndGet(show ? place : reset,world.tickCount(),true)==nullptr)
+      return false;
+    animChanged = true;
+    return true;
+    });
   }
 
 void Interactive::resetPositionToTA(int32_t state) {
@@ -863,6 +879,8 @@ bool Interactive::detach(Npc &npc, bool quick) {
           if(sq==nullptr)
             return false;
           }
+        if(npc.isPlayer())
+          previewBoardCell(-1);
         i.user       = nullptr;
         i.started    = (canQuitAtState(npc,state) || !quick) ? NotStarted : Quit;
         i.attachMode = false;
