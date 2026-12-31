@@ -521,6 +521,7 @@ class Npc final {
     bool      implGoTo   (uint64_t dt);
     bool      implGoTo   (uint64_t dt, float destDist);
     bool      implAttack (uint64_t dt);
+    bool      tryMeleeStrafe();
     bool      seekFiringPosition();
     bool      implAiTick (uint64_t dt);
     void      implAiWait (uint64_t dt);
@@ -632,6 +633,8 @@ class Npc final {
     AiState                        aiState;
     bool                           stateEnding = false;
     bool                           portalLanding = false;
+    uint8_t                        meleeStrafes = 0;
+    Tempest::Vec3                  lastMeleeStrafe = {};
     const WayPoint*                watchedPoint = nullptr;
     Tempest::Vec3                  watchedPos = {};
     uint64_t                       stationaryMs = 0;

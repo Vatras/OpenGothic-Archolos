@@ -222,14 +222,13 @@ void FightAlgo::consumeAction() {
 
 void FightAlgo::onClearTarget() {
   queueId = zenkit::FightAiMove::NOP;
-  tr[0]   = MV_NULL;
+  for(auto& i:tr)
+    i = MV_NULL;
   }
 
 void FightAlgo::onTakeHit() {
   hitFlg = true;
-  for(auto& i:tr)
-    i = MV_NULL;
-  queueId = zenkit::FightAiMove::NOP;
+  onClearTarget();
   }
 
 float FightAlgo::qDistTo(const Npc& npc, const Npc& tg) const {

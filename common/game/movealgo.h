@@ -92,6 +92,7 @@ class MoveAlgo final {
     bool    canFallByGravity() const;
 
     bool    checkLastBounce() const;
+    bool    canStrafePastObstacle(AnimationSolver::Anim anim, const Npc& target) const;
 
   private:
     void    tickMobsi (uint64_t dt);

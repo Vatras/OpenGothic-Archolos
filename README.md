@@ -90,7 +90,10 @@ verify that route's entry conditions through normal play. We also tested a
 late fight where an opponent could keep targeting a protected character.
 In a test build we verified the switch to the player and the conversation
 after a knockout. We shortened the fight for the conversation test.
-Full duels under normal play conditions are still pending.
+In two saved fights where scenery blocked both fighters, they resumed
+fighting on their own after the sidestep fix. These diagnostic saves
+lacked script timers, so full duels under normal play conditions are
+still pending.
 
 We use separate saves for different routes. Some tests use travel
 shortcuts, extra supplies, damage protection or simulated hits. In Chapter 5, we repeated a section

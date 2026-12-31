@@ -636,6 +636,44 @@ void MoveAlgo::applyRotation(Tempest::Vec3& out, const Tempest::Vec3& dpos, floa
   out.z = (dpos.x*s+dpos.z*c);
   }
 
+bool MoveAlgo::canStrafePastObstacle(AnimationSolver::Anim anim, const Npc& target) const {
+  if(flags!=Run)
+    return false;
+  const auto* seq = npc.visual.solveAnim(anim,npc.weaponState(),npc.walkMode());
+  if(!seq || !seq->data || !seq->data->hasMoveTr || !(seq->totalTime()>0.f))
+    return false;
+
+  // Use the animation's actual stride, including the actor's speed multiplier.
+  Tempest::Vec3 step;
+  applyRotation(step,seq->speed(0,uint64_t(seq->totalTime())));
+  step.y = 0.f;
+  const float distance = step.length();
+  if(!(distance>=10.f && distance<=300.f))
+    return false;
+
+  auto* physics = npc.world().physic();
+  const auto from = npc.collosionCenter();
+  if(physics->ray(from,from+step).hasCol)
+    return false;
+
+  // A corner can expose the opponent only briefly during the strafe.
+  // Check footing and clearance along the entire stride even in that case.
+  const auto to = target.collosionCenter();
+  const int samples = int(std::ceil(distance/25.f));
+  bool exposed = false;
+  for(int i=1;i<=samples;++i) {
+    const auto offset = step*(float(i)/float(samples));
+    const auto point = npc.position()+offset;
+    const auto floor = physics->landRay(point+Tempest::Vec3(0,20,0),40.f);
+    if(!floor.hasCol || floor.movable || floor.surfaceNormal.y<0.7f ||
+       std::abs(floor.v.y-point.y)>10.f || !npc.testMove(point))
+      return false;
+    if(!exposed && !physics->ray(from+offset,to).hasCol)
+      exposed = true;
+    }
+  return exposed;
+  }
+
 Tempest::Vec3 MoveAlgo::animMoveSpeed(uint64_t dt) const {
   auto dp = npc.animMoveSpeed(dt);
   Tempest::Vec3 ret;

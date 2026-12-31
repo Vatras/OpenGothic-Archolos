@@ -595,8 +595,12 @@ bool MdlVisual::hasAnim(std::string_view scheme) const {
   return solver.solveFrm(scheme)!=nullptr || solver.solveBlend(scheme)!=nullptr;
   }
 
+const Animation::Sequence* MdlVisual::solveAnim(AnimationSolver::Anim a, WeaponState st, WalkBit wlk) const {
+  return solver.solveAnim(a,st,wlk,*skInst);
+  }
+
 bool MdlVisual::hasAnim(AnimationSolver::Anim a, WeaponState st, WalkBit wlk) const {
-  return solver.solveAnim(a,st,wlk,*skInst)!=nullptr;
+  return solveAnim(a,st,wlk)!=nullptr;
   }
 
 const Animation::Sequence* MdlVisual::startAnimAndGet(std::string_view name, uint64_t tickCount, bool forceAnim) {
