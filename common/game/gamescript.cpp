@@ -3296,6 +3296,10 @@ void GameScript::ai_waittillend(std::shared_ptr<zenkit::INpc> npcRef, std::share
     npc->aiWaitTillEnd(*other);
   }
 
+bool GameScript::worldTimeHeld() const {
+  return dma && dma->worldTimeHeld();
+  }
+
 bool GameScript::dmaTrialogFinishPending() const {
   return dma && dma->trialogFinishPending();
   }

@@ -844,8 +844,7 @@ void DirectMemory::setupEngineMemory() {
   const ptr32_t AMBIENTVOBSENABLED = 9079488;
   mem32.alloc(AMBIENTVOBSENABLED, 4, "AMBIENTVOBSENABLED");
 
-  const ptr32_t GAME_HOLDTIME_ADDRESS = 11208840;
-  mem32.alloc(GAME_HOLDTIME_ADDRESS, 4, "GAME_HOLDTIME_ADDRESS"); // need to investigate how exactly it affects game
+  mapWorldTimeHold(mem32, holdTime);
 
   if(auto p = mem32.deref<std::array<ptr32_t,6>>(OCNPCFOCUS__FOCUSLIST_G2)) {
     gameScript.focusMage();

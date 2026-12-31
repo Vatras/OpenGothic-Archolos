@@ -347,9 +347,12 @@ void GameSession::tick(uint64_t dt) {
 
   ticks+=dt;
 
-  uint64_t add = dt*multTime + wrldTimePart;
-  wrldTimePart = add%divTime;
-  wrldTime.addMilis(add/divTime);
+  // Scripts may hold the time of day while animations and script timers keep running.
+  if(!vm->worldTimeHeld()) {
+    uint64_t add = dt*multTime + wrldTimePart;
+    wrldTimePart = add%divTime;
+    wrldTime.addMilis(add/divTime);
+    }
 
   vm->tick(dt);
   wrld->tick(dt);
