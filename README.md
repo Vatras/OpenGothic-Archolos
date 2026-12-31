@@ -93,10 +93,12 @@ verify that route's entry conditions through normal play. We also tested a
 late fight where an opponent could keep targeting a protected character.
 In a test build we verified the switch to the player and the conversation
 after a knockout. We shortened the fight for the conversation test.
-In two saved fights where scenery blocked both fighters, they resumed
-fighting on their own after the sidestep fix. These diagnostic saves
-lacked script timers, so full duels under normal play conditions are
-still pending.
+Two fights that stalled behind obstacles resumed after the sidestep
+fix. We also reproduced a stall on stairs with the fighters 29 cm
+apart in height. Allowing a 30 cm difference let one fighter step
+sideways on level ground and resume the fight. These diagnostic saves
+lacked script timers. Full duels under normal play conditions are still
+pending. The Chapter 6 count remains **3/3**.
 
 We use separate saves for different routes. Some tests use travel
 shortcuts, extra supplies, damage protection or simulated hits. In Chapter 5, we repeated a section
