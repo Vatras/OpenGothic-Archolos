@@ -16,6 +16,9 @@ using Damage = DamageCalculator::Damage;
 
 auto GameScript::damageValue(Npc& attacker, Npc& victim, const Bullet* bullet, bool spell, int32_t spellId,
                              Damage& damage, CollideMask mask, bool& dontKill) -> DamageCalculator::Val {
+  // Projectile damage already includes the spell level. Hooks edit a per-hit copy.
+  if(bullet != nullptr)
+    damage = bullet->damage();
   if(dma)
     return dma->damageValue(attacker, victim, bullet, spell, spellId, damage, mask, dontKill);
   return DamageCalculator::damageValue(attacker, victim, bullet, spell, damage, mask);
@@ -187,7 +190,7 @@ auto DirectMemory::damageValue(Npc& attacker, Npc& victim, const Bullet* bullet,
   const auto values = field("ARYDAMAGE", sizeof(damage.val));
   float      total  = 0;
   for(uint32_t i=0;i<zenkit::DamageType::NUM;++i) {
-    const auto v = bullet ? bullet->damage().val[i] : (spell ? damage[i] : attacker.handle().damage[i]);
+    const auto v = (bullet || spell) ? damage[i] : attacker.handle().damage[i];
     total += float(v);
     if(values)
       mem32.writeInt(values + 4 * i, v);
