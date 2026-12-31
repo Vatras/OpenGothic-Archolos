@@ -1761,6 +1761,7 @@ bool Npc::implAttack(uint64_t dt) {
   if(currentTarget->isDown()){
     // NOTE: don't clear internal target, to make scripts happy
     // currentTarget=nullptr;
+    meleeStrafes = 0;
     fghAlgo.onClearTarget();
     return false;
     }
@@ -3446,6 +3447,8 @@ bool Npc::startState(ScriptFn id, std::string_view wp, gtime endTime, bool noFin
 void Npc::clearState(bool noFinalize) {
   if(aiState.funcIni.isValid() && aiState.started) {
     if(!noFinalize && !stateEnding) {
+      // A surviving fall skips finalization and keeps the current fight.
+      meleeStrafes = 0;
       struct EndGuard {
         bool& ending;
         ~EndGuard() { ending=false; }
@@ -3458,7 +3461,6 @@ void Npc::clearState(bool noFinalize) {
     visual.stopItemStateAnim(*this);
     }
   aiState = AiState();
-  meleeStrafes = 0;
   }
 
 bool Npc::isPlayerEnabledState(const ::AiState& st) const {
