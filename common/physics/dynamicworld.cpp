@@ -1,6 +1,7 @@
 #include "dynamicworld.h"
 
 #include "collisionworld.h"
+#include "npcbounds.h"
 #include "physicmeshshape.h"
 #include "physicvbo.h"
 #include "graphics/mesh/skeleton.h"
@@ -872,8 +873,9 @@ DynamicWorld::NpcItem DynamicWorld::addGhostObj(const Skeleton* src) {
     min = src->bboxCol[0];
     max = src->bboxCol[1];
 
-    min.y += src->rootTr.y;
-    max.y += src->rootTr.y;
+    const float offset = NpcBounds::verticalOffset(src->rootTr.y, min.y, max.y);
+    min.y += offset;
+    max.y += offset;
     }
   auto obj = npcList->create(min,max);
   return NpcItem(this,std::move(obj));

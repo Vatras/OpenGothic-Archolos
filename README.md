@@ -108,7 +108,9 @@ to check the later crossing by a companion on that same route.
 
 The Chapter 5 count remains **23/23**. Retesting one of those quests
 revealed a portal that immediately sent the player back. With the fix,
-the same movement took the player through the portal once.
+the same movement took the player through the portal once. We also found
+a fight where an ally kept aiming below a zombie’s feet. After correcting
+the collision bounds, the ally could land hits again.
 
 Even at 100%, other choices, optional events and uninterrupted
 playthroughs still need testing.
