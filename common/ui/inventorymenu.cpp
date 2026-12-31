@@ -106,7 +106,7 @@ void InventoryMenu::close() {
       Gothic::inst().emitGlobalSound("INV_CLOSE");
     }
   renderer.reset(true);
-  takeTimer.stop();
+  stopTakingItems();
   state  = State::Closed;
   }
 
@@ -355,8 +355,7 @@ void InventoryMenu::keyRepeatEvent(KeyEvent& e) {
   }
 
 void InventoryMenu::keyUpEvent(KeyEvent&) {
-  takeTimer.stop();
-  lootMode = LootMode::Normal;
+  stopTakingItems();
   }
 
 void InventoryMenu::mouseDownEvent(MouseEvent &e) {
@@ -377,8 +376,7 @@ void InventoryMenu::mouseDownEvent(MouseEvent &e) {
   }
 
 void InventoryMenu::mouseUpEvent(MouseEvent&) {
-  takeTimer.stop();
-  takeCount=0;
+  stopTakingItems();
   }
 
 void InventoryMenu::mouseWheelEvent(MouseEvent &e) {
@@ -486,6 +484,12 @@ void InventoryMenu::onItemAction(uint8_t slotHint) {
     takeTimer.start(200);
     onTakeStuff();
     }
+  }
+
+void InventoryMenu::stopTakingItems() {
+  takeTimer.stop();
+  takeCount = 0;
+  lootMode  = LootMode::Normal;
   }
 
 void InventoryMenu::onTakeStuff() { 
