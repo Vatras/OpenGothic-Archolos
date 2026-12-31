@@ -1691,7 +1691,10 @@ bool Npc::implGoTo(uint64_t dt, float destDist) {
   }
 
 bool Npc::tryMeleeStrafe() {
-  // Two duelists in reach may keep discarding the same swing across a corner.
+  // A corner can hide the opponent again by the end of the animation.
+  // Limit retries until a swing starts or the target changes.
+  if(meleeStrafes>=2)
+    return false;
   if(!owner.script().hasDma() || currentTarget->isPlayer() || currentTarget->target()!=this ||
      !isHuman() || !currentTarget->isHuman() || !isStanding() || !currentTarget->isStanding() ||
      !go2.empty() || wayPath.first()!=nullptr || interactive()!=nullptr ||
@@ -1702,6 +1705,7 @@ bool Npc::tryMeleeStrafe() {
     if(!mvAlgo.canStrafePastObstacle(anim,*currentTarget) || !setAnim(anim))
       continue;
     visual.setAnimRotate(*this,0);
+    ++meleeStrafes;
     fghAlgo.onClearTarget(); // Re-evaluate the combo from the new position.
     implFaiWait(std::max<uint64_t>(1,visual.pose().animationTotalTime()));
     return true;
@@ -1901,6 +1905,8 @@ bool Npc::implAttack(uint64_t dt) {
         }
       const auto atkType = (ws==WeaponState::Fist) ? Anim::Attack : ani[act-FightAlgo::MV_ATTACK];
       const bool atk     = doAttack(atkType, BS_HIT);
+      if(atk)
+        meleeStrafes = 0;
 
       if(atk || mvAlgo.isSwim() || mvAlgo.isDive()) {
         uint64_t aniTime = visual.pose().atkTotalTime()+1;
@@ -3557,6 +3563,7 @@ void Npc::setTarget(Npc *t) {
     return;
 
   currentTarget = t;
+  meleeStrafes = 0;
   if(!go2.empty() && !isPlayer())
     clearGoTo();
   }
