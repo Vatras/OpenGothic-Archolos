@@ -19,10 +19,16 @@ void InstanceHandles::setup() {
   mem.setCallbackR(Mem32::Type::instanceHandle,[this](Slot& s, uint32_t i) {
     fill(s,i);
     });
-  // the scripts do not change a character through its handle
   mem.setCallbackW(Mem32::Type::instanceHandle,[this](Slot& s, uint32_t i) {
-    if(sync && i<entries.size() && entries[i].inst!=nullptr)
-      sync(s.raw,*entries[i].inst,true);
+    if(i >= entries.size() || !entries[i].inst)
+      return;
+    if(attributeOffset != 0) {
+      // Mem32 refreshes the slot immediately before a partial write.
+      if(auto* npc = dynamic_cast<zenkit::INpc*>(entries[i].inst.get()))
+        std::memcpy(npc->attribute, s.raw + attributeOffset, sizeof(npc->attribute));
+      }
+    if(sync)
+      sync(s.raw, *entries[i].inst, true);
     });
 
   entries.resize(SlotCount);
@@ -33,8 +39,28 @@ void InstanceHandles::fill(Slot& s, uint32_t i) {
   // the rest of the object reads as zeroes
   const int32_t vtbl = (i<entries.size() && entries[i].inst!=nullptr) ? entries[i].vtbl : 0;
   std::memcpy(s.raw,&vtbl,sizeof(int32_t));
-  if(sync && i<entries.size() && entries[i].inst!=nullptr)
-    sync(s.raw,*entries[i].inst,false);
+  if(i >= entries.size() || !entries[i].inst)
+    return;
+  if(attributeOffset != 0) {
+    if(auto* npc = dynamic_cast<zenkit::INpc*>(entries[i].inst.get()))
+      std::memcpy(s.raw + attributeOffset, npc->attribute, sizeof(npc->attribute));
+    }
+  if(sync)
+    sync(s.raw, *entries[i].inst, false);
+  }
+
+void InstanceHandles::bindNpcAttributes(uint32_t offset) {
+  if(offset >= sizeof(int32_t) && offset <= SlotSize - sizeof(zenkit::INpc::attribute))
+    attributeOffset = offset;
+  }
+
+auto InstanceHandles::attributeAddress(const std::shared_ptr<zenkit::DaedalusInstance>& inst, uint32_t index) -> ptr32_t {
+  if(attributeOffset == 0 || index >= std::extent_v<decltype(zenkit::INpc::attribute)> ||
+     dynamic_cast<zenkit::INpc*>(inst.get()) == nullptr) {
+    return 0;
+    }
+  const auto handle = pointerTo(inst);
+  return handle == 0 ? 0 : handle + attributeOffset + index * uint32_t(sizeof(int32_t));
   }
 
 auto InstanceHandles::pointerTo(const std::shared_ptr<zenkit::DaedalusInstance>& inst) -> ptr32_t {

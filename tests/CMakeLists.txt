@@ -35,3 +35,9 @@ add_executable(test-worldtimer worldtimer.cpp ../common/game/compatibility/mem32
 target_compile_features(test-worldtimer PRIVATE cxx_std_20)
 target_include_directories(test-worldtimer PRIVATE stubs ../common)
 add_test(NAME worldtimer COMMAND test-worldtimer)
+
+add_executable(test-npcattributes npcattributes.cpp
+  ../common/game/compatibility/instancehandles.cpp ../common/game/compatibility/mem32.cpp)
+target_compile_features(test-npcattributes PRIVATE cxx_std_20)
+target_include_directories(test-npcattributes PRIVATE stubs ../common)
+add_test(NAME npcattributes COMMAND test-npcattributes)

@@ -23,6 +23,8 @@ class InstanceHandles {
     explicit InstanceHandles(Mem32& mem);
 
     void     setup();
+    void     bindNpcAttributes(uint32_t offset);
+    auto     attributeAddress(const std::shared_ptr<zenkit::DaedalusInstance>& inst, uint32_t index) -> ptr32_t;
 
     /// What lives in the memory of the object besides the table of virtual functions: the matrix of the vob, ...
     using Sync = std::function<void(uint8_t* raw, zenkit::DaedalusInstance& inst, bool write)>;
@@ -48,6 +50,7 @@ class InstanceHandles {
     void     fill(Slot& s, uint32_t index);
     auto     takeSlot() -> uint32_t;
 
+    uint32_t attributeOffset = 0;
     Mem32&   mem;
     Sync     sync;
     ptr32_t  base   = 0;
