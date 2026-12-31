@@ -1,5 +1,6 @@
 #include "directmemory.h"
 #include "legocall.h"
+#include "numericarray.h"
 #include "playerstatus.h"
 #include "protection.h"
 #include "scriptteleport.h"
@@ -777,12 +778,7 @@ void DirectMemory::setupNumericArrays() {
                          return;
                        auto  cell = arrayCells[i];
                        auto* sym  = vm.find_symbol_by_index(cell.symbol);
-                       if(sym->is_const())
-                         return;
-                       if(sym->type() == Type::FLOAT)
-                         sym->set_float(intBitsToFloat(word), cell.element);
-                       else
-                         sym->set_int(word, cell.element);
+                       Compatibility::writeNumericElement(*sym,cell.element,word);
                      });
   auto base = mem32.alloc(uint32_t(arrayCells.size() * sizeof(int32_t)), Mem32::Type::numericArray);
   for(auto& entry : arrayBases)
