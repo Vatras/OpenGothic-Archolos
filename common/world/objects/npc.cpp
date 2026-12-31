@@ -1761,7 +1761,6 @@ bool Npc::implAttack(uint64_t dt) {
   if(currentTarget->isDown()){
     // NOTE: don't clear internal target, to make scripts happy
     // currentTarget=nullptr;
-    meleeStrafes = 0;
     fghAlgo.onClearTarget();
     return false;
     }
@@ -2643,6 +2642,10 @@ void Npc::tick(uint64_t dt) {
     }
   // npc could be killed by script e.g. swampdrone explosion
   checkHealth(false,HS_NoSound);
+
+  // A knockdown can end the fight while a wait or spell skips implAttack.
+  if(meleeStrafes != 0 && (isDown() || (currentTarget != nullptr && currentTarget->isDown())))
+    meleeStrafes = 0;
 
   tickAnimationTags();
 
