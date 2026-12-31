@@ -3458,6 +3458,7 @@ void Npc::clearState(bool noFinalize) {
     visual.stopItemStateAnim(*this);
     }
   aiState = AiState();
+  meleeStrafes = 0;
   }
 
 bool Npc::isPlayerEnabledState(const ::AiState& st) const {

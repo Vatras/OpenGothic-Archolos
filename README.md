@@ -97,8 +97,10 @@ Two fights that stalled behind obstacles resumed after the sidestep
 fix. We also reproduced a stall on stairs with the fighters 29 cm
 apart in height. Allowing a 30 cm difference let one fighter step
 sideways on level ground and resume the fight. These diagnostic saves
-lacked script timers. Full duels under normal play conditions are still
-pending. The Chapter 6 count remains **3/3**.
+lacked script timers. In a separate C++ test, an NPC could sidestep
+again after leaving combat and facing the same opponent a second time.
+Full duels under normal play conditions are still pending. The Chapter 6
+count remains **3/3**.
 
 We use separate saves for different routes. Some tests use travel
 shortcuts, extra supplies, damage protection or simulated hits. In Chapter 5, we repeated a section
