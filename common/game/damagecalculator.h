@@ -30,15 +30,15 @@ class DamageCalculator {
       void     operator /= (int32_t v) { for(auto& i:val) i/=v; }
       };
 
-    static Val     damageValue(Npc& src, Npc& other, const Bullet* b, bool isSpell, const DamageCalculator::Damage& splDmg, const CollideMask bMsk);
+    static Val     damageValue(Npc& src, Npc& other, const Bullet* b, bool isSpell, const Damage& damage, CollideMask bMsk);
     static Val     damageFall(Npc& src, float speed);
     static auto    rangeDamageValue(Npc& src) -> Damage;
     static int32_t damageTypeMask(Npc& npc);
 
   private:
-    static bool    checkDamageMask(Npc& src, Npc& other, const Bullet* b);
+    static bool    checkDamageMask(Npc& src, Npc& other, const Damage* damage);
 
-    static Val     rangeDamage(Npc& src, Npc& other, const Bullet& b, const CollideMask bMsk);
+    static Val     rangeDamage(Npc& src, Npc& other, const Bullet& b, Damage dmg, const CollideMask bMsk);
     static Val     rangeDamage(Npc& src, Npc& other, Damage dmg, const CollideMask bMsk);
     static Val     swordDamage(Npc& src, Npc& other);
   };

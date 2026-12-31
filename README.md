@@ -110,7 +110,11 @@ count remains **3/3**.
 In a separate equipment check, removing a mana ring used to unequip a
 pickaxe even with enough strength to wield it. The pickaxe now stays
 equipped after removing the ring and belt, saving and restarting.
-This regression check adds no points to the **223/227** total.
+
+Spell projectiles now use the damage set by scripts before applying
+the target's protection. In a controlled test, a script raised the damage
+from 80 to 130. With 15 protection, the engine calculated 115 instead of 65.
+These regression checks leave the campaign total at **223/227**.
 
 We use separate saves for different routes. Some tests use travel
 shortcuts, extra supplies, damage protection or simulated hits. In Chapter 5, we repeated a section

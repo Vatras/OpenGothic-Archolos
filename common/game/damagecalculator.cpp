@@ -13,15 +13,13 @@ static float mix(float x, float y, float a) {
   return x + (y-x)*a;
   }
 
-DamageCalculator::Val DamageCalculator::damageValue(Npc& src, Npc& other, const Bullet* b, bool isSpell, const DamageCalculator::Damage& splDmg, const CollideMask bMsk) {
+DamageCalculator::Val DamageCalculator::damageValue(Npc& src, Npc& other, const Bullet* b, bool isSpell, const Damage& damage, CollideMask bMsk) {
   DamageCalculator::Val ret;
-  if(b!=nullptr) {
-    ret = rangeDamage(src,other,*b,bMsk);
-    } else
-  if(isSpell) {
-    ret = rangeDamage(src,other,splDmg,bMsk);
-    }
-  else {
+  if(b != nullptr) {
+    ret = rangeDamage(src, other, *b, damage, bMsk);
+    } else if(isSpell) {
+    ret = rangeDamage(src, other, damage, bMsk);
+    } else {
     ret = swordDamage(src,other);
     }
 
@@ -57,11 +55,10 @@ DamageCalculator::Val DamageCalculator::damageFall(Npc& npc, float speed) {
   return ret;
   }
 
-DamageCalculator::Val DamageCalculator::rangeDamage(Npc& nsrc, Npc& nother, const Bullet& b, const CollideMask bMsk) {
+DamageCalculator::Val DamageCalculator::rangeDamage(Npc& nsrc, Npc& nother, const Bullet& b, Damage dmg, const CollideMask bMsk) {
   float dist       = b.pathLength();
   bool  noHit      = dist>float(MaxMagRange);
-  bool  invincible = !checkDamageMask(nsrc,nother,&b);
-  auto  dmg        = b.damage();
+  bool  invincible = !checkDamageMask(nsrc, nother, &dmg);
 
   if(!b.isSpell()) {
     auto& script    = nsrc.world().script();
@@ -192,13 +189,12 @@ int32_t DamageCalculator::damageTypeMask(Npc& npc) {
   return npc.handle().damage_type;
   }
 
-bool DamageCalculator::checkDamageMask(Npc& nsrc, Npc& nother, const Bullet* b) {
+bool DamageCalculator::checkDamageMask(Npc& nsrc, Npc& nother, const Damage* damage) {
   auto& other = nother.handle();
 
-  if(b!=nullptr) {
-    auto dmg = b->damage();
+  if(damage != nullptr) {
     for(unsigned int i=0;i<zenkit::DamageType::NUM;++i) {
-      if(dmg[size_t(i)]>0 && other.protection[i]>=0)
+      if(damage->val[i] > 0 && other.protection[i] >= 0)
         return true;
       }
     } else {
