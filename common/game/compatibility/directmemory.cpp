@@ -3,6 +3,8 @@
 #include "playerstatus.h"
 #include "protection.h"
 #include "scriptteleport.h"
+#include "worldtimer.h"
+#include "game/gamesession.h"
 #include "game/serialize.h"
 #undef zError // miniz alias conflicts with Compatibility::zError
 
@@ -861,7 +863,7 @@ void DirectMemory::setupEngineMemory() {
   // Built-in data without assumed address
   oGame_Pointer = mem32.pin(&memGame, sizeof(memGame), "oGame");
   memGame._ZCSESSION_WORLD = mem32.alloc(sizeof(oWorld));
-  memGame.WLDTIMER         = BAD_BUILTIN_PTR;
+  memGame.WLDTIMER         = mapWorldTimer(mem32, gameScript.session());
   memGame.TIMESTEP         = 1; // used as boolean in anim8
 
   auto& mem_world = *mem32.deref<oWorld>(memGame._ZCSESSION_WORLD);

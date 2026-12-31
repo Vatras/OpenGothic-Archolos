@@ -30,3 +30,8 @@ add_executable(test-mem32reuse mem32reuse.cpp ../common/game/compatibility/mem32
 target_compile_features(test-mem32reuse PRIVATE cxx_std_20)
 target_include_directories(test-mem32reuse PRIVATE stubs ../common)
 add_test(NAME mem32reuse COMMAND test-mem32reuse)
+
+add_executable(test-worldtimer worldtimer.cpp ../common/game/compatibility/mem32.cpp)
+target_compile_features(test-worldtimer PRIVATE cxx_std_20)
+target_include_directories(test-worldtimer PRIVATE stubs ../common)
+add_test(NAME worldtimer COMMAND test-worldtimer)
