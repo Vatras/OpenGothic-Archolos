@@ -22,6 +22,7 @@ class DirectMemory {
     //
     auto        menuMain() const -> std::string_view;
 
+    bool        worldTimeHeld() const { return holdTime!=0; }
     bool        inFinalBoards() const;
     std::string_view finalBoardImage() const;
 
@@ -76,6 +77,7 @@ class DirectMemory {
 
     GameScript&         gameScript;
     zenkit::DaedalusVm& vm;
+    int32_t             holdTime = 0;
     Mem32               mem32;
     Cpu32               cpu;
     InstanceHandles     handles{mem32};

@@ -8,6 +8,11 @@
 
 namespace Compatibility {
 
+// The script restores this per-session switch at startup and after loading.
+inline void mapWorldTimeHold(Mem32& memory, int32_t& hold) {
+  memory.pin(&hold, 11208840, sizeof(hold), "GAME_HOLDTIME_ADDRESS");
+  }
+
 // oCWorldTimer stores 250,000 floating-point ticks per hour and a separate day.
 struct WorldTimer {
   float   ticks;

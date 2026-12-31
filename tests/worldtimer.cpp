@@ -11,6 +11,7 @@ struct Session {
 
 int main() {
   Session    session;
+  int32_t    hold = 0;
   Mem32      memory;
   const auto addr = Compatibility::mapWorldTimer(memory, session);
   auto ticks = [&] { return std::bit_cast<float>(memory.readInt(addr)); };
@@ -52,4 +53,21 @@ int main() {
   write(0);
   if(session.time() != gtime(21, 0, 0))
     return 7;
+
+  Compatibility::mapWorldTimeHold(memory, hold);
+  if(memory.readInt(11208840) != 0)
+    return 10;
+  memory.writeInt(11208840, 1);
+  write(250000.f);
+  if(hold != 1 || session.time() != gtime(21, 1, 0))
+    return 11;
+
+  int32_t nextHold = 0;
+  Mem32   next;
+  Compatibility::mapWorldTimeHold(next, nextHold);
+  if(next.readInt(11208840) != 0 || hold != 1)
+    return 12;
+  memory.writeInt(11208840, 0);
+  if(hold != 0)
+    return 13;
   }

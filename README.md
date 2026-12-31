@@ -69,7 +69,8 @@ around a wall, drawing a weapon after a hit and continuing an escort
 after intercepting a shot aimed at the player. These scenarios belong
 to a quest already counted in the 97.5% above. We also verified that
 scripts can speed up the game clock during a night patrol. The next
-day and patrol progress survived a restart.
+day and patrol progress survived a restart. In another scene, the clock
+stayed paused after a restart while we walked and talked to an NPC.
 
 In a Linux test, a script restored a passage after a restart. We verified
 that the visible opening and the collision shape both let the player through.
