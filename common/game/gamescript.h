@@ -86,6 +86,7 @@ class GameScript final {
 
     const World& world() const;
     World&       world();
+    GameSession& session() { return owner; }
     uint64_t     tickCount() const;
     void         tick(uint64_t dt);
 

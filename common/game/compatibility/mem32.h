@@ -26,7 +26,8 @@ class Mem32 {
     zCPar_Symbol,
     instanceHandle,
     numericArray,
-    mover
+    mover,
+    worldTimer
     };
 
     using                     ptr32_t  = Compatibility::ptr32_t;
