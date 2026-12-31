@@ -2643,6 +2643,10 @@ void Npc::tick(uint64_t dt) {
   // npc could be killed by script e.g. swampdrone explosion
   checkHealth(false,HS_NoSound);
 
+  // A knockdown can end the fight while a wait or spell skips implAttack.
+  if(meleeStrafes != 0 && (isDown() || (currentTarget != nullptr && currentTarget->isDown())))
+    meleeStrafes = 0;
+
   tickAnimationTags();
 
   if(!visual.pose().hasAnim())
@@ -3446,6 +3450,8 @@ bool Npc::startState(ScriptFn id, std::string_view wp, gtime endTime, bool noFin
 void Npc::clearState(bool noFinalize) {
   if(aiState.funcIni.isValid() && aiState.started) {
     if(!noFinalize && !stateEnding) {
+      // A surviving fall skips finalization and keeps the current fight.
+      meleeStrafes = 0;
       struct EndGuard {
         bool& ending;
         ~EndGuard() { ending=false; }
