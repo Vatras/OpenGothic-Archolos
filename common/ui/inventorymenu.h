@@ -116,6 +116,7 @@ class InventoryMenu : public Tempest::Widget {
     void          moveDown();
 
     void          onItemAction(uint8_t slotHint);
+    void          stopTakingItems();
     void          onTakeStuff();
     void          adjustScroll();
     void          drawAll   (Tempest::Painter& p, Npc& player, DrawPass pass);

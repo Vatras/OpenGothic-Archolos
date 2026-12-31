@@ -49,6 +49,9 @@ keys 0, 9 and 4, and that a spent scroll leaves no active selection.
 With a rune and a scroll for the same spell on different keys, choosing
 the scroll consumed one scroll and kept the rune.
 
+When trading, tap Enter to buy one item at a time. Hold it down to buy
+larger quantities. Releasing the key resets the quantity for the next press.
+
 **How to read these numbers.** Chapter 1 had 70 of 73 checks confirmed
 within the chapter. Two more passed later. Chapter 2 had 49 of 52 confirmed
 within the chapter and one more later. The Chapter 4 total includes quests
