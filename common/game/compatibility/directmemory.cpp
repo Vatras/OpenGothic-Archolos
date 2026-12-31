@@ -1511,6 +1511,12 @@ auto DirectMemory::_takeref(zenkit::DaedalusVm& vm) -> zenkit::DaedalusNakedCall
       vm.push_int(idx < ref->count() ? int32_t(it->second + idx * 4u) : 0);
       return zenkit::DaedalusNakedCall();
       }
+    if(ref->is_member() && idx < ref->count() && ref->name() == "C_NPC.ATTRIBUTE") {
+      if(auto address = handles.attributeAddress(context, idx)) {
+        vm.push_int(int32_t(address));
+        return zenkit::DaedalusNakedCall();
+        }
+      }
     if(ref->is_member() && idx < ref->count() && dynamic_cast<zenkit::IItem*>(context.get()) &&
        (ref->name()=="C_ITEM.TEXT" || ref->name()=="C_ITEM.COUNT")) {
       auto* field  = vm.find_symbol_by_name(ref->name() == "C_ITEM.TEXT" ? "OCITEM.TEXT" : "OCITEM.COUNT");
@@ -2718,8 +2724,11 @@ void DirectMemory::setupNpcFunctions() {
     setupLockSpell();
     if(auto* field=vm.find_symbol_by_name("OCNPC.ATTRIBUTE");
        field && field->is_member() && field->type()==zenkit::DaedalusDataType::INT &&
-       field->count()==std::extent_v<decltype(N::attribute)>)
+       field->count() == std::extent_v<decltype(N::attribute)>) {
+      // ZenKit replaces the script offset with the native member offset on registration.
+      handles.bindNpcAttributes(field->offset_as_member());
       vm.register_member("OCNPC.ATTRIBUTE", &N::attribute);
+      }
 
     // GOG NPC_GetID stores its persistent ID in aivar[89]. NPC_FindByID
     // searches the current world, not the transient OpenGothic NPC index.

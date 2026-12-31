@@ -107,6 +107,11 @@ again after leaving combat and facing the same opponent a second time.
 Full duels under normal play conditions are still pending. The Chapter 6
 count remains **3/3**.
 
+In a separate equipment check, removing a mana ring used to unequip a
+pickaxe even with enough strength to wield it. The pickaxe now stays
+equipped after removing the ring and belt, saving and restarting.
+This regression check adds no points to the **223/227** total.
+
 We use separate saves for different routes. Some tests use travel
 shortcuts, extra supplies, damage protection or simulated hits. In Chapter 5, we repeated a section
 where a shortcut had skipped a switch. Using normal controls, we activated
