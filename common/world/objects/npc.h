@@ -634,6 +634,7 @@ class Npc final {
     bool                           stateEnding = false;
     bool                           portalLanding = false;
     uint8_t                        meleeStrafes = 0;
+    Tempest::Vec3                  lastMeleeStrafe = {};
     const WayPoint*                watchedPoint = nullptr;
     Tempest::Vec3                  watchedPos = {};
     uint64_t                       stationaryMs = 0;

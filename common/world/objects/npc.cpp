@@ -1691,20 +1691,24 @@ bool Npc::implGoTo(uint64_t dt, float destDist) {
   }
 
 bool Npc::tryMeleeStrafe() {
-  // A corner can hide the opponent again by the end of the animation.
-  // Limit retries until a swing starts or the target changes.
-  if(meleeStrafes>=2)
-    return false;
   if(!owner.script().hasDma() || currentTarget->isPlayer() || currentTarget->target()!=this ||
      !isHuman() || !currentTarget->isHuman() || !isStanding() || !currentTarget->isStanding() ||
      !go2.empty() || wayPath.first()!=nullptr || interactive()!=nullptr ||
      qDistTo(*currentTarget)>250.f*250.f || std::abs(position().y-currentTarget->position().y)>25.f)
     return false;
 
+  // Count attempts at this obstacle. A single strafe travels at most 300 cm,
+  // so its own displacement cannot renew the allowance.
+  if(meleeStrafes!=0 && (position()-lastMeleeStrafe).quadLength()>350.f*350.f)
+    meleeStrafes = 0;
+  if(meleeStrafes>=2)
+    return false;
+
   for(auto anim : {Anim::MoveR,Anim::MoveL}) {
     if(!mvAlgo.canStrafePastObstacle(anim,*currentTarget) || !setAnim(anim))
       continue;
     visual.setAnimRotate(*this,0);
+    lastMeleeStrafe = position();
     ++meleeStrafes;
     fghAlgo.onClearTarget(); // Re-evaluate the combo from the new position.
     implFaiWait(std::max<uint64_t>(1,visual.pose().animationTotalTime()));
