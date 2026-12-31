@@ -1691,11 +1691,13 @@ bool Npc::implGoTo(uint64_t dt, float destDist) {
   }
 
 bool Npc::tryMeleeStrafe() {
+  // Opponents can stand one stair apart. The sidestep itself still needs level footing.
   if(!owner.script().hasDma() || currentTarget->isPlayer() || currentTarget->target()!=this ||
      !isHuman() || !currentTarget->isHuman() || !isStanding() || !currentTarget->isStanding() ||
      !go2.empty() || wayPath.first()!=nullptr || interactive()!=nullptr ||
-     qDistTo(*currentTarget)>250.f*250.f || std::abs(position().y-currentTarget->position().y)>25.f)
+     qDistTo(*currentTarget)>250.f*250.f || std::abs(position().y-currentTarget->position().y)>30.f) {
     return false;
+    }
 
   // Count attempts at this obstacle. A single strafe travels at most 300 cm,
   // so its own displacement cannot renew the allowance.
