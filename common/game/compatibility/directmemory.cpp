@@ -1,5 +1,6 @@
 #include "directmemory.h"
 #include "legocall.h"
+#include "playerstatus.h"
 #include "protection.h"
 #include "scriptteleport.h"
 #include "game/serialize.h"
@@ -532,6 +533,12 @@ void DirectMemory::tick(uint64_t dt) {
   zTimer.TOTALTIMEFLOATSECS = floatBitsToInt(float(zTimer.TOTALTIME)/1000.f);
   zTimer.MINFRAMETIME       = 1;
   zTimer.FORCEDMAXFRAMETIME = 1000;
+
+  // LeGo checks the whole HUD before drawing overlays. Individual bars have separate settings.
+  auto& engine = Gothic::inst();
+  auto& scene  = gameScript.world();
+  const PlayerStatus status = {scene.player() != nullptr, scene.view() != nullptr, engine.isDesktop(), gameScript.inFinalBoards()};
+  memGame.SHOWPLAYERSTATUS = status.visible(engine.checkLoading());
 
   //TODO: propper hook-engine
   if(auto* sym = vm.find_symbol_by_name("_FF_Hook")) {
