@@ -43,6 +43,8 @@ We also test how the engine handles long queues of repeated NPC routine
 requests when loading older saves. These checks do not add quest credit.
 In a Linux test build, dismissing two types of summoned creatures no
 longer crashed the game. Persistence of summons still needs testing.
+We also confirmed on Linux that scripts can read the HUD visibility flag.
+The appearance of companion bars still needs a visual check.
 
 On Linux we also checked that the active spell survives a restart on
 keys 0, 9 and 4, and that a spent scroll leaves no active selection.
