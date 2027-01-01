@@ -53,6 +53,7 @@ class DialogMenu : public Tempest::Widget {
     void previewSelection(bool confirming=false);
     void onSelect();
     void setupSettings();
+    void narrateBoard(std::string_view id);
     bool isChoiceMenuActive() const;
 
   private:
@@ -146,6 +147,8 @@ class DialogMenu : public Tempest::Widget {
     State                               state=State::Idle;
     Entry                               current;
     Tempest::SoundEffect                currentSnd;
+    Entry                               narration;
+    Tempest::SoundEffect                narrationSnd;
     bool                                curentIsPl=false;
     bool                                dlgTrade=false;
     int32_t                             mobsiState=-1;

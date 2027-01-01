@@ -53,6 +53,12 @@ struct ScopeCtx final {
 
 
 bool GameScript::GlobalOutput::output(Npc& npc, std::string_view text) {
+  if(npc.isPlayer() && owner.inFinalBoards() && !text.empty()) {
+    // The camera can be far from the narrator. Keep the script's timing independent of the listener.
+    npc.setAiOutputBarrier(owner.speech.messageTime(text), false);
+    Gothic::inst().onBoardNarration(text);
+    return true;
+    }
   return owner.aiOutput(npc,text,false);
   }
 
@@ -1345,6 +1351,16 @@ int GameScript::invokeCond(Npc& npc, std::string_view func) {
     }
   ScopeVar self(*vm.global_self(), npc.handlePtr());
   return vm.call_function<int>(fn);
+  }
+
+bool GameScript::canOpenInventory() {
+  if(!hasDma() || !vm.find_symbol_by_name("KM_PERFRAME"))
+    return true;
+  const auto* fn = vm.find_symbol_by_name("C_CANOPENINVENTORY");
+  if(!fn || fn->type()!=zenkit::DaedalusDataType::FUNCTION || !fn->is_const() || fn->is_external() ||
+     fn->rtype()!=zenkit::DaedalusDataType::INT || fn->count()!=0)
+    return true;
+  return vm.call_function<int>(fn)!=0;
   }
 
 std::string_view GameScript::pickLockCode(std::string_view code) {

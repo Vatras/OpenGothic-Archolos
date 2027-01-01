@@ -17,8 +17,8 @@ acting, fullscreen play, a mouse and keyboard, and saves across restarts.
 
 ## Test progress
 
-**223 of 227 checks passed (98.2%)** across builds. These include
-184 quests and 39 gameplay mechanics.
+**225 of 227 checks passed (99.1%)** across builds. These include
+186 quests and 39 gameplay mechanics.
 
 We test the Polish GOG release **2.0.1 (96192)** on an M1 Pro. The table
 combines results from several builds. We repeat affected tests when the
@@ -27,9 +27,9 @@ engine changes.
 | Chapter | Verified | Coverage | What we checked |
 | --- | ---: | ---: | --- |
 | 1 | 72 / 73 | 98.6% | Quests and gameplay mechanics |
-| 2 | 50 / 52 | 96.2% | Quest endings |
+| 2 | 51 / 52 | 98.1% | Quest endings |
 | 3 | 36 / 36 | 100% | Quest endings |
-| 4 | 39 / 40 | 97.5% | Quest endings, testing in progress |
+| 4 | 40 / 40 | 100% | Quest endings |
 | 5 | 23 / 23 | 100% | All 9 main quests and 14 side quests |
 | 6 | 3 / 3 | 100% | All three quests, including one tested from a StoryHelper checkpoint |
 
@@ -48,14 +48,17 @@ A Linux test build let the player swim onto a previously blocked ramp.
 We have tested one shoreline so far. Two scripted returns to dry land
 also left the player able to walk again after diving.
 
-Across all builds, we verified **223 of 227 checks (98.2%)**, including
-47 of 47 main quest scenarios. One starts from a StoryHelper checkpoint.
+The checks include all 47 main quest scenarios. One starts from a StoryHelper checkpoint.
 We also test how the engine handles long queues of repeated NPC routine
 requests when loading older saves. These checks do not add quest credit.
 In a Linux test build, dismissing two types of summoned creatures no
 longer crashed the game. Persistence of summons still needs testing.
 We also confirmed on Linux that scripts can read the HUD visibility flag.
 The appearance of companion bars still needs a visual check.
+
+On Apple Silicon, script writes during screen fades reached the simulated
+mana bar views without the null pointer accesses seen before the fix.
+This test checked memory access only.
 
 On Linux we also checked that the active spell survives a restart on
 keys 0, 9 and 4, and that a spent scroll leaves no active selection.
@@ -66,8 +69,8 @@ When trading, tap Enter to buy one item at a time. Hold it down to buy
 larger quantities. Releasing the key resets the quantity for the next press.
 
 **How to read these numbers.** Chapter 1 had 70 of 73 checks confirmed
-within the chapter. Two more passed later. Chapter 2 had 49 of 52 confirmed
-within the chapter and one more later. The Chapter 4 total includes quests
+within the chapter. Two more passed later. Chapter 2 has 50 endings verified through the
+journal and one through script state. The Chapter 4 total includes quests
 we finished in Chapter 5. We also verified that a transformation
 spell preserves what the player learned in earlier conversations.
 A Linux test also confirmed that a scripted conversation could start
@@ -78,7 +81,7 @@ attachment point. The path stayed open after a save and restart.
 Our Chapter 4 regression tests cover an archer finding a clear shot
 around a wall, drawing a weapon after a hit and continuing an escort
 after intercepting a shot aimed at the player. These scenarios belong
-to a quest already counted in the 97.5% above. We also verified that
+to a quest already counted in the Chapter 4 total above. We also verified that
 scripts can speed up the game clock during a night patrol. The next
 day and patrol progress survived a restart. In another scene, the clock
 stayed paused after a restart while we walked and talked to an NPC.
@@ -100,15 +103,26 @@ tic-tac-toe checks, moving the selection started and cleared the preview
 on the correct board. We still need to verify the on-screen result and
 play each game from start to finish.
 
-For Chapters 2–5 we count a quest once after verifying one ending and its
-journal entries across a save, quit and restart.
+For Chapters 2–5 we count a quest once after confirming an ending and
+checking the journal after a restart. Two side quests, one in Chapter 2
+and one in Chapter 4, have no separate completion entry. For these we
+verified the reward and the resulting script state after reloading.
 
 Chapter 6 ends without an opportunity to save. For the first quest, we
 verified that the game marked it complete and started the next quest.
-For each final quest, we verified the narration, epilogue images and
-session exit. We used StoryHelper to reach one route and have yet to
-verify that route's entry conditions through normal play. We also tested a
-late fight where an opponent could keep targeting a protected character.
+For each final quest, we traced the scripted lines, epilogue images and
+return to the menu. We used StoryHelper to reach one route and have yet
+to verify its entry conditions through normal play.
+
+On that route the game requested ten lines of narration, but the
+engine skipped all ten because it treated them as distant speech.
+The epilogue now plays the narrator through the dialogue audio device.
+On an M1 Pro we confirmed playback and subtitle rendering for all ten
+lines using OpenAL's null driver and Metal frame comparisons. This test
+did not check speaker output. Chapter 6 coverage remains **3/3**.
+
+We also tested a late fight where an opponent could keep targeting a
+protected character.
 In a test build we verified the switch to the player and the conversation
 after a knockout. We shortened the fight for the conversation test.
 Two fights that stalled behind obstacles resumed after the sidestep
@@ -117,8 +131,7 @@ apart in height. Allowing a 30 cm difference let one fighter step
 sideways on level ground and resume the fight. These diagnostic saves
 lacked script timers. In a separate C++ test, an NPC could sidestep
 again after leaving combat and facing the same opponent a second time.
-Full duels under normal play conditions are still pending. The Chapter 6
-count remains **3/3**.
+Full duels under normal play conditions are still pending.
 
 In two Mac tests, a scripted exit closed an open dialog or inventory
 before unloading the world. In both cases we loaded a save from the
@@ -132,7 +145,10 @@ equipped after removing the ring and belt, saving and restarting.
 Spell projectiles now use the damage set by scripts before applying
 the target's protection. In a controlled test, a script raised the damage
 from 80 to 130. With 15 protection, the engine calculated 115 instead of 65.
-These regression checks leave the campaign total at **223/227**.
+
+In a Chapter 2 arena test, the backpack now stays closed when the script
+locks it during a fight. Pressing Tab opens it again after recovery.
+This equipment check adds no quest credit.
 
 We use separate saves for different routes. Some tests use travel
 shortcuts, extra supplies, damage protection or simulated hits. In Chapter 5, we repeated a section
