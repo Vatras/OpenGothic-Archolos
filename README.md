@@ -70,7 +70,7 @@ attachment point. The path stayed open after a save and restart.
 Our Chapter 4 regression tests cover an archer finding a clear shot
 around a wall, drawing a weapon after a hit and continuing an escort
 after intercepting a shot aimed at the player. These scenarios belong
-to a quest already counted in the 97.5% above. We also verified that
+to a quest already counted in the Chapter 4 total above. We also verified that
 scripts can speed up the game clock during a night patrol. The next
 day and patrol progress survived a restart. In another scene, the clock
 stayed paused after a restart while we walked and talked to an NPC.
