@@ -5,6 +5,7 @@
 #include <Tempest/Log>
 #include <Tempest/MemReader>
 #include <Tempest/MemWriter>
+#include <algorithm>
 #include <cctype>
 
 #include "utils/string_frm.h"
@@ -288,6 +289,11 @@ void GameSession::changeWorld(std::string_view world, std::string_view wayPoint)
   chWorld.wp  = wayPoint;
   }
 
+void GameSession::queueCredits(std::string_view menu) {
+  if(std::find(credits.begin(),credits.end(),menu)==credits.end())
+    credits.emplace_back(menu);
+  }
+
 void GameSession::exitSession() {
   exitSessionFlg=true;
   }
@@ -360,10 +366,12 @@ void GameSession::tick(uint64_t dt) {
 
   if(exitSessionFlg) {
     exitSessionFlg = false;
+    // The session and its script VM are destroyed by clearGame().
+    auto menus = std::move(credits);
     // Dialogs and inventory must release their NPC references while the world is alive.
     Gothic::inst().onSessionDetach();
     Gothic::inst().clearGame();
-    Gothic::inst().onSessionExit();
+    Gothic::inst().onSessionExit(menus);
     return;
     }
 

@@ -16,6 +16,7 @@
 
 class Gothic;
 class MenuRoot;
+class MenuCredits;
 class Npc;
 class GthFont;
 
@@ -32,6 +33,8 @@ class GameMenu : public Tempest::Widget {
     void onDragTouch(Tempest::Point pos);
     void onEndTouch(bool activate);
     void onTick();
+    bool tickCredits(uint64_t dt);
+    bool hasCredits() const { return credits!=nullptr; }
     void processMusicTheme();
 
     KeyCodec::Action keyClose() const { return kClose; }
@@ -63,6 +66,7 @@ class GameMenu : public Tempest::Widget {
       bool                                visible = true;
       };
 
+    std::unique_ptr<MenuCredits>          credits;
     MenuRoot&                             owner;
     KeyCodec&                             keyCodec;
     zenkit::DaedalusVm*                   vm = nullptr;

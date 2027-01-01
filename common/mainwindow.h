@@ -83,7 +83,7 @@ class MainWindow : public Tempest::Window {
     void onVideo(std::string_view fname);
     void onSessionDetach();
     void onWorldLoaded();
-    void onSessionExit();
+    void onSessionExit(const std::vector<std::string>& credits);
     void onBenchmarkFinished();
     void setGameImpl(std::unique_ptr<GameSession>&& w);
     void clearInput();

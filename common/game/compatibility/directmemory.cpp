@@ -199,6 +199,23 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
 
   setupInitFileFunctions();
   setupUiFunctions();
+
+  // Archolos calls its blocking menu helper twice immediately before ExitSession.
+  // Keep the script order, but run the UI on the main menu's clock after teardown.
+  if(auto* f=vm.find_symbol_by_name("STARTMENUS");
+     f && vm.find_symbol_by_name("STARTFINALBOARDSCREDITS") && vm.find_symbol_by_name("STARTCREDITS") &&
+     f->type()==zenkit::DaedalusDataType::FUNCTION && f->rtype()==zenkit::DaedalusDataType::VOID &&
+     f->count()==1 && vm.find_parameters_for_function(f)[0].type()==zenkit::DaedalusDataType::STRING) {
+    vm.override_function(f->name(), [this,f](std::string_view name) {
+      if(name=="MENU_CREDITS_MOTD" || name=="MENU_CREDITS_BASE") {
+        gameScript.session().queueCredits(name);
+        return;
+        }
+      this->vm.push_string(name);
+      this->vm.unsafe_call(f);
+      });
+    }
+
   // GOG 2.0.1 journal notifications allocate transient GCPRINTS and Anim8
   // objects which depend on native zCViewText. Use the existing HUD instead.
   // B_LogEntry still performs the quest update and plays its notification sound.

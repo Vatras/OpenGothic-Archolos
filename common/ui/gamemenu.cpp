@@ -1,4 +1,6 @@
 #include "gamemenu.h"
+#include "menucredits.h"
+#include "utils/fileext.h"
 #include "safearea.h"
 
 #include <Tempest/Painter>
@@ -285,6 +287,11 @@ GameMenu::GameMenu(MenuRoot &owner, KeyCodec& keyCodec, zenkit::DaedalusVm& vm, 
     }
 
   back = Resources::loadTexture(menu->back_pic);
+  if(FileExt::hasExt(menu->back_world,"stxt")) {
+    auto data = Resources::getFileData(menu->back_world);
+    if(!data.empty())
+      credits = std::make_unique<MenuCredits>(std::string_view(reinterpret_cast<const char*>(data.data()),data.size()));
+    }
 
   initItems();
   float infoX = 1000.0f/scriptDiv;
@@ -391,6 +398,11 @@ void GameMenu::paintEvent(PaintEvent &e) {
     p.setBrush(*back);
     p.drawRect(0,0,w(),h(),
                0,0,back->w(),back->h());
+    }
+
+  if(credits) {
+    credits->paint(p,w(),h());
+    return;
     }
 
   // Mod menus may declare additional tabs after the modal quest text.
@@ -677,7 +689,17 @@ void GameMenu::onEndTouch(bool activate) {
     onKeyboard(KeyCodec::ActionGeneric);
   }
 
+bool GameMenu::tickCredits(uint64_t dt) {
+  if(!credits)
+    return false;
+  update();
+  return credits->tick(dt,w(),h());
+  }
+
 void GameMenu::onKeyboard(KeyCodec::Action key) {
+  if(credits)
+    return;
+
   auto sel = selectedItem();
   if(sel!=nullptr && isHorSelectable(sel->handle)) {
     if(key==KeyCodec::Left)

@@ -81,6 +81,24 @@ void MenuRoot::pushMenu(GameMenu *w) {
   current = w;
   }
 
+void MenuRoot::showCredits(const std::vector<std::string>& credits) {
+  // Only the top menu advances. Stack the last document first.
+  if(!current)
+    return;
+  for(auto it=credits.rbegin();it!=credits.rend();++it) {
+    if(!vm->find_symbol_by_name(*it))
+      continue;
+    auto page = std::make_unique<GameMenu>(*this,keyCodec,*vm,*it,KeyCodec::Escape);
+    if(page->hasCredits())
+      pushMenu(page.release());
+    }
+  }
+
+void MenuRoot::tickCredits(uint64_t dt) {
+  if(current && !menuStack.empty() && current->tickCredits(dt))
+    popMenu();
+  }
+
 void MenuRoot::popMenu() {
   if(menuStack.size()==0) {
     if(Gothic::inst().isInGame() || Gothic::inst().checkLoading()!=Gothic::LoadState::Idle) {
@@ -90,6 +108,8 @@ void MenuRoot::popMenu() {
       }
     return;
     }
+  if(current && current->hasCredits())
+    menuStack.front()->processMusicTheme();
   GameMenu* w = menuStack.back().release();
 
   removeAllWidgets();

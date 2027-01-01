@@ -957,6 +957,7 @@ uint64_t MainWindow::tick() {
     return 0;
     }
 
+  rootMenu.tickCredits(dt);
   video.tick();
   if(video.isActive())
     return 0;
@@ -1251,8 +1252,9 @@ void MainWindow::onWorldLoaded() {
   player.clearFocus();
   }
 
-void MainWindow::onSessionExit() {
+void MainWindow::onSessionExit(const std::vector<std::string>& credits) {
   rootMenu.setMainMenu();
+  rootMenu.showCredits(credits);
   }
 
 void MainWindow::onBenchmarkFinished() {

@@ -3,6 +3,8 @@
 #include <Tempest/Sound>
 #include <Tempest/SoundDevice>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "game/gamescript.h"
 #include "camera.h"
@@ -35,6 +37,7 @@ class GameSession final {
     auto         clearWorld() -> std::unique_ptr<World>;
 
     void         changeWorld(std::string_view world, std::string_view wayPoint);
+    void         queueCredits(std::string_view menu);
     void         exitSession();
 
     auto         version() const -> const VersionInfo&;
@@ -106,6 +109,7 @@ class GameSession final {
 
     ChWorld                        chWorld;
     bool                           exitSessionFlg=false;
+    std::vector<std::string>       credits;
 
     static const uint64_t          multTime;
     static const uint64_t          divTime;
