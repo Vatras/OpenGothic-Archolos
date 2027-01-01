@@ -1,4 +1,6 @@
 #include "worldobjects.h"
+#include "doorreset.h"
+#include <algorithm>
 
 #include "game/serialize.h"
 #include "world/objects/itemtorchburning.h"
@@ -1079,7 +1081,15 @@ void WorldObjects::passivePerceptionProcess(PerceptionMsg& msg, Npc& npc, Npc& p
   npc.perceptionProcess(*msg.other,msg.victim,distance,PercType(msg.what));
   }
 
-void WorldObjects::resetPositionToTA() {
+void WorldObjects::resetPositionToTA(ResetReason reason) {
+  // Check occupancy before resetting NPCs detaches them from their objects.
+  std::vector<const Interactive*> openDoors;
+  if(reason==ResetReason::TimeChange && owner.script().hasDma()) {
+    for(auto* obj:interactiveObj)
+      if(DoorReset::preserve(*obj))
+        openDoors.push_back(obj);
+    }
+
   for(auto& r:routines)
     r.curState = 0;
 
@@ -1115,12 +1125,14 @@ void WorldObjects::resetPositionToTA() {
     i.curState = s;
     }
   for(auto& i:interactiveObj) {
-    int32_t state = -1;
+    const MobStates* routine = nullptr;
     for(auto& r:routines) {
       if(i->schemeName()==r.scheme)
-        state = r.curState;
+        routine = &r;
       }
-    i->resetPositionToTA(state);
+    if(!routine && std::find(openDoors.begin(),openDoors.end(),i)!=openDoors.end())
+      continue;
+    i->resetPositionToTA(routine ? routine->curState : -1);
     }
   }
 

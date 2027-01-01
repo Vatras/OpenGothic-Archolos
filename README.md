@@ -41,6 +41,9 @@ A Chapter 4 test on Linux confirmed that the game now records moves
 in tic-tac-toe. The opponent responded, the board cleared between games,
 and saving worked after a rematch. The chapter totals are unchanged.
 
+In Chapter 5 on macOS, we checked that an open door stayed open through
+sleep, a save and a restart. We could still walk through without a key.
+
 A Linux test build let the player swim onto a previously blocked ramp.
 We have tested one shoreline so far. Two scripted returns to dry land
 also left the player able to walk again after diving.
