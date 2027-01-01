@@ -647,6 +647,8 @@ const Animation::Sequence* MdlVisual::startAnimAndGet(std::string_view name, uin
   if(sq!=nullptr) {
     const Pose::StartHint hint = Pose::StartHint(forceAnim  ? Pose::Force : Pose::NoHint);
     if(skInst->startAnim(solver,sq,0,BS_NONE,hint,tickCount)) {
+      if(forceAnim && skInst->sampleStart(*sq, tickCount))
+        view.setPose(pos, *skInst);
       return sq;
       }
     }

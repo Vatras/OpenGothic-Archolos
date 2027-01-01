@@ -8,6 +8,7 @@
 #include "game/serialize.h"
 #include "skeleton.h"
 #include "animmath.h"
+#include "startpose.h"
 
 #include <algorithm>
 #include <cmath>
@@ -381,6 +382,16 @@ void Pose::processLayers(AnimationSolver& solver, uint64_t tickCount) {
     }
   }
 
+bool Pose::sampleStart(const Animation::Sequence& seq, uint64_t tickCount) {
+  // Leave lastUpdate intact so the next tick still delivers pending sounds and particles.
+  auto* layer = StartPose::started(lay, seq, tickCount);
+  // At elapsed time zero, blending would show the previous pose for the entire animation.
+  if(!layer || !updateFrame(seq, layer->bs, layer->sBlend, 0, layer->sAnim, tickCount))
+    return false;
+  mkSkeleton(pos);
+  return true;
+  }
+
 bool Pose::update(uint64_t tickCount, bool force) {
   if(lay.size()==0) {
     const bool ret = needToUpdate;
@@ -405,7 +416,8 @@ bool Pose::update(uint64_t tickCount, bool force) {
       if(numFrames==1 && !needToUpdate)
         continue; //mobsi
 
-      needMkSkeleton |= updateFrame(*seq,i.bs,i.sBlend,lastUpdate,i.sAnim,tickCount);
+      const auto blendMax = std::max(seq->blendOut, seq->blendIn);
+      needMkSkeleton |= updateFrame(*seq, i.bs, i.sBlend, blendMax, i.sAnim, tickCount);
       }
     lastUpdate   = tickCount;
     needToUpdate = needMkSkeleton;
@@ -419,14 +431,13 @@ bool Pose::update(uint64_t tickCount, bool force) {
   }
 
 bool Pose::updateFrame(const Animation::Sequence &s, BodyState bs, uint64_t sBlend,
-                       uint64_t barrier, uint64_t sTime, uint64_t now) {
+                       uint64_t blendMax, uint64_t sTime, uint64_t now) {
   auto&        d         = *s.data;
   const size_t idSize    = d.nodeIndex.size();
   const size_t numFrames = d.numFrames;
   if(numFrames==0 || idSize==0 || d.samples.size()%idSize!=0)
     return false; // error
 
-  (void)barrier;
   now = now-sTime;
 
   float    fpsRate = d.fpsRate;
@@ -452,8 +463,7 @@ bool Pose::updateFrame(const Animation::Sequence &s, BodyState bs, uint64_t sBle
   auto* sampleA = &d.samples[size_t(frameA*idSize)];
   auto* sampleB = &d.samples[size_t(frameB*idSize)];
 
-  const uint64_t blendMax = std::max(s.blendOut,s.blendIn);
-  const uint64_t blend    = std::max<uint64_t>(0, now-sBlend);
+  const uint64_t blend = std::max<uint64_t>(0, now-sBlend);
 
   for(size_t i=0; i<idSize; ++i) {
     size_t idx = d.nodeIndex[i];
