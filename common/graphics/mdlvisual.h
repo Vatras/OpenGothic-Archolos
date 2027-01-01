@@ -64,6 +64,7 @@ class MdlVisual final {
 
     void                           startEffect (World& owner, Effect&& pfx, int32_t slot, bool noSlot);
     void                           stopEffect  (const VisualFx& vfx);
+    void                           setScriptLight(Npc& npc, const VisualFx& vfx, bool active);
     void                           stopEffect  (int32_t slot);
     void                           setNpcEffect(World& owner, Npc& npc, std::string_view s, zenkit::NpcFlag flags);
     void                           setFatness  (float f);
@@ -132,6 +133,7 @@ class MdlVisual final {
       uint64_t    timeUntil=0;
       int         id=0;
       bool        noSlot = false;
+      bool        scriptLight = false;
       };
 
     struct TorchSlot {

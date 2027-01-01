@@ -439,6 +439,7 @@ class Npc final {
 
     void      startEffect(Npc& to, const VisualFx& vfx);
     void      stopEffect (const VisualFx& vfx);
+    void      setScriptLight(const VisualFx& vfx, bool active) { visual.setScriptLight(*this,vfx,active); }
     void      runEffect  (Effect&& e);
 
   private:
