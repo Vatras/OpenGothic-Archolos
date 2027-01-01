@@ -1,4 +1,7 @@
 #include "mdlvisual.h"
+#include "graphics/visualfx.h"
+
+#include <algorithm>
 
 #include "graphics/mesh/skeleton.h"
 #include "game/serialize.h"
@@ -332,6 +335,13 @@ void MdlVisual::startEffect(World& owner, Effect&& vfx, int32_t slot, bool noSlo
   vfx.setMesh(&view);
   vfx.setBullet(nullptr,owner);
 
+  // Slot replacement can return before a later script light is visited.
+  if(noSlot) {
+    for(const auto& i:effects)
+      if(i.scriptLight)
+        vfx.suppressDuplicateLight(i.view);
+    }
+
   for(auto& i:effects) {
     if(i.id==slot && !i.noSlot) {
       i.timeUntil = timeUntil;
@@ -352,9 +362,38 @@ void MdlVisual::startEffect(World& owner, Effect&& vfx, int32_t slot, bool noSlo
   syncAttaches();
   }
 
+void MdlVisual::setScriptLight(Npc& npc, const VisualFx& vfx, bool active) {
+  auto it = std::find_if(effects.begin(), effects.end(), [&](const PfxSlot& e) {
+    return e.scriptLight && e.view.is(vfx);
+    });
+  if(it!=effects.end()) {
+    if(!active) {
+      if(it!=effects.end()-1)
+        *it = std::move(effects.back());
+      effects.pop_back();
+      syncAttaches();
+      }
+    return;
+    }
+  if(!active || skeleton==nullptr)
+    return;
+
+  Effect e(vfx,npc.world(),npc);
+  e.setTarget(&npc);
+  e.setActive(true);
+  e.setMesh(&view);
+  e.bindAttaches(*skInst,*skeleton);
+  PfxSlot slot;
+  slot.noSlot      = true;
+  slot.scriptLight = true;
+  slot.view        = std::move(e);
+  effects.push_back(std::move(slot));
+  syncAttaches();
+  }
+
 void MdlVisual::stopEffect(const VisualFx& vfx) {
   for(size_t i=0;i<effects.size();++i) {
-    if(effects[i].view.is(vfx)) {
+    if(!effects[i].scriptLight && effects[i].view.is(vfx)) {
       effects[i] = std::move(effects.back());
       effects.pop_back();
       syncAttaches();
@@ -365,7 +404,7 @@ void MdlVisual::stopEffect(const VisualFx& vfx) {
 
 void MdlVisual::stopEffect(int32_t slot) {
   for(size_t i=0;i<effects.size();++i) {
-    if(effects[i].id==slot) {
+    if(!effects[i].scriptLight && effects[i].id==slot) {
       effects[i] = std::move(effects.back());
       effects.pop_back();
       syncAttaches();
@@ -511,7 +550,7 @@ bool MdlVisual::updateAnimation(Npc* npc, Interactive* mobsi, World& world, uint
     pose.processPfx(*this,world,tickCount);
 
   for(size_t i=0;i<effects.size();) {
-    if(effects[i].timeUntil<tickCount) {
+    if(!effects[i].scriptLight && effects[i].timeUntil<tickCount) {
       effects[i] = std::move(effects.back());
       effects.pop_back();
       } else {
@@ -568,7 +607,7 @@ void MdlVisual::stopAnim(Npc& npc, std::string_view anim) {
   skInst->stopAnim(anim);
   // Avoid issues with pfx on/off events within looped animations. Such as for Rupert and Bulko.
   if(anim.empty())
-    effects.clear();
+    std::erase_if(effects, [](const PfxSlot& slot) { return !slot.scriptLight; });
   if(!skInst->hasAnim())
     startAnimAndGet(npc,AnimationSolver::Idle,0,fgtMode,npc.walkMode());
   }

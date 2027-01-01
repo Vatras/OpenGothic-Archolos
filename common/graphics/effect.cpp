@@ -112,6 +112,17 @@ void Effect::tick(uint64_t dt) {
     syncAttachesSingle(pos);
   }
 
+void Effect::suppressDuplicateLight(const Effect& attached) {
+  // A self-cast spell can emit the same light twice, once from its child effect
+  // and once from a persistent effect attached by the script.
+  if(!next || !next->root || !attached.root || !target || target!=attached.target || origin!=target)
+    return;
+  if(next->key && !next->key->lightPresetName.empty())
+    return;
+  if(next->root->lightPresetName==attached.root->lightPresetName)
+    next->light = LightGroup::Light();
+  }
+
 void Effect::setActive(bool e) {
   active = e;
   if(next!=nullptr)

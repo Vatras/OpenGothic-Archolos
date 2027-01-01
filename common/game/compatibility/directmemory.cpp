@@ -19,6 +19,7 @@
 
 #include "world/objects/npc.h"
 #include "graphics/mesh/skeleton.h"
+#include "graphics/visualfx.h"
 #include "world/objects/item.h"
 #include "world/objects/interactive.h"
 #include "world/focus.h"
@@ -2720,6 +2721,38 @@ void DirectMemory::setupNpcFunctions() {
     using N=zenkit::INpc;
     vm.register_member("OCNPC.BITFIELD", &N::compat_bitfield);
     setupLockSpell();
+
+    auto address = [this](const char* name, int32_t expected) {
+      auto* sym = vm.find_symbol_by_name(name);
+      return sym && sym->is_const() && !sym->is_member() && sym->type()==zenkit::DaedalusDataType::INT &&
+             sym->count()==1 && sym->get_int()==expected;
+      };
+    const ptr32_t addEffect = 7705904;
+    const ptr32_t removeEffect = 7706576;
+    if(address("OCNPC__ADDEFFECT",addEffect) && address("OCNPC__REMOVEEFFECT",removeEffect)) {
+      auto effect = [this](ptr32_t ptr, const std::string& name, bool enabled) {
+        auto inst = handles.instanceAt(ptr);
+        if(!dynamic_cast<zenkit::INpc*>(inst.get()) || !inst->user_ptr || name.empty())
+          return;
+        auto& world = gameScript.world();
+        auto* npc   = world.npcById(world.npcId(static_cast<Npc*>(inst->user_ptr)));
+        if(!npc || npc->handlePtr()!=inst)
+          return;
+        const auto* vfx = Gothic::inst().loadVisualFx(name);
+        // Only non-colliding lights that follow their owner and have a script-managed lifetime.
+        if(vfx && !vfx->lightPresetName.empty() && vfx->emFXLifeSpan==0 && !vfx->emCheckCollision &&
+           (vfx->emTrjMode & VisualFx::Target)!=0) {
+          npc->setScriptLight(*vfx,enabled);
+          }
+        };
+      cpu.register_thiscall(addEffect,[effect](ptr32_t ptr, std::string name, ptr32_t target) {
+        if(ptr==target)
+          effect(ptr,name,true);
+        });
+      cpu.register_thiscall(removeEffect,[effect](ptr32_t ptr, std::string name) {
+        effect(ptr,name,false);
+        });
+      }
     if(auto* field=vm.find_symbol_by_name("OCNPC.ATTRIBUTE");
        field && field->is_member() && field->type()==zenkit::DaedalusDataType::INT &&
        field->count() == std::extent_v<decltype(N::attribute)>) {
