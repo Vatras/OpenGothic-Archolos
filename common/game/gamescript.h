@@ -162,6 +162,7 @@ class GameScript final {
     int  invokeManaRelease (Npc& npc, Npc* target, int mana);
     void invokeSpell(Npc& npc, Npc *target, Item&  fn);
     int  invokeCond (Npc& npc, std::string_view func);
+    bool canOpenInventory();
     std::string_view pickLockCode(std::string_view code);
     void invokePickLock(Npc& npc, int bSuccess, int bBrokenOpen);
     void invokeRefreshAtInsert(Npc& npc);
