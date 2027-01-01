@@ -14,6 +14,17 @@ using namespace Tempest;
 MenuCredits::MenuCredits(std::string_view text) : sections(Stxt::parse(text)) {
   }
 
+MenuCredits::~MenuCredits() {
+  resumeMusic();
+  }
+
+void MenuCredits::resumeMusic() {
+  if(musicStopped) {
+    GameMusic::inst().setEnabled(true);
+    musicStopped = false;
+    }
+  }
+
 void MenuCredits::layout(int w, int h) {
   width  = w;
   height = h;
@@ -72,10 +83,18 @@ void MenuCredits::cue(const Stxt::Line& line) {
   if(line.kind==Stxt::Kind::Track)
     Gothic::inst().emitGlobalSoundWav(line.value);
   if(line.kind==Stxt::Kind::Music) {
-    if(line.value.empty())
-      GameMusic::inst().stopMusic();
-    else if(auto theme = Gothic::musicDef()[line.value])
-      GameMusic::inst().setMusic(*theme,GameMusic::mkTags(GameMusic::Std,GameMusic::Day));
+    auto& music = GameMusic::inst();
+    if(line.value.empty()) {
+      // Only undo a stop issued by this document, never a user mute.
+      if(music.isEnabled()) {
+        musicStopped = true;
+        music.stopMusic();
+        }
+      }
+    else if(auto theme = Gothic::musicDef()[line.value]) {
+      music.setMusic(*theme,GameMusic::mkTags(GameMusic::Std,GameMusic::Day));
+      resumeMusic();
+      }
     }
   }
 
@@ -98,6 +117,13 @@ bool MenuCredits::tick(uint64_t dt, int w, int h) {
       while(first<rows.size() && rows[first].y+rows[first].h+offset<0)
         ++first;
       return false;
+      }
+    // A long frame can skip a whole section. Carry its persistent state
+    // forward without playing one-shot sounds whose section has ended.
+    for(;nextCue<rows.size();++nextCue) {
+      auto& line = *rows[nextCue].line;
+      if(line.kind==Stxt::Kind::Background || line.kind==Stxt::Kind::Music)
+        cue(line);
       }
     elapsed -= duration;
     ++index;

@@ -10,6 +10,10 @@ class GthFont;
 class MenuCredits final {
   public:
     explicit MenuCredits(std::string_view text);
+    ~MenuCredits();
+    MenuCredits(const MenuCredits&) = delete;
+    MenuCredits& operator=(const MenuCredits&) = delete;
+
     bool tick(uint64_t dt, int w, int h);
     void paint(Tempest::Painter& p, int w, int h) const;
 
@@ -22,6 +26,7 @@ class MenuCredits final {
       };
 
     void layout(int w, int h);
+    void resumeMusic();
     void cue(const Stxt::Line& line);
 
     std::vector<Stxt::Section> sections;
@@ -30,4 +35,5 @@ class MenuCredits final {
     size_t                     index=0, nextCue=0, first=0;
     int                        width=0, height=0, extent=0, offset=0;
     uint64_t                   elapsed=0;
+    bool                       musicStopped=false;
   };
