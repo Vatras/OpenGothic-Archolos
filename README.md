@@ -35,7 +35,7 @@ engine changes.
 
 The Credits menu displays both staff rolls. On a macOS test build, we
 checked automatic playback with an accelerated credits clock and skipped
-each roll separately with Esc. The original checklist remains at 98.2%.
+each roll separately with Esc.
 
 A Chapter 4 test on Linux confirmed that the game now records moves
 in tic-tac-toe. The opponent responded, the board cleared between games,
