@@ -1,5 +1,7 @@
 #pragma once
 
+#include "drawindex.h"
+
 #include <Tempest/DescriptorArray>
 #include <Tempest/StorageBuffer>
 
@@ -85,6 +87,7 @@ class DrawBuckets {
       } desc;
 
     std::vector<Bucket>      bucketsCpu;
+    DrawIndex<const void*>   byMesh;
     Tempest::StorageBuffer   bucketsGpu;
     bool                     bucketsDurtyBit = false;
   };

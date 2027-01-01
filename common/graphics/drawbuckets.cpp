@@ -37,7 +37,7 @@ DrawBuckets::DrawBuckets() {
   }
 
 DrawBuckets::Id DrawBuckets::alloc(const Material& mat, const StaticMesh& mesh) {
-  for(size_t i=0; i<bucketsCpu.size(); ++i) {
+  for(auto i : byMesh.candidates(&mesh)) {
     auto& b = bucketsCpu[i];
     if(b.staticMesh==&mesh && b.mat==mat)
       return Id(this, i);
@@ -49,11 +49,12 @@ DrawBuckets::Id DrawBuckets::alloc(const Material& mat, const StaticMesh& mesh) 
 
   bucketsDurtyBit = true;
   bucketsCpu.emplace_back(std::move(bx));
+  byMesh.add(&mesh, bucketsCpu.size()-1);
   return Id(this, bucketsCpu.size()-1);
   }
 
 DrawBuckets::Id DrawBuckets::alloc(const Material& mat, const AnimMesh& mesh) {
-  for(size_t i=0; i<bucketsCpu.size(); ++i) {
+  for(auto i : byMesh.candidates(&mesh)) {
     auto& b = bucketsCpu[i];
     if(b.animMesh==&mesh && b.mat==mat)
       return Id(this, i);
@@ -65,6 +66,7 @@ DrawBuckets::Id DrawBuckets::alloc(const Material& mat, const AnimMesh& mesh) {
 
   bucketsDurtyBit = true;
   bucketsCpu.emplace_back(std::move(bx));
+  byMesh.add(&mesh, bucketsCpu.size()-1);
   return Id(this, bucketsCpu.size()-1);
   }
 
