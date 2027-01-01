@@ -50,8 +50,9 @@ longer crashed the game. Persistence of summons still needs testing.
 We also confirmed on Linux that scripts can read the HUD visibility flag.
 The appearance of companion bars still needs a visual check.
 
-On Apple Silicon, we checked that scripts can update the mana bar during
-screen fades without reading or writing through null pointers.
+On Apple Silicon, script writes during screen fades reached the simulated
+mana bar views without the null pointer accesses seen before the fix.
+This test checked memory access only.
 
 On Linux we also checked that the active spell survives a restart on
 keys 0, 9 and 4, and that a spent scroll leaves no active selection.
