@@ -3,10 +3,15 @@
 #include <cstdint>
 
 namespace StartPose {
-template <class Pose, class Sequence>
-  bool sample(Pose& pose, bool forced, const Sequence& seq, std::uint64_t tick) {
-  // A one-frame transition can expire before the next animation tick.
-  // The solver can also start a transition instead of the requested pose.
-  return forced && seq.data != nullptr && seq.data->numFrames == 1 && pose.isInAnim(&seq) && pose.update(tick, true);
+template <class Layers, class Sequence>
+auto started(const Layers& layers, const Sequence& seq, std::uint64_t tick) -> const typename Layers::value_type* {
+  // A single-frame animation can expire before the next pose tick. The solver
+  // may have started a transition or kept an older layer instead.
+  if(seq.data == nullptr || seq.data->numFrames != 1)
+    return nullptr;
+  for(auto& layer : layers)
+    if(layer.seq == &seq && layer.sAnim == tick && layer.comb == 0)
+      return &layer;
+  return nullptr;
   }
   } // namespace StartPose

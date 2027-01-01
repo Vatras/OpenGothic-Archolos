@@ -1,4 +1,5 @@
 #include "graphics/mesh/startpose.h"
+#include <array>
 
 struct Data {
   unsigned numFrames;
@@ -8,39 +9,29 @@ struct Sequence {
   const Data* data;
   };
 
-struct Pose {
-  const Sequence* active = nullptr;
-  int             calls  = 0;
-
-  bool isInAnim(const Sequence* seq) const {
-    return active == seq;
-    }
-
-  bool update(std::uint64_t tick, bool force) {
-    ++calls;
-    return tick == 42 && force;
-    }
+struct Layer {
+  const Sequence* seq;
+  std::uint64_t   sAnim;
+  unsigned        comb;
   };
 
 int main() {
   const Data empty{0}, single{1}, multi{2};
   const Sequence seq{&single}, transition{&multi};
-  Pose p;
+  std::array<Layer, 2> layers{{{&transition, 42, 0},{&seq, 41, 0}}};
+  if(StartPose::started(layers, seq, 42))
+    return 1;
+  layers[1].sAnim = 42;
+  if(StartPose::started(layers, seq, 42) != &layers[1])
+    return 2;
+  layers[1].comb = 1;
+  if(StartPose::started(layers, seq, 42))
+    return 3;
   const Sequence skipped[] = {{&empty},{&multi},{nullptr}};
   for(const auto& other:skipped) {
-    p.active = &other;
-    if(StartPose::sample(p, true, other, 42))
-      return 1;
+    layers[1] = {&other,42,0};
+    if(StartPose::started(layers, other, 42))
+      return 4;
     }
-  p.active = &transition;
-  if(StartPose::sample(p, true, seq, 42))
-    return 2;
-  p.active = &seq;
-  if(StartPose::sample(p, false, seq, 42) || p.calls != 0)
-    return 3;
-  if(!StartPose::sample(p, true, seq, 42) || p.calls != 1)
-    return 4;
-  if(StartPose::sample(p, true, seq, 43) || p.calls != 2)
-    return 5;
   return 0;
   }

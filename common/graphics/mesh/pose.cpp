@@ -8,6 +8,7 @@
 #include "game/serialize.h"
 #include "skeleton.h"
 #include "animmath.h"
+#include "startpose.h"
 
 #include <algorithm>
 #include <cmath>
@@ -379,6 +380,15 @@ void Pose::processLayers(AnimationSolver& solver, uint64_t tickCount) {
       return a.seq->layer<b.seq->layer;
       });
     }
+  }
+
+bool Pose::sampleStart(const Animation::Sequence& seq, uint64_t tickCount) {
+  // Leave lastUpdate intact so the next tick still delivers pending sounds and particles.
+  auto* layer = StartPose::started(lay, seq, tickCount);
+  if(!layer || !updateFrame(seq, layer->bs, layer->sBlend, lastUpdate, layer->sAnim, tickCount))
+    return false;
+  mkSkeleton(pos);
+  return true;
   }
 
 bool Pose::update(uint64_t tickCount, bool force) {
