@@ -37,16 +37,17 @@ A Chapter 4 test on Linux confirmed that the game now records moves
 in tic-tac-toe. The opponent responded, the board cleared between games,
 and saving worked after a rematch. The chapter totals are unchanged.
 
+In Chapter 5 on macOS, we checked that an open door stayed open through
+sleep, a save and a restart. We could still walk through without a key.
+
 A Linux test build let the player swim onto a previously blocked ramp.
 We have tested one shoreline so far. Two scripted returns to dry land
 also left the player able to walk again after diving.
 
 Across all builds, we verified **223 of 227 checks (98.2%)**, including
 47 of 47 main quest scenarios. One starts from a StoryHelper checkpoint.
-In Chapter 5 on macOS, we checked that an open door stayed open through
-sleep, a save and a restart. We could still walk through without a key.
-We also test long queues of repeated NPC routine requests in older saves.
-These extra checks leave the quest totals unchanged.
+We also test how the engine handles long queues of repeated NPC routine
+requests when loading older saves. These checks do not add quest credit.
 In a Linux test build, dismissing two types of summoned creatures no
 longer crashed the game. Persistence of summons still needs testing.
 We also confirmed on Linux that scripts can read the HUD visibility flag.
