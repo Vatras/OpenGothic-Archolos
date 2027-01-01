@@ -55,7 +55,7 @@ struct ScopeCtx final {
 bool GameScript::GlobalOutput::output(Npc& npc, std::string_view text) {
   if(npc.isPlayer() && owner.inFinalBoards() && !text.empty()) {
     // The camera can be far from the narrator. Keep the script's timing independent of the listener.
-    npc.setAiOutputBarrier(owner.speech.messageTimeCached(text), false);
+    npc.setAiOutputBarrier(owner.speech.messageTime(text), false);
     Gothic::inst().onBoardNarration(text);
     return true;
     }
