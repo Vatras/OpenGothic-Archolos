@@ -33,6 +33,10 @@ engine changes.
 | 5 | 23 / 23 | 100% | All 9 main quests and 14 side quests |
 | 6 | 3 / 3 | 100% | All three quests, including one tested from a StoryHelper checkpoint |
 
+A Chapter 4 test on Linux confirmed that the game now records moves
+in tic-tac-toe. The opponent responded, the board cleared between games,
+and saving worked after a rematch. The chapter totals are unchanged.
+
 A Linux test build let the player swim onto a previously blocked ramp.
 We have tested one shoreline so far. Two scripted returns to dry land
 also left the player able to walk again after diving.
