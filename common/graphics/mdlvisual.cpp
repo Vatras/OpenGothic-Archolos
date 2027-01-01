@@ -335,9 +335,14 @@ void MdlVisual::startEffect(World& owner, Effect&& vfx, int32_t slot, bool noSlo
   vfx.setMesh(&view);
   vfx.setBullet(nullptr,owner);
 
+  // Slot replacement can return before a later script light is visited.
+  if(noSlot) {
+    for(const auto& i:effects)
+      if(i.scriptLight)
+        vfx.suppressDuplicateLight(i.view);
+    }
+
   for(auto& i:effects) {
-    if(i.scriptLight && noSlot)
-      vfx.suppressDuplicateLight(i.view);
     if(i.id==slot && !i.noSlot) {
       i.timeUntil = timeUntil;
       i.view = std::move(vfx);
