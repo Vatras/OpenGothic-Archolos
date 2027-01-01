@@ -117,6 +117,11 @@ again after leaving combat and facing the same opponent a second time.
 Full duels under normal play conditions are still pending. The Chapter 6
 count remains **3/3**.
 
+In two Mac tests, a scripted exit closed an open dialog or inventory
+before unloading the world. In both cases we loaded a save from the
+main menu, moved and saved again. These checks used a test build
+and leave the Chapter 6 count unchanged.
+
 In a separate equipment check, removing a mana ring used to unequip a
 pickaxe even with enough strength to wield it. The pickaxe now stays
 equipped after removing the ring and belt, saving and restarting.
