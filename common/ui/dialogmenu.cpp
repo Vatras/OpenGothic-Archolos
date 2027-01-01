@@ -652,7 +652,7 @@ bool DialogMenu::isChoiceMenuActive() const {
   return choice.size()!=0 && current.time==0 && !haveToWaitOutput() && !haveToWaitQueues() && trade.isOpen()==InventoryMenu::State::Closed;
   }
 
-void DialogMenu::previewSelection() {
+void DialogMenu::previewSelection(bool confirming) {
   if(pl==nullptr || other==nullptr || dlgSel>=choice.size())
     return;
   auto& entry = choice[dlgSel];
@@ -663,11 +663,11 @@ void DialogMenu::previewSelection() {
   // without invoking its action or changing the board.
   auto* table = pl->interactive();
   auto& script = pl->world().script();
-  if(table && table->schemeName()=="TTT" && script.hasDma()) {
+  if(!confirming && table && table->schemeName()=="TTT" && script.hasDma()) {
     auto* fn = script.findSymbol(size_t(entry.scriptFn));
     table->previewBoardCell(fn ? BoardPreview::cell(fn->name()) : -1);
     }
-  pl->world().script().previewDialogChoice(entry,*pl,*other);
+  script.previewDialogChoice(entry,*pl,*other);
   }
 
 void DialogMenu::onSelect() {
@@ -677,7 +677,7 @@ void DialogMenu::onSelect() {
 
   if(dlgSel<choice.size()) {
     // Navigation and confirmation can arrive in the same frame.
-    previewSelection();
+    previewSelection(true);
     previewedChoice = 0;
     if(pl && pl->interactive())
       pl->interactive()->previewBoardCell(-1);

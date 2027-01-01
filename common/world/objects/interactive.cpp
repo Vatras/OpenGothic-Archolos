@@ -98,6 +98,7 @@ Interactive::Interactive(Vob* parent, World &world, const zenkit::VMovableObject
   }
 
 void Interactive::load(Serialize &fin) {
+  previewCell = -1;
   Vob::load(fin);
 
   fin.read(vobName,focName,mdlVisual);
@@ -237,6 +238,7 @@ void Interactive::resetPositionToTA(int32_t state) {
     if(i.user!=nullptr && i.user->isPlayer())
       return;
 
+  previewCell = -1;
   loopState = false;
   string_frm buf("S_S0");
   if(state>0)
@@ -255,6 +257,7 @@ bool Interactive::setVobVisual(bool show, bool collide) {
   }
 
 void Interactive::setVisual(const zenkit::VirtualObject& vob) {
+  previewCell = -1;
   visual.setVisual(vob,world,true);
   visual.setObjMatrix(transform());
   visual.setInteractive(this);

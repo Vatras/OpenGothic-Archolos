@@ -15,8 +15,13 @@ namespace BoardPreview {
   void update(int& current, int next, Play play) {
     if(current==next)
       return;
-    if(current>=0 && !play(current,false))
+    if(current>=0 && !play(current,false)) {
+      // Keep the old preview during navigation. On exit the script can
+      // occupy that cell, so a later selection must never reset it.
+      if(next<0 || next>=9)
+        current = -1;
       return;
+      }
     current = -1;
     if(next>=0 && next<9 && play(next,true))
       current = next;

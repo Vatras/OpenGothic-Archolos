@@ -28,5 +28,19 @@ int main() {
 
   active = 3;
   BoardPreview::update(active,5,play);
-  return active==3 && calls.back()==-4 ? 0 : 1;
+  if(active!=3 || calls.back()!=-4)
+    return 2;
+
+  calls.clear();
+  BoardPreview::update(active,-1,play);
+  if(active!=-1)
+    return 3;
+  BoardPreview::update(active,7,play);
+  BoardPreview::update(active,9,play);
+  BoardPreview::update(active,10,play);
+  if(active!=-1 || calls!=std::vector<int>{-4,8,-8})
+    return 4;
+  active = 3;
+  BoardPreview::update(active,9,play);
+  return active==-1 ? 0 : 5;
   }
