@@ -17,167 +17,138 @@ acting, fullscreen play, a mouse and keyboard, and saves across restarts.
 
 ## Test progress
 
-**225 of 227 checks passed (99.1%)** across builds. These include
-186 quests and 39 gameplay mechanics.
+**199 of 202 quests (98.5%)** and **50 of 66 gameplay checks (75.8%)** passed
+on our expanded checklist. We tested the Polish GOG release **2.0.1 (96192)**
+across multiple builds on Apple Silicon and Linux.
 
-We test the Polish GOG release **2.0.1 (96192)** on an M1 Pro. The table
-combines results from several builds. We repeat affected tests when the
-engine changes.
+We count each quest once after verifying one outcome. Routes use separate
+saves. One main quest started at a StoryHelper checkpoint.
+Some tests used travel shortcuts, extra supplies, damage protection or
+simulated hits. A 100% row can still have untested choices.
 
-| Chapter | Verified | Coverage | What we checked |
-| --- | ---: | ---: | --- |
-| 1 | 72 / 73 | 98.6% | Quests and gameplay mechanics |
-| 2 | 51 / 52 | 98.1% | Quest endings |
-| 3 | 36 / 36 | 100% | Quest endings |
-| 4 | 40 / 40 | 100% | Quest endings |
-| 5 | 23 / 23 | 100% | All 9 main quests and 14 side quests |
-| 6 | 3 / 3 | 100% | All three quests, including one tested from a StoryHelper checkpoint |
+| Quest group | Verified | Coverage |
+| --- | ---: | ---: |
+| Main story | 47 / 47 | 100% |
+| Side quests | 100 / 101 | 99% |
+| City Guard | 13 / 13 | 100% |
+| Araxos Guild | 13 / 13 | 100% |
+| Mage path | 2 / 4 | 50% |
+| Apprenticeships | 10 / 10 | 100% |
+| Other quest lines | 14 / 14 | 100% |
 
-The Credits menu displays both staff rolls. On a macOS test build, we
-checked automatic playback with an accelerated credits clock and skipped
-each roll separately with Esc.
+<details>
+<summary>Faction routes, professions and chapter totals</summary>
 
-A Chapter 4 test on Linux confirmed that the game now records moves
-in tic-tac-toe. The opponent responded, the board cleared between games,
-and saving worked after a rematch. The chapter totals are unchanged.
+The City Guard checks cover 3 recruitment tasks and 10 assignments.
+Araxos covers 4 recruitment tasks and 9 assignments. The story quests
+where you join a faction count only under the main story. Other quest
+lines include 6 city quests, 7 royal quests and one additional quest
+from the expanded checklist.
 
-In Chapter 5 on macOS, we checked that an open door stayed open through
-sleep, a save and a restart. We could still walk through without a key.
+| Apprenticeship | Verified quests |
+| --- | ---: |
+| Alchemy | 2 / 2 |
+| Blacksmithing | 2 / 2 |
+| Bow making | 2 / 2 |
+| Butchery | 2 / 2 |
+| Locksmithing | 2 / 2 |
 
-A Linux test build let the player swim onto a previously blocked ramp.
-We have tested one shoreline so far. Two scripted returns to dry land
-also left the player able to walk again after diving.
+We checked a second apprenticeship separately. These counts do not cover
+every pairing of masters or every recipe.
 
-The checks include all 47 main quest scenarios. One starts from a StoryHelper checkpoint.
-We also test how the engine handles long queues of repeated NPC routine
-requests when loading older saves. These checks do not add quest credit.
-In a Linux test build, dismissing two types of summoned creatures no
-longer crashed the game. Persistence of summons still needs testing.
-We also confirmed on Linux that scripts can read the HUD visibility flag.
-The appearance of companion bars still needs a visual check.
+**Original chapter checklist** · Quests only. The expanded list adds
+4 mage quests, 10 apprenticeship quests and 1 other quest. We keep each
+quest in its original chapter even if we finished it later.
 
-On Apple Silicon, script writes during screen fades reached the simulated
-mana bar views without the null pointer accesses seen before the fix.
-This test checked memory access only.
+| Chapter | Main story | Other quests | All quests |
+| --- | ---: | ---: | ---: |
+| 1 | 8 / 8 | 25 / 25 | 33 / 33 |
+| 2 | 9 / 9 | 42 / 43 | 51 / 52 |
+| 3 | 11 / 11 | 25 / 25 | 36 / 36 |
+| 4 | 7 / 7 | 33 / 33 | 40 / 40 |
+| 5 | 9 / 9 | 14 / 14 | 23 / 23 |
+| 6 | 3 / 3 | — | 3 / 3 |
 
-On Linux we also checked that the active spell survives a restart on
-keys 0, 9 and 4, and that a spent scroll leaves no active selection.
-With a rune and a scroll for the same spell on different keys, choosing
-the scroll consumed one scroll and kept the rune.
+On the original checklist, **225 of 227 checks passed (99.1%)**. That covers
+186 of 187 quests and 39 of 40 gameplay checks. We previously included all
+40 gameplay checks in Chapter 1. The expanded checklist includes all
+227 original checks and 41 more, for **249 of 268 (92.9%)** overall.
 
-On Apple Silicon, we checked the Light spell before and after restarting
-the game. The room stayed lit, the scroll stayed consumed and the mana
-cost was charged once.
+</details>
 
-When trading, tap Enter to buy one item at a time. Hold it down to buy
-larger quantities. Releasing the key resets the quantity for the next press.
+<details>
+<summary>All 66 gameplay checks · 50 passed, 16 still open</summary>
 
-**How to read these numbers.** Chapter 1 had 70 of 73 checks confirmed
-within the chapter. Two more passed later. Chapter 2 has 50 endings verified through the
-journal and one through script state. The Chapter 4 total includes quests
-we finished in Chapter 5. We also verified that a transformation
-spell preserves what the player learned in earlier conversations.
-A Linux test also confirmed that a scripted conversation could start
-beyond the usual 20 metre interaction range.
-On Linux a targeted spell hit an obstacle that lacked the requested
-attachment point. The path stayed open after a save and restart.
+Each entry below is one test scenario. An open check can mean a partial
+result, a missing visual check or a test we have yet to run.
 
-Our Chapter 4 regression tests cover an archer finding a clear shot
-around a wall, drawing a weapon after a hit and continuing an escort
-after intercepting a shot aimed at the player. These scenarios belong
-to a quest already counted in the Chapter 4 total above. We also verified that
-scripts can speed up the game clock during a night patrol. The next
-day and patrol progress survived a restart. In another scene, the clock
-stayed paused after a restart while we walked and talked to an NPC.
+| Area | Passed | Verified scenarios | Still open |
+| --- | ---: | --- | --- |
+| Combat | 8 / 8 | Scavenger in melee · Wolf pack · Shoreline encounter · Flying enemy · Human duel · Bow hit and ammo use · Melee combos · Two-handed damage | — |
+| Magic and books | 3 / 7 | Combat spell and mana cost · Stun and recovery · Rapid spell hits | Reading and rereading books · Learning magic circles · Debuff expiry · Summons after loading |
+| NPC behaviour | 6 / 6 | Night routines · Theft response · Trespassing warning · Monsters fighting each other · NPC conversations · Drawing a weapon near NPCs | — |
+| Events and travel | 5 / 6 | Road encounter · One-time event after loading · Notice boards · Bounty rewards · Paid boat travel | Return trip by paid transport |
+| Crafting | 6 / 7 | Sword forging · Alchemy · Cooking from a recipe · Bow crafting · Crossbow crafting · Ammo conversion | Weapon sharpening |
+| Gathering | 5 / 5 | Ore mining · Trophy processing · Fishing · Plant gathering · Digging | — |
+| Interaction and trade | 8 / 8 | Keyed doors · Sleep and waking · Lockpicking · Chest looting · Buying and selling · Training with gold and learning points · Pickpocketing · Second apprenticeship and sales | — |
+| Saves and world changes | 9 / 9 | Death and reload · Quicksave and quickload · Chapter change · NPCs after returning from a mine · Collision across worlds · Timers and inventory · Reload while travelling · Save between combat waves · Reload during an event countdown | — |
+| Legendary equipment | 0 / 1 | — | Obtaining, using and reloading an item |
+| Home and appearance | 0 / 5 | — | Home storage · Home workshop · Home decoration · Gardening · Barber |
+| Minigames | 0 / 4 | — | Cups · Cards · Arm wrestling · Tic-tac-toe |
 
-In a Linux test, a script restored a passage after a restart. We verified
-that the visible opening and the collision shape both let the player through.
-A separate test confirmed the position of an item on a moving object
-after a restart. Picking it up still needs an in-game check.
+For example, tic-tac-toe accepts moves and clears the board for a
+rematch. We still need to check the on-screen preview. Dismissing a
+summoned creature works in our Linux tests. Keeping a summon through a
+restart is a separate check.
 
-We also test saving immediately after a world transition and loading that
-save in a new process. In Chapter 1 we checked that journal tabs stay
-out of the way while reading an entry and return when it closes. All six
-Linux display checks passed with the fix. These checks leave the quest
-counts unchanged. We also verified that scripts read the virtual screen
-size as 800 × 600 pixels after a restart.
+</details>
 
-A Linux test build restored saving after two table games. In eight
-tic-tac-toe checks, moving the selection started and cleared the preview
-on the correct board. We still need to verify the on-screen result and
-play each game from start to finish.
+<details>
+<summary>How we verify results and what still needs testing</summary>
 
-For Chapters 2–5 we count a quest once after confirming an ending and
-checking the journal after a restart. Two side quests, one in Chapter 2
-and one in Chapter 4, have no separate completion entry. For these we
-verified the reward and the resulting script state after reloading.
+**Quests and saves.** For most quests we check the journal after saving,
+quitting and restarting. Two side quests have no separate completion
+entry, so we checked their rewards and script state after reloading.
+Two Chapter 1 checks passed later in the campaign.
 
-Chapter 6 ends without an opportunity to save. For the first quest, we
-verified that the game marked it complete and started the next quest.
-For each final quest, we traced the scripted lines, epilogue images and
-return to the menu. We used StoryHelper to reach one route and have yet
-to verify its entry conditions through normal play.
+**End of the game.** Chapter 6 has no final save opportunity. We checked
+the first quest through the start of the next one. For the other two,
+we traced narration, on-screen text and the return to the menu. We still
+need to verify the normal entry into the route reached through StoryHelper.
+We checked audio playback and subtitle rendering on an M1 Pro with a
+silent audio driver. That test could not verify speaker output.
 
-On that route the game requested ten lines of narration, but the
-engine skipped all ten because it treated them as distant speech.
-The epilogue now plays the narrator through the dialogue audio device.
-On an M1 Pro we confirmed playback and subtitle rendering for all ten
-lines using OpenAL's null driver and Metal frame comparisons. This test
-did not check speaker output. Chapter 6 coverage remains **3/3**.
+**Combat and movement.** We checked archers finding a clear shot, drawing
+a weapon after a hit and continuing an escort. In test saves, opponents
+resumed fighting after sidestepping obstacles. Those saves lacked script
+timers. A separate conversation test used a shortened fight. Full duels
+under normal play conditions still need testing.
 
-We also tested a late fight where an opponent could keep targeting a
-protected character.
-In a test build we verified the switch to the player and the conversation
-after a knockout. We shortened the fight for the conversation test.
-Two fights that stalled behind obstacles resumed after the sidestep
-fix. We also reproduced a stall on stairs with the fighters 29 cm
-apart in height. Allowing a 30 cm difference let one fighter step
-sideways on level ground and resume the fight. These diagnostic saves
-lacked script timers. In a separate C++ test, an NPC could sidestep
-again after leaving combat and facing the same opponent a second time.
-Full duels under normal play conditions are still pending.
+**World interactions.** After a restart we could walk through an open
+door without a key, pass through a restored opening and use a portal
+without immediately returning. We checked one route out of water and
+two scripted returns to dry land. A companion crossing and picking up
+an item on a moving object remain open.
 
-In two Mac tests, a scripted exit closed an open dialog or inventory
-before unloading the world. In both cases we loaded a save from the
-main menu, moved and saved again. These checks used a test build
-and leave the Chapter 6 count unchanged.
+**Equipment and magic.** We checked spell selection on keys 0, 9 and 4
+after restarting. Using a scroll left the matching rune intact. Light
+survived a restart without charging mana twice. An arena restriction
+blocked the backpack until recovery. Removing a mana ring left an
+eligible weapon equipped.
 
-In a separate equipment check, removing a mana ring used to unequip a
-pickaxe even with enough strength to wield it. The pickaxe now stays
-equipped after removing the ring and belt, saving and restarting.
+**Interface and timing.** We checked journal tabs, single and repeated
+purchases, paused and accelerated clocks, and automatic and manual exits
+from the credits. Scripts could read HUD visibility and update the
+mana bar. Companion bars still need a visual check.
 
-Spell projectiles now use the damage set by scripts before applying
-the target's protection. In a controlled test, a script raised the damage
-from 80 to 130. With 15 protection, the engine calculated 115 instead of 65.
+These regression checks help us track fixes. They do not add extra points
+for quests or mechanics already counted.
 
-In a Chapter 2 arena test, the backpack now stays closed when the script
-locks it during a fight. Pressing Tab opens it again after recovery.
-This equipment check adds no quest credit.
+</details>
 
-We use separate saves for different routes. Some tests use travel
-shortcuts, extra supplies, damage protection or simulated hits. In Chapter 5, we repeated a section
-where a shortcut had skipped a switch. Using normal controls, we activated
-the switch, restarted the game and walked through the gate. We still need
-to check the later crossing by a companion on that same route.
-
-The Chapter 5 count remains **23/23**. Retesting one of those quests
-revealed a portal that immediately sent the player back. With the fix,
-the same movement took the player through the portal once. We also found
-a fight where an ally kept aiming below a zombie’s feet. After correcting
-the collision bounds, the ally could land hits again.
-
-Even at 100%, other choices, optional events and uninterrupted
-playthroughs still need testing.
-
-We also tested a recipe that accepts any vegetable. After a restart, the
-game recognized a carrot, used it for one serving and kept the reusable
-salt. We used a chapter shortcut for this check, so it adds no quest to
-the table.
-
-**Save tip.** Keep several manual saves. We have seen some dialogue choices
-fail to start a quest on a second attempt. Save before important decisions
-and check your journal afterwards. Check your equipment after timed effects
-expire, too.
+**Save tip.** Rotate several manual saves. Save before important decisions
+and check the journal afterwards. Some dialogue choices failed to start
+a quest on a second attempt. Check your equipment when timed effects expire.
 
 ## Platforms
 
