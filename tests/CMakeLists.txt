@@ -4,7 +4,7 @@ project(OpenGothicTests LANGUAGES C CXX)
 enable_testing()
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-foreach(test IN ITEMS cpu32args legostring numericarray containercontents containerrepair scriptinventory triggerticks spritemap lockcast routineresume npcbounds playerstatus)
+foreach(test IN ITEMS cpu32args legostring numericarray containercontents containerrepair doorreset scriptinventory triggerticks spritemap lockcast routineresume npcbounds playerstatus)
   add_executable(test-${test} ${test}.cpp)
   target_compile_features(test-${test} PRIVATE cxx_std_20)
   target_include_directories(test-${test} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../common")
