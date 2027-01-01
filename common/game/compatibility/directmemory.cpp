@@ -4,6 +4,7 @@
 #include "playerstatus.h"
 #include "protection.h"
 #include "scriptteleport.h"
+#include "tablemotion.h"
 #include "worldtimer.h"
 #include "game/gamesession.h"
 #include "game/serialize.h"
@@ -2733,6 +2734,50 @@ int DirectMemory::processLockSpell(Npc& player, zenkit::DaedalusSymbol* fn, int 
   return result;
   }
 
+void DirectMemory::setupTableAnimations() {
+  using Type    = zenkit::DaedalusDataType;
+  auto* current = vm.find_symbol_by_name("NPC_GETCURRENTMOB");
+  auto* play    = vm.find_symbol_by_name("MOB_STARTANIMATION");
+  if(!current || current->type() != Type::FUNCTION || current->is_external() || current->rtype() != Type::INT ||
+     current->count() != 1 || !play || play->type() != Type::FUNCTION || play->is_external() ||
+     play->rtype() != Type::INT || play->count() != 2 || !vm.find_symbol_by_name("CUPGAME_RESTARTTABLE") ||
+     !vm.find_symbol_by_name("TTT_UPDATEBOARDANIMATION"))
+    return;
+  auto args = vm.find_parameters_for_function(play);
+  if(vm.find_parameters_for_function(current)[0].type() != Type::INSTANCE || args[0].type() != Type::INT ||
+     args[1].type() != Type::STRING)
+    return;
+
+  // Other scripts use these functions for wheels and gates. Keep their original bytecode.
+  vm.override_function("NPC_GETCURRENTMOB",[this,current](std::shared_ptr<zenkit::INpc> ref) -> int {
+    auto* npc = ref ? reinterpret_cast<Npc*>(ref->user_ptr) : nullptr;
+    if(!npc)
+      return 0;
+    auto* mob = npc->interactive();
+    if(!mob || !TableMotion::supported(mob->schemeName()))
+      return vm.call_function<int>(current, ref);
+    auto& world = gameScript.world();
+    auto  id    = world.mobsiId(mob);
+    if(!mob->isAttached(*npc) || world.mobsiById(id) != mob)
+      return 0;
+    for(auto& [handle, object] : tableHandles)
+      if(object == id)
+        return int(handle);
+    // Reserve an opaque script address so ordinary VOB pointers cannot alias a table index.
+    auto handle = mem32.alloc(4, "table animation");
+    if(handle != 0)
+      tableHandles.emplace(handle, id);
+    return int(handle);
+    });
+  vm.override_function("MOB_STARTANIMATION",[this,play](int handle,std::string_view name) -> int {
+    auto it = tableHandles.find(ptr32_t(handle));
+    if(it == tableHandles.end())
+      return vm.call_function<int>(play, handle, name);
+    auto* mob = gameScript.world().mobsiById(it->second);
+    return mob && mob->playTableAnimation(name) ? 1 : 0;
+    });
+  }
+
 void DirectMemory::setupNpcFunctions() {
   if(vm.find_symbol_by_name("KM_PERFRAME")) {
     using N=zenkit::INpc;
@@ -2835,6 +2880,7 @@ void DirectMemory::setupNpcFunctions() {
             ch=char(ch-'a'+'A');
         return npc->isPlayingAnimation(name) ? 1 : 0;
         });
+    setupTableAnimations();
     if(vm.find_symbol_by_name("NPC_STARTANIMATION"))
       vm.override_function("NPC_STARTANIMATION",[](std::shared_ptr<N> ref, std::string_view input) -> int {
         auto npc=ref ? reinterpret_cast<Npc*>(ref->user_ptr) : nullptr;
@@ -3009,6 +3055,9 @@ void DirectMemory::setupTelekinesis() {
   }
 
 void DirectMemory::clearMovers() {
+  for(auto& entry : tableHandles)
+    mem32.free(entry.first);
+  tableHandles.clear();
   for(auto& slot:movers)
     mem32.free(slot.name.ptr);
   movers.clear();

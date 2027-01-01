@@ -1,5 +1,6 @@
 #include "interactive.h"
 #include "game/compatibility/boardpreview.h"
+#include "game/compatibility/tablemotion.h"
 
 #include <Tempest/Painter>
 #include <Tempest/Log>
@@ -216,6 +217,15 @@ void Interactive::drawVobRay(DbgPainter& p, const Npc& npc) const {
     p.setPen(Tempest::Color(1,1,0));
     p.drawLine(head+dir*tHit, at);
     }
+  }
+
+bool Interactive::playTableAnimation(std::string_view name) {
+  if(!TableMotion::allowed(schemeName(), name) || !visual.hasAnim(name))
+    return false;
+  if(visual.startAnimAndGet(name, world.tickCount(), true) == nullptr)
+    return false;
+  animChanged = true;
+  return true;
   }
 
 void Interactive::previewBoardCell(int cell) {

@@ -236,6 +236,10 @@ class DirectMemory {
     //
     bool        protectionBound = false;
     void        setupNpcFunctions();
+    void        setupTableAnimations();
+
+    std::unordered_map<ptr32_t, uint32_t> tableHandles;
+
     int32_t     readActiveOverlays(bool count);
     ptr32_t     overlayBuffer   = 0;
     uint32_t    overlayCapacity = 0;
