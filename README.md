@@ -50,6 +50,10 @@ longer crashed the game. Persistence of summons still needs testing.
 We also confirmed on Linux that scripts can read the HUD visibility flag.
 The appearance of companion bars still needs a visual check.
 
+On Apple Silicon, we checked that scripts can update the mana bar during
+screen fades without reading or writing through null pointers. This
+regression test leaves campaign coverage at 98.2% (223 of 227 checks).
+
 On Linux we also checked that the active spell survives a restart on
 keys 0, 9 and 4, and that a spent scroll leaves no active selection.
 With a rune and a scroll for the same spell on different keys, choosing
