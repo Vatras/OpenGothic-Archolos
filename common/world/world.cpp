@@ -77,10 +77,14 @@ World::World(GameSession& game, std::string_view file, bool startup, std::functi
     }
 
   try {
-    auto          buf = entry->open_read();
-    zenkit::World world;
-    world.load(buf.get(), version().game == 1 ? zenkit::GameVersion::GOTHIC_1
-                                              : zenkit::GameVersion::GOTHIC_2);
+    auto ver = version().game==1 ? zenkit::GameVersion::GOTHIC_1 : zenkit::GameVersion::GOTHIC_2;
+    auto cached = Resources::cachedWorld(*entry,ver);
+    zenkit::World local;
+    if(!cached) {
+      auto buf = entry->open_read();
+      local.load(buf.get(),ver);
+      }
+    const auto& world = cached ? *cached : local;
 
     loadProgress(20);
     auto& worldMesh = world.world_mesh;
@@ -98,11 +102,17 @@ World::World(GameSession& game, std::string_view file, bool startup, std::functi
     loadProgress(30);
 
     {
-      bsp.nodes             = std::move(world.world_bsp_tree.nodes);
-      bsp.sectors           = std::move(world.world_bsp_tree.sectors);
-      bsp.leaf_node_indices = std::move(world.world_bsp_tree.leaf_node_indices);
+      if(cached) {
+        bsp.nodes             = cached->world_bsp_tree.nodes;
+        bsp.sectors           = cached->world_bsp_tree.sectors;
+        bsp.leaf_node_indices = cached->world_bsp_tree.leaf_node_indices;
+        } else {
+        bsp.nodes             = std::move(local.world_bsp_tree.nodes);
+        bsp.sectors           = std::move(local.world_bsp_tree.sectors);
+        bsp.leaf_node_indices = std::move(local.world_bsp_tree.leaf_node_indices);
+        }
       bsp.sectorsData.resize(bsp.sectors.size());
-      world.world_bsp_tree  = zenkit::BspTree();
+      local.world_bsp_tree = zenkit::BspTree();
     }
     loadProgress(50);
 
@@ -110,7 +120,7 @@ World::World(GameSession& game, std::string_view file, bool startup, std::functi
     loadProgress(60);
 
     wdynamic = wdynamicFut.get();
-    world.world_mesh = zenkit::Mesh();
+    local.world_mesh = zenkit::Mesh();
     loadProgress(70);
 
     globFx.reset(new GlobalEffects(*this));

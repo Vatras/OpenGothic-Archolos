@@ -153,12 +153,17 @@ uint16_t DrawCommands::commandId(const Material& m, Type type, uint32_t bucketId
   if(pMain==nullptr && pShadow==nullptr && pHiZ==nullptr)
     return uint16_t(-1);
 
-  for(size_t i=0; i<cmd.size(); ++i) {
-    if(cmd[i].pMain!=pMain || cmd[i].pShadow!=pShadow || cmd[i].pHiZ!=pHiZ)
-      continue;
-    if(!bindless && cmd[i].bucketId!=bucketId)
-      continue;
-    return uint16_t(i);
+  auto matches = [&](size_t i) {
+    return cmd[i].pMain==pMain && cmd[i].pShadow==pShadow && cmd[i].pHiZ==pHiZ;
+    };
+  if(bindless) {
+    for(size_t i=0; i<cmd.size(); ++i)
+      if(matches(i))
+        return uint16_t(i);
+    } else {
+    for(auto i : byBucket.candidates(bucketId))
+      if(matches(i))
+        return uint16_t(i);
     }
 
   auto ret = uint16_t(cmd.size());
@@ -172,6 +177,7 @@ uint16_t DrawCommands::commandId(const Material& m, Type type, uint32_t bucketId
   cx.type        = type;
   cx.alpha       = m.alpha;
   cmd.push_back(std::move(cx));
+  byBucket.add(cmd.back().bucketId, cmd.size()-1);
   cmdDurtyBit = true;
   return ret;
   }

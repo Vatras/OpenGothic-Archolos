@@ -12,6 +12,9 @@
 #include <map>
 
 #include "graphics/material.h"
+#include "utils/assetindex.h"
+
+namespace zenkit { class World; }
 
 struct DmSegment;
 struct DmLoader;
@@ -116,12 +119,12 @@ class Resources final {
     static const VobTree*            loadVobBundle(std::string_view name);
 
     template<class V>
-    static Tempest::VertexBuffer<V>  vbo(const V* data,size_t sz){ return inst->dev.vbo(data,sz); }
+    static Tempest::VertexBuffer<V>  vbo(const V* data,size_t sz){ return inst->dev.vbo(meshHeap(),data,sz); }
 
     template<class I>
-    static Tempest::IndexBuffer<I>   ibo(const I* data,size_t sz){ return inst->dev.ibo(data,sz); }
+    static Tempest::IndexBuffer<I>   ibo(const I* data,size_t sz){ return inst->dev.ibo(meshHeap(),data,sz); }
 
-    static Tempest::StorageBuffer    ssbo(const void* data, size_t size)         { return inst->dev.ssbo(data,size); }
+    static Tempest::StorageBuffer    ssbo(const void* data, size_t size)         { return inst->dev.ssbo(meshHeap(),data,size); }
     static Tempest::StorageBuffer    ssbo(Tempest::Uninitialized_t, size_t size) { return inst->dev.ssbo(Tempest::Uninitialized,size); }
 
     template<class V, class I>
@@ -150,11 +153,23 @@ class Resources final {
     static bool                      hasFile    (std::string_view fname);
 
     static const zenkit::Vfs&        vdfsIndex();
+    static const zenkit::VfsNode*    findAsset(std::string_view name);
+
+    static auto                      cachedWorld(const zenkit::VfsNode& entry, zenkit::GameVersion version) -> std::shared_ptr<const zenkit::World>;
 
     static const Tempest::IndexBuffer<uint16_t>&   cubeIbo();
 
   private:
     static Resources* inst;
+
+    // Metal reports integrated devices when the CPU and GPU share memory.
+    static Tempest::BufferHeap meshHeap() {
+#if defined(__APPLE__)
+      if(inst->dev.properties().type==Tempest::DeviceType::Integrated)
+        return Tempest::BufferHeap::Upload;
+#endif
+      return Tempest::BufferHeap::Device;
+      }
 
     struct Archive {
       std::u16string name;
@@ -260,4 +275,12 @@ class Resources final {
 
     std::recursive_mutex                                              syncFont;
     std::unordered_map<FontK,std::unique_ptr<GthFont>,Hash>           gothicFnt;
+    AssetIndex<zenkit::VfsNode>                                       assetDirs;
+    struct {
+      const zenkit::VfsNode*               entry = nullptr;
+      zenkit::GameVersion                  version = {};
+      std::shared_ptr<const zenkit::World> world;
+      } lastWorld;
+
+    void invalidateIndex();
   };

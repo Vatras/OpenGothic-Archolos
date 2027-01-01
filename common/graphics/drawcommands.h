@@ -1,5 +1,7 @@
 #pragma once
 
+#include "drawindex.h"
+
 #include <Tempest/RenderPipeline>
 #include <Tempest/StorageBuffer>
 #include <vector>
@@ -121,6 +123,7 @@ class DrawCommands {
     size_t                   maxPayload = 0;
 
     std::vector<DrawCmd>     cmd;
+    DrawIndex<uint32_t>      byBucket;
     std::vector<DrawCmd*>    ord;
     bool                     cmdDurtyBit = false;
     View                     views[SceneGlobals::V_Count];

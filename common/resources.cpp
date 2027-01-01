@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <exception>
 
 #include <Tempest/MemReader>
@@ -15,6 +16,7 @@
 #include <Tempest/Color>
 
 #include <zenkit/Stream.hh>
+#include <zenkit/World.hh>
 #include <zenkit/MorphMesh.hh>
 #include <zenkit/MultiResolutionMesh.hh>
 #include <zenkit/ModelHierarchy.hh>
@@ -126,6 +128,7 @@ Resources::Resources(Tempest::Device &device)
   }
 
 void Resources::mountVdfs(const std::vector<std::u16string>& vdfs) {
+  inst->invalidateIndex();
   std::vector<Archive> archives;
   for(auto& file:vdfs) {
     Archive ar;
@@ -165,8 +168,39 @@ void Resources::mountVdfs(const std::vector<std::u16string>& vdfs) {
   }
 
 void Resources::mountWork(const std::filesystem::path& path) {
+  inst->invalidateIndex();
   inst->gothicAssets.mkdir("/_work");
   inst->gothicAssets.mount_host(path, "/_work", zenkit::VfsOverwriteBehavior::NONE);
+
+  inst->assetDirs.build(inst->gothicAssets.root());
+  }
+
+void Resources::invalidateIndex() {
+  assetDirs.clear();
+  lastWorld = {};
+  }
+
+const zenkit::VfsNode* Resources::findAsset(std::string_view name) {
+  return inst->assetDirs.find(inst->gothicAssets,name);
+  }
+
+auto Resources::cachedWorld(const zenkit::VfsNode& entry, zenkit::GameVersion version) -> std::shared_ptr<const zenkit::World> {
+  // Opt in for repeated loads. A large level can retain hundreds of MiB.
+  const char* cache = std::getenv("OPENGOTHIC_CACHE_WORLD");
+  if(cache==nullptr || std::string_view(cache)!="1")
+    return nullptr;
+
+  std::lock_guard<std::recursive_mutex> g(inst->sync);
+  auto& last = inst->lastWorld;
+  if(last.entry==&entry && last.version==version)
+    return last.world;
+
+  last = {};
+  auto world = std::make_shared<zenkit::World>();
+  auto buf   = entry.open_read();
+  world->load(buf.get(),version);
+  last = {&entry,version,std::move(world)};
+  return last.world;
   }
 
 void Resources::unloadAll() {
@@ -174,6 +208,7 @@ void Resources::unloadAll() {
 
   std::lock_guard musicGuard(inst->musicSync);
   std::lock_guard<std::recursive_mutex> g(inst->sync);
+  inst->invalidateIndex();
   inst->gothicAssets = zenkit::Vfs();
   inst->texCache.clear();
   inst->pixCache.clear();
@@ -197,14 +232,14 @@ Resources::~Resources() {
 
 bool Resources::hasFile(std::string_view name) {
   std::lock_guard<std::recursive_mutex> g(inst->sync);
-  return inst->gothicAssets.find(name) != nullptr;
+  return findAsset(name) != nullptr;
   }
 
 bool Resources::getFileData(std::string_view name, std::vector<uint8_t> &dat) {
   std::lock_guard<std::recursive_mutex> g(inst->sync);
   dat.clear();
 
-  const auto* entry = Resources::vdfsIndex().find(name);
+  const auto* entry = Resources::findAsset(name);
   if(entry==nullptr)
     return false;
 
@@ -226,14 +261,14 @@ std::vector<uint8_t> Resources::getFileData(std::string_view name) {
   }
 
 std::unique_ptr<zenkit::Read> Resources::getFileBuffer(std::string_view name) {
-  const auto* entry = Resources::vdfsIndex().find(name);
+  const auto* entry = Resources::findAsset(name);
   if (entry == nullptr)
     throw std::runtime_error("failed to open resource: " + std::string{name});
   return entry->open_read();
   }
 
 std::unique_ptr<zenkit::ReadArchive> Resources::openReader(std::string_view name, std::unique_ptr<zenkit::Read>& read) {
-  const auto* entry = Resources::vdfsIndex().find(name);
+  const auto* entry = Resources::findAsset(name);
   if(entry == nullptr)
     throw std::runtime_error("failed to open resource: " + std::string{name});
   auto buf = entry->open_read();
@@ -380,7 +415,7 @@ Texture2d Resources::implLoadTextureUncached(std::string_view name, bool forceMi
     nameAlt.resize(nameAlt.size() + 2);
     std::memcpy(&nameAlt[0]+nameAlt.size()-6, "-C.TEX", 6);
 
-    if(const auto* entry = Resources::vdfsIndex().find(nameAlt)) {
+    if(const auto* entry = Resources::findAsset(nameAlt)) {
       zenkit::Texture tex;
 
       auto reader = entry->open_read();
@@ -409,7 +444,7 @@ Texture2d Resources::implLoadTextureUncached(std::string_view name, bool forceMi
       }
     }
 
-  if(auto* entry = Resources::vdfsIndex().find(name)) {
+  if(auto* entry = Resources::findAsset(name)) {
     auto reader = entry->open_read();
     return implLoadTextureUncached(name, *reader, forceMips);
     }
@@ -456,7 +491,7 @@ std::unique_ptr<ProtoMesh> Resources::implLoadMeshMain(std::string name) {
   if(FileExt::hasExt(name,"3DS")) {
     FileExt::exchangeExt(name,"3DS","MRM");
 
-    const auto* entry = Resources::vdfsIndex().find(name);
+    const auto* entry = Resources::findAsset(name);
     if(entry == nullptr)
       return nullptr;
 
@@ -475,7 +510,7 @@ std::unique_ptr<ProtoMesh> Resources::implLoadMeshMain(std::string name) {
   if(FileExt::hasExt(name,"MMS") || FileExt::hasExt(name,"MMB")) {
     FileExt::exchangeExt(name,"MMS","MMB");
 
-    const auto* entry = Resources::vdfsIndex().find(name);
+    const auto* entry = Resources::findAsset(name);
     if(entry == nullptr)
       throw std::runtime_error("failed to open resource: " + name);
 
@@ -505,7 +540,7 @@ std::unique_ptr<ProtoMesh> Resources::implLoadMeshMain(std::string name) {
       mdhName = name;
     FileExt::assignExt(mdhName,"MDH");
 
-    if(const auto* entryMdh = Resources::vdfsIndex().find(mdhName)) {
+    if(const auto* entryMdh = Resources::findAsset(mdhName)) {
       // Find a MDH hirarchy file and separate mesh
       zenkit::ModelHierarchy mdh;
       auto reader = entryMdh->open_read();
@@ -514,7 +549,7 @@ std::unique_ptr<ProtoMesh> Resources::implLoadMeshMain(std::string name) {
       std::unique_ptr<Skeleton> sk{new Skeleton(mdh,anim,name)};
       std::unique_ptr<ProtoMesh> t;
 
-      if(const auto* entry = Resources::vdfsIndex().find(mesh)) {
+      if(const auto* entry = Resources::findAsset(mesh)) {
         auto reader = entry->open_read();
 
         zenkit::ModelMesh mdm {};
@@ -529,7 +564,7 @@ std::unique_ptr<ProtoMesh> Resources::implLoadMeshMain(std::string name) {
 
     // MDL files contain both the hirarchy and mesh, try to find one as a fallback
     FileExt::exchangeExt(mdhName,"MDH","MDL");
-    if(const auto* entryMdl = Resources::vdfsIndex().find(mdhName)) {
+    if(const auto* entryMdl = Resources::findAsset(mdhName)) {
       if(entryMdl==nullptr)
         throw std::runtime_error("failed to open resource: " + mdhName);
 
@@ -549,7 +584,7 @@ std::unique_ptr<ProtoMesh> Resources::implLoadMeshMain(std::string name) {
     if(!hasFile(name))
       return nullptr;
 
-    const auto* entry = Resources::vdfsIndex().find(name);
+    const auto* entry = Resources::findAsset(name);
     if(entry == nullptr)
       return nullptr;
 
@@ -565,7 +600,7 @@ std::unique_ptr<ProtoMesh> Resources::implLoadMeshMain(std::string name) {
     if(!hasFile(name))
       return nullptr;
 
-    const auto* entry = Resources::vdfsIndex().find(name);
+    const auto* entry = Resources::findAsset(name);
     if(entry == nullptr)
       throw std::runtime_error("failed to open resource: " + name);
     zenkit::Model mdm;
@@ -596,7 +631,7 @@ PfxEmitterMesh* Resources::implLoadEmiterMesh(std::string_view name) {
   if(FileExt::hasExt(cname,"3DS")) {
     FileExt::exchangeExt(cname,"3DS","MRM");
 
-    const auto* entry = Resources::vdfsIndex().find(cname);
+    const auto* entry = Resources::findAsset(cname);
     if (entry == nullptr) return nullptr;
     zenkit::MultiResolutionMesh zmsh;
     auto reader = entry->open_read();
@@ -614,7 +649,7 @@ PfxEmitterMesh* Resources::implLoadEmiterMesh(std::string_view name) {
     if(!hasFile(name))
       return nullptr;
 
-    const auto* entry = Resources::vdfsIndex().find(cname);
+    const auto* entry = Resources::findAsset(cname);
     if(entry == nullptr)
       throw std::runtime_error("failed to open resource: " + cname);
     zenkit::ModelMesh mdm;
@@ -678,7 +713,7 @@ std::unique_ptr<Animation> Resources::implLoadAnimation(std::string name) {
   if(Gothic::inst().version().game==2)
     FileExt::exchangeExt(name,"MDS","MSB");
 
-  const auto* entry = Resources::vdfsIndex().find(name);
+  const auto* entry = Resources::findAsset(name);
   if(entry == nullptr)
     return nullptr;
 
@@ -756,7 +791,7 @@ GthFont &Resources::implLoadFont(std::string_view name, FontType type, const flo
       break;
     }
 
-  const auto* entry = Resources::vdfsIndex().find(fnt);
+  const auto* entry = Resources::findAsset(fnt);
   if(entry == nullptr) {
     Log::e("failed to open resource: ", fnt);
     // throw std::runtime_error("failed to open resource: " + std::string{fnt});
@@ -884,7 +919,7 @@ const ProtoMesh* Resources::morphPose(std::string_view file, std::string_view an
   if(auto it=inst->morphPoseCache.find(key); it!=inst->morphPoseCache.end())
     return it->second.get();
 
-  const auto* entry = vdfsIndex().find(file);
+  const auto* entry = findAsset(file);
   if(entry==nullptr)
     return nullptr;
   zenkit::MorphMesh source;
@@ -1052,7 +1087,7 @@ const Resources::VobTree* Resources::implLoadVobBundle(std::string_view filename
 
   std::vector<std::shared_ptr<zenkit::VirtualObject>> bundle;
   try {
-    const auto* entry = Resources::vdfsIndex().find(cname);
+    const auto* entry = Resources::findAsset(cname);
     if(entry == nullptr)
       throw std::runtime_error("failed to open resource: " + cname);
 
