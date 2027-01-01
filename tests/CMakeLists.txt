@@ -11,6 +11,11 @@ foreach(test IN ITEMS cpu32args legostring numericarray containercontents contai
   add_test(NAME ${test} COMMAND test-${test})
 endforeach()
 
+add_executable(test-boardpreview boardpreview.cpp)
+target_compile_features(test-boardpreview PRIVATE cxx_std_20)
+target_include_directories(test-boardpreview PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../common")
+add_test(NAME boardpreview COMMAND test-boardpreview)
+
 set(miniz_dir "${CMAKE_CURRENT_SOURCE_DIR}/../lib/miniz")
 add_executable(test-protection protection.cpp "${miniz_dir}/miniz.c")
 target_compile_features(test-protection PRIVATE cxx_std_20)

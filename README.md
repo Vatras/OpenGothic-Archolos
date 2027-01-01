@@ -88,8 +88,10 @@ Linux display checks passed with the fix. These checks leave the quest
 counts unchanged. We also verified that scripts read the virtual screen
 size as 800 × 600 pixels after a restart.
 
-A Linux test build restored saving after two table games. We still need
-to verify every game from start to finish.
+A Linux test build restored saving after two table games. In eight
+tic-tac-toe checks, moving the selection started and cleared the preview
+on the correct board. We still need to verify the on-screen result and
+play each game from start to finish.
 
 For Chapters 2–5 we count a quest once after verifying one ending and its
 journal entries across a save, quit and restart.

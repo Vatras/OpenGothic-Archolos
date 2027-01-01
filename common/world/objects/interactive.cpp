@@ -1,4 +1,5 @@
 #include "interactive.h"
+#include "game/compatibility/boardpreview.h"
 
 #include <Tempest/Painter>
 #include <Tempest/Log>
@@ -97,6 +98,7 @@ Interactive::Interactive(Vob* parent, World &world, const zenkit::VMovableObject
   }
 
 void Interactive::load(Serialize &fin) {
+  previewCell = -1;
   Vob::load(fin);
 
   fin.read(vobName,focName,mdlVisual);
@@ -216,11 +218,27 @@ void Interactive::drawVobRay(DbgPainter& p, const Npc& npc) const {
     }
   }
 
+void Interactive::previewBoardCell(int cell) {
+  if(schemeName()!="TTT")
+    return;
+  BoardPreview::update(previewCell,cell,[this](int n, bool show) {
+    string_frm place("R_PLACE_X_",n);
+    string_frm reset("R_PLACE_X_",n,"_RESTART");
+    if(!visual.hasAnim(reset) || (show && !visual.hasAnim(place)))
+      return false;
+    if(visual.startAnimAndGet(show ? place : reset,world.tickCount(),true)==nullptr)
+      return false;
+    animChanged = true;
+    return true;
+    });
+  }
+
 void Interactive::resetPositionToTA(int32_t state) {
   for(auto& i:attPos)
     if(i.user!=nullptr && i.user->isPlayer())
       return;
 
+  previewCell = -1;
   loopState = false;
   string_frm buf("S_S0");
   if(state>0)
@@ -239,6 +257,7 @@ bool Interactive::setVobVisual(bool show, bool collide) {
   }
 
 void Interactive::setVisual(const zenkit::VirtualObject& vob) {
+  previewCell = -1;
   visual.setVisual(vob,world,true);
   visual.setObjMatrix(transform());
   visual.setInteractive(this);
@@ -863,6 +882,8 @@ bool Interactive::detach(Npc &npc, bool quick) {
           if(sq==nullptr)
             return false;
           }
+        if(npc.isPlayer())
+          previewBoardCell(-1);
         i.user       = nullptr;
         i.started    = (canQuitAtState(npc,state) || !quick) ? NotStarted : Quit;
         i.attachMode = false;

@@ -9,6 +9,8 @@
 #include "utils/gthfont.h"
 #include "utils/string_frm.h"
 #include "world/objects/npc.h"
+#include "world/objects/interactive.h"
+#include "game/compatibility/boardpreview.h"
 #include "world/world.h"
 #include "gothic.h"
 #include "inventorymenu.h"
@@ -434,6 +436,8 @@ void DialogMenu::onDoneText() {
   }
 
 void DialogMenu::close() {
+  if(pl && pl->interactive())
+    pl->interactive()->previewBoardCell(-1);
   previewedChoice = 0;
   auto prevPl  = pl;
   auto prevNpc = other;
@@ -648,14 +652,22 @@ bool DialogMenu::isChoiceMenuActive() const {
   return choice.size()!=0 && current.time==0 && !haveToWaitOutput() && !haveToWaitQueues() && trade.isOpen()==InventoryMenu::State::Closed;
   }
 
-void DialogMenu::previewSelection() {
+void DialogMenu::previewSelection(bool confirming) {
   if(pl==nullptr || other==nullptr || dlgSel>=choice.size())
     return;
   auto& entry = choice[dlgSel];
   if(previewedChoice==entry.scriptFn)
     return;
   previewedChoice = entry.scriptFn;
-  pl->world().script().previewDialogChoice(entry,*pl,*other);
+  // Empty cells form a sparse menu. Resolve the cell from the option
+  // without invoking its action or changing the board.
+  auto* table = pl->interactive();
+  auto& script = pl->world().script();
+  if(!confirming && table && table->schemeName()=="TTT" && script.hasDma()) {
+    auto* fn = script.findSymbol(size_t(entry.scriptFn));
+    table->previewBoardCell(fn ? BoardPreview::cell(fn->name()) : -1);
+    }
+  script.previewDialogChoice(entry,*pl,*other);
   }
 
 void DialogMenu::onSelect() {
@@ -665,8 +677,10 @@ void DialogMenu::onSelect() {
 
   if(dlgSel<choice.size()) {
     // Navigation and confirmation can arrive in the same frame.
-    previewSelection();
+    previewSelection(true);
     previewedChoice = 0;
+    if(pl && pl->interactive())
+      pl->interactive()->previewBoardCell(-1);
     onEntry(choice[dlgSel]);
     choiceAnimTime = dlgAnimation ? ANIM_TIME : 0;
     }

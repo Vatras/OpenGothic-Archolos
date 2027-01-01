@@ -50,7 +50,7 @@ class DialogMenu : public Tempest::Widget {
     void mouseDownEvent (Tempest::MouseEvent& event) override;
     void mouseWheelEvent(Tempest::MouseEvent& event) override;
 
-    void previewSelection();
+    void previewSelection(bool confirming=false);
     void onSelect();
     void setupSettings();
     bool isChoiceMenuActive() const;
