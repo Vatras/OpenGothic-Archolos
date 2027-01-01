@@ -1347,6 +1347,16 @@ int GameScript::invokeCond(Npc& npc, std::string_view func) {
   return vm.call_function<int>(fn);
   }
 
+bool GameScript::canOpenInventory() {
+  if(!hasDma() || !vm.find_symbol_by_name("KM_PERFRAME"))
+    return true;
+  const auto* fn = vm.find_symbol_by_name("C_CANOPENINVENTORY");
+  if(!fn || fn->type()!=zenkit::DaedalusDataType::FUNCTION || !fn->is_const() || fn->is_external() ||
+     fn->rtype()!=zenkit::DaedalusDataType::INT || fn->count()!=0)
+    return true;
+  return vm.call_function<int>(fn)!=0;
+  }
+
 std::string_view GameScript::pickLockCode(std::string_view code) {
   // Archolos normally adjusts the required length in a native lock hook.
   // Leave the original combination intact for the next attempt and saves.

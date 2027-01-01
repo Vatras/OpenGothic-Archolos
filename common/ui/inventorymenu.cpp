@@ -115,6 +115,9 @@ void InventoryMenu::open(Npc &pl) {
     return;
   if(pl.bodyStateMasked()==BS_UNCONSCIOUS || pl.bodyStateMasked()==BS_LIE)
     return;
+  // Check before sheathing. Scripted bouts can lock the player's backpack.
+  if(pl.isPlayer() && !pl.world().script().canOpenInventory())
+    return;
   if(pl.weaponState()!=WeaponState::NoWeapon) {
     pl.stopAnim("");
     pl.closeWeapon(false);
