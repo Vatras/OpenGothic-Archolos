@@ -12,6 +12,7 @@
 #include <map>
 
 #include "graphics/material.h"
+#include "utils/assetindex.h"
 
 struct DmSegment;
 struct DmLoader;
@@ -150,6 +151,7 @@ class Resources final {
     static bool                      hasFile    (std::string_view fname);
 
     static const zenkit::Vfs&        vdfsIndex();
+    static const zenkit::VfsNode*    findAsset(std::string_view name);
 
     static const Tempest::IndexBuffer<uint16_t>&   cubeIbo();
 
@@ -260,4 +262,6 @@ class Resources final {
 
     std::recursive_mutex                                              syncFont;
     std::unordered_map<FontK,std::unique_ptr<GthFont>,Hash>           gothicFnt;
+    AssetIndex<zenkit::VfsNode>                                       assetDirs;
+    void invalidateIndex();
   };
