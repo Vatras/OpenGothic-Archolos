@@ -57,7 +57,7 @@ the scroll consumed one scroll and kept the rune.
 
 On Apple Silicon, we checked the Light spell before and after restarting
 the game. The room stayed lit, the scroll stayed consumed and the mana
-cost was charged once. The overall result remains 98.2%.
+cost was charged once.
 
 When trading, tap Enter to buy one item at a time. Hold it down to buy
 larger quantities. Releasing the key resets the quantity for the next press.
