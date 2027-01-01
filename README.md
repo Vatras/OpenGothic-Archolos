@@ -106,10 +106,19 @@ verified the reward and the resulting script state after reloading.
 
 Chapter 6 ends without an opportunity to save. For the first quest, we
 verified that the game marked it complete and started the next quest.
-For each final quest, we verified the narration, epilogue images and
-session exit. We used StoryHelper to reach one route and have yet to
-verify that route's entry conditions through normal play. We also tested a
-late fight where an opponent could keep targeting a protected character.
+For each final quest, we traced the scripted lines, epilogue images and
+return to the menu. We used StoryHelper to reach one route and have yet
+to verify its entry conditions through normal play.
+
+On that route the game requested ten lines of narration, but the
+engine skipped all ten because it treated them as distant speech.
+The epilogue now plays the narrator through the dialogue audio device.
+On an M1 Pro we confirmed playback and subtitle rendering for all ten
+lines using OpenAL's null driver and Metal frame comparisons. This test
+did not check speaker output. Chapter 6 coverage remains **3/3**.
+
+We also tested a late fight where an opponent could keep targeting a
+protected character.
 In a test build we verified the switch to the player and the conversation
 after a knockout. We shortened the fight for the conversation test.
 Two fights that stalled behind obstacles resumed after the sidestep
@@ -118,8 +127,7 @@ apart in height. Allowing a 30 cm difference let one fighter step
 sideways on level ground and resume the fight. These diagnostic saves
 lacked script timers. In a separate C++ test, an NPC could sidestep
 again after leaving combat and facing the same opponent a second time.
-Full duels under normal play conditions are still pending. The Chapter 6
-count remains **3/3**.
+Full duels under normal play conditions are still pending.
 
 In two Mac tests, a scripted exit closed an open dialog or inventory
 before unloading the world. In both cases we loaded a save from the

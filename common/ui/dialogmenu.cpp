@@ -50,11 +50,13 @@ DialogMenu::DialogMenu(InventoryMenu &trade)
   setCursorShape(CursorShape::Hidden);
   setFocusPolicy(NoFocus);
 
+  Gothic::inst().onBoardNarration.bind(this, &DialogMenu::narrateBoard);
   Gothic::inst().onSettingsChanged.bind(this,&DialogMenu::setupSettings);
   setupSettings();
   }
 
 DialogMenu::~DialogMenu() {
+  Gothic::inst().onBoardNarration.ubind(this, &DialogMenu::narrateBoard);
   Gothic::inst().onSettingsChanged.ubind(this,&DialogMenu::setupSettings);
   }
 
@@ -67,7 +69,38 @@ void DialogMenu::setupSettings() {
   soundDevice.setGlobalVolume(volume);
   }
 
+void DialogMenu::narrateBoard(std::string_view id) {
+  auto game = Gothic::inst().gameSession();
+  if(game == nullptr)
+    return;
+
+  auto sound     = game->messageSound(id, true);
+  narrationSnd   = SoundEffect();
+  narration.txt  = game->messageByName(id);
+  narration.time = game->messageTime(id);
+  if(sound && !sound->isEmpty()) {
+    narrationSnd = soundDevice.load(*sound);
+    narrationSnd.play();
+    }
+  update();
+  }
+
 void DialogMenu::tick(uint64_t dt) {
+  if(narration.time>0 || !narrationSnd.isEmpty()) {
+    auto world = Gothic::inst().world();
+    if(world==nullptr || !world->script().inFinalBoards()) {
+      narration    = Entry();
+      narrationSnd = SoundEffect();
+      update();
+      } else {
+      if(narration.time > 0 && narration.time <= dt)
+        update();
+      narration.time -= std::min(narration.time, dt);
+      if(!narrationSnd.isEmpty() && narrationSnd.isFinished())
+        narrationSnd = SoundEffect();
+      }
+    }
+
   const bool active = state==State::Active || state==State::AwaitScriptCalls;
   bool busy = false;
   if(active && pl && pl->world().script().hasDma()) {
@@ -200,6 +233,8 @@ Size DialogMenu::processTextMultiline(Painter* p, int x, int y, int w, int h, st
   }
 
 void DialogMenu::clear() {
+  narration    = Entry();
+  narrationSnd = SoundEffect();
   for(auto& i:printMsg)
     i=PScreen();
   pscreen.clear();
@@ -569,6 +604,14 @@ void DialogMenu::paintEvent(Tempest::PaintEvent &e) {
 
     if(current.time>da && current.time<current.msgTime+da)
       drawTextMultiline(p,dx,dy,dw,dh,current.txt,curentIsPl);
+    }
+
+  if(narration.time>0 && current.time==0 && !narration.txt.empty() && haveToShowSubtitles(true)) {
+    if(ambient!=nullptr) {
+      p.setBrush(*ambient);
+      p.drawRect(dx, dy, dw, dh, 0, 0, ambient->w(), ambient->h());
+      }
+    drawTextMultiline(p, dx, dy, dw, dh, narration.txt, true);
     }
 
   paintChoice(e);
