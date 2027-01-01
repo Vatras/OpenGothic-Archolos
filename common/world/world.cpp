@@ -102,9 +102,15 @@ World::World(GameSession& game, std::string_view file, bool startup, std::functi
     loadProgress(30);
 
     {
-      bsp.nodes             = cached ? world.world_bsp_tree.nodes : std::move(local.world_bsp_tree.nodes);
-      bsp.sectors           = cached ? world.world_bsp_tree.sectors : std::move(local.world_bsp_tree.sectors);
-      bsp.leaf_node_indices = cached ? world.world_bsp_tree.leaf_node_indices : std::move(local.world_bsp_tree.leaf_node_indices);
+      if(cached) {
+        bsp.nodes             = cached->world_bsp_tree.nodes;
+        bsp.sectors           = cached->world_bsp_tree.sectors;
+        bsp.leaf_node_indices = cached->world_bsp_tree.leaf_node_indices;
+        } else {
+        bsp.nodes             = std::move(local.world_bsp_tree.nodes);
+        bsp.sectors           = std::move(local.world_bsp_tree.sectors);
+        bsp.leaf_node_indices = std::move(local.world_bsp_tree.leaf_node_indices);
+        }
       bsp.sectorsData.resize(bsp.sectors.size());
       local.world_bsp_tree = zenkit::BspTree();
     }
