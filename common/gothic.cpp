@@ -553,7 +553,7 @@ void Gothic::implStartLoadSave(std::string_view banner,
     return; // loading already
     }
 
-  onStartLoading();
+  onSessionDetach();
   auto g = clearGame().release();
   try{
     auto l = std::thread([this,f,g,one]() noexcept {
