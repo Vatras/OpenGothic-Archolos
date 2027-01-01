@@ -360,6 +360,8 @@ void GameSession::tick(uint64_t dt) {
 
   if(exitSessionFlg) {
     exitSessionFlg = false;
+    // Dialogs and inventory must release their NPC references while the world is alive.
+    Gothic::inst().onSessionDetach();
     Gothic::inst().clearGame();
     Gothic::inst().onSessionExit();
     return;
