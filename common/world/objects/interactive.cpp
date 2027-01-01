@@ -243,7 +243,8 @@ void Interactive::resetPositionToTA(int32_t state) {
   string_frm buf("S_S0");
   if(state>0)
     buf = string_frm("S_S",int(state));
-  visual.startAnimAndGet(buf,world.tickCount(),true);
+  if(visual.startAnimAndGet(buf,world.tickCount(),true)!=nullptr)
+    animChanged = true;
   setState(state);
   }
 
