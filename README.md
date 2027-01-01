@@ -33,6 +33,10 @@ engine changes.
 | 5 | 23 / 23 | 100% | All 9 main quests and 14 side quests |
 | 6 | 3 / 3 | 100% | All three quests, including one tested from a StoryHelper checkpoint |
 
+The Credits menu displays both staff rolls. On a macOS test build, we
+checked automatic playback with an accelerated credits clock and skipped
+each roll separately with Esc. The original checklist remains at 98.2%.
+
 A Chapter 4 test on Linux confirmed that the game now records moves
 in tic-tac-toe. The opponent responded, the board cleared between games,
 and saving worked after a rematch. The chapter totals are unchanged.

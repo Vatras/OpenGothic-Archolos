@@ -16,10 +16,12 @@ class MenuRoot : public Tempest::Widget {
     ~MenuRoot() override;
 
     void setMainMenu();
+    void showCredits(const std::vector<std::string>& credits);
     void setMenu(std::string_view menu, KeyCodec::Action key = KeyCodec::Escape);
     void setMenu(GameMenu* w);
     void pushMenu(GameMenu* w);
     void popMenu();
+    void tickCredits(uint64_t dt);
     void closeAll();
     bool isActive() const;
     void setPlayer(const Npc& pl);

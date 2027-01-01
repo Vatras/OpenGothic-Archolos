@@ -197,7 +197,7 @@ class Gothic final {
     Tempest::Signal<void()>                                             onCloseSpriteMap;
     Tempest::Signal<void()>                                             onWorldLoaded;
     Tempest::Signal<void()>                                             onStartLoading;
-    Tempest::Signal<void()>                                             onSessionExit;
+    Tempest::Signal<void(const std::vector<std::string>&)>              onSessionExit;
     Tempest::Signal<void()>                                             onSettingsChanged;
 
     Tempest::Signal<void()>                                             onBenchmarkFinished;
