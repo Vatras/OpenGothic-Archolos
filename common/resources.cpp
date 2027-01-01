@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <exception>
 
 #include <Tempest/MemReader>
@@ -15,6 +16,7 @@
 #include <Tempest/Color>
 
 #include <zenkit/Stream.hh>
+#include <zenkit/World.hh>
 #include <zenkit/MorphMesh.hh>
 #include <zenkit/MultiResolutionMesh.hh>
 #include <zenkit/ModelHierarchy.hh>
@@ -175,10 +177,30 @@ void Resources::mountWork(const std::filesystem::path& path) {
 
 void Resources::invalidateIndex() {
   assetDirs.clear();
+  lastWorld = {};
   }
 
 const zenkit::VfsNode* Resources::findAsset(std::string_view name) {
   return inst->assetDirs.find(inst->gothicAssets,name);
+  }
+
+auto Resources::cachedWorld(const zenkit::VfsNode& entry, zenkit::GameVersion version) -> std::shared_ptr<const zenkit::World> {
+  // Opt in for repeated loads. A large level can retain hundreds of MiB.
+  const char* cache = std::getenv("OPENGOTHIC_CACHE_WORLD");
+  if(cache==nullptr || std::string_view(cache)!="1")
+    return nullptr;
+
+  std::lock_guard<std::recursive_mutex> g(inst->sync);
+  auto& last = inst->lastWorld;
+  if(last.entry==&entry && last.version==version)
+    return last.world;
+
+  last = {};
+  auto world = std::make_shared<zenkit::World>();
+  auto buf   = entry.open_read();
+  world->load(buf.get(),version);
+  last = {&entry,version,std::move(world)};
+  return last.world;
   }
 
 void Resources::unloadAll() {

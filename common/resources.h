@@ -14,6 +14,8 @@
 #include "graphics/material.h"
 #include "utils/assetindex.h"
 
+namespace zenkit { class World; }
+
 struct DmSegment;
 struct DmLoader;
 
@@ -153,6 +155,8 @@ class Resources final {
     static const zenkit::Vfs&        vdfsIndex();
     static const zenkit::VfsNode*    findAsset(std::string_view name);
 
+    static auto                      cachedWorld(const zenkit::VfsNode& entry, zenkit::GameVersion version) -> std::shared_ptr<const zenkit::World>;
+
     static const Tempest::IndexBuffer<uint16_t>&   cubeIbo();
 
   private:
@@ -263,5 +267,11 @@ class Resources final {
     std::recursive_mutex                                              syncFont;
     std::unordered_map<FontK,std::unique_ptr<GthFont>,Hash>           gothicFnt;
     AssetIndex<zenkit::VfsNode>                                       assetDirs;
+    struct {
+      const zenkit::VfsNode*               entry = nullptr;
+      zenkit::GameVersion                  version = {};
+      std::shared_ptr<const zenkit::World> world;
+      } lastWorld;
+
     void invalidateIndex();
   };
