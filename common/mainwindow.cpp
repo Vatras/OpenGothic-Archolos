@@ -73,7 +73,7 @@ MainWindow::MainWindow(Device& device)
   Gothic::inst().onLoadGame    .bind(this,&MainWindow::loadGame);
   Gothic::inst().onSaveGame    .bind(this,&MainWindow::saveGame);
 
-  Gothic::inst().onStartLoading.bind(this,&MainWindow::onStartLoading);
+  Gothic::inst().onSessionDetach.bind(this,&MainWindow::onSessionDetach);
   Gothic::inst().onWorldLoaded .bind(this,&MainWindow::onWorldLoaded);
   Gothic::inst().onSessionExit .bind(this,&MainWindow::onSessionExit);
 
@@ -1213,7 +1213,7 @@ void MainWindow::onVideo(std::string_view fname) {
   video.pushVideo(fname);
   }
 
-void MainWindow::onStartLoading() {
+void MainWindow::onSessionDetach() {
   player   .clearInput();
   inventory.onWorldChanged();
   dialogs  .onWorldChanged();

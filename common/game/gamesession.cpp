@@ -368,6 +368,8 @@ void GameSession::tick(uint64_t dt) {
     exitSessionFlg = false;
     // The session and its script VM are destroyed by clearGame().
     auto menus = std::move(credits);
+    // Dialogs and inventory must release their NPC references while the world is alive.
+    Gothic::inst().onSessionDetach();
     Gothic::inst().clearGame();
     Gothic::inst().onSessionExit(menus);
     return;
