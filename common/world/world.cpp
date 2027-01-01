@@ -400,7 +400,7 @@ void World::updateAnimation(uint64_t dt) {
   }
 
 void World::resetPositionToTA() {
-  wobj.resetPositionToTA();
+  wobj.resetPositionToTA(WorldObjects::ResetReason::WorldEntry);
   }
 
 std::unique_ptr<Npc> World::takeHero() {
@@ -505,7 +505,7 @@ void World::setDayTime(int32_t h, int32_t min) {
     } else {
     game.setTime(gtime(day+1,h,min));
     }
-  wobj.resetPositionToTA();
+  wobj.resetPositionToTA(WorldObjects::ResetReason::TimeChange);
   }
 
 gtime World::time() const {

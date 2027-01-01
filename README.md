@@ -37,6 +37,9 @@ A Chapter 4 test on Linux confirmed that the game now records moves
 in tic-tac-toe. The opponent responded, the board cleared between games,
 and saving worked after a rematch. The chapter totals are unchanged.
 
+In Chapter 5 on macOS, we checked that an open door stayed open through
+sleep, a save and a restart. We could still walk through without a key.
+
 A Linux test build let the player swim onto a previously blocked ramp.
 We have tested one shoreline so far. Two scripted returns to dry land
 also left the player able to walk again after diving.
@@ -49,6 +52,10 @@ In a Linux test build, dismissing two types of summoned creatures no
 longer crashed the game. Persistence of summons still needs testing.
 We also confirmed on Linux that scripts can read the HUD visibility flag.
 The appearance of companion bars still needs a visual check.
+
+On Apple Silicon, script writes during screen fades reached the simulated
+mana bar views without the null pointer accesses seen before the fix.
+This test checked memory access only.
 
 On Linux we also checked that the active spell survives a restart on
 keys 0, 9 and 4, and that a spent scroll leaves no active selection.
@@ -116,6 +123,11 @@ lacked script timers. In a separate C++ test, an NPC could sidestep
 again after leaving combat and facing the same opponent a second time.
 Full duels under normal play conditions are still pending. The Chapter 6
 count remains **3/3**.
+
+In two Mac tests, a scripted exit closed an open dialog or inventory
+before unloading the world. In both cases we loaded a save from the
+main menu, moved and saved again. These checks used a test build
+and leave the Chapter 6 count unchanged.
 
 In a separate equipment check, removing a mana ring used to unequip a
 pickaxe even with enough strength to wield it. The pickaxe now stays

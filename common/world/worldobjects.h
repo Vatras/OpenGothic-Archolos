@@ -137,7 +137,8 @@ class WorldObjects final {
     void           sendPassivePerc  (Npc& self, Npc& other, Npc* victim, Item* itm, int32_t perc);
     void           sendImmediatePerc(Npc& self, Npc& other, Npc& victim, Item* itm, int32_t perc);
 
-    void           resetPositionToTA();
+    enum class ResetReason { WorldEntry, TimeChange };
+    void           resetPositionToTA(ResetReason reason);
 
   private:
     struct MobRoutine {

@@ -200,6 +200,8 @@ bool InventoryMenu::isActive() const {
 
 void InventoryMenu::onWorldChanged() {
   close();
+  pagePl .reset();
+  pageOth.reset();
   player = nullptr;
   trader = nullptr;
   chest  = nullptr;
